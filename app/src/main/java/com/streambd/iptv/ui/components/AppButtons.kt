@@ -1,7 +1,6 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -19,22 +18,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.GlassFillMedium
 
-enum class AppButtonStyle { Primary, Secondary, Text }
+enum class AppButtonStyle { Primary, Secondary, Outline, Text }
 enum class AppButtonSize { Regular, Compact }
 
-private val ButtonPillShape = RoundedCornerShape(50)
-
 /**
- * Pill-shaped Liquid Glass CTA button (Apple TV+ style):
- *  • Primary   — crisp luminous white capsule with pitch-obsidian ink
- *  • Secondary — frosted translucent glass capsule with specular rim
- *  • Text      — quiet transparent action pill
+ * Authentic Material 3 Expressive Pill Button (Light & Dark Dynamic Color).
  */
 @Composable
 fun AppButton(
@@ -49,46 +43,56 @@ fun AppButton(
 ) {
     val scheme = MaterialTheme.colorScheme
     val d = AppTheme.dimens
+    val pillShape = RoundedCornerShape(50)
 
     val container = when (style) {
-        AppButtonStyle.Primary -> Color.White
-        AppButtonStyle.Secondary -> GlassFillMedium
-        AppButtonStyle.Text -> Color.Transparent
+        AppButtonStyle.Primary   -> scheme.primary
+        AppButtonStyle.Secondary -> scheme.secondaryContainer
+        AppButtonStyle.Outline   -> Color.Transparent
+        AppButtonStyle.Text      -> Color.Transparent
     }
     val focusedContainer = when (style) {
-        AppButtonStyle.Primary -> Color.White
-        AppButtonStyle.Secondary -> Color.White
-        AppButtonStyle.Text -> GlassFillMedium
+        AppButtonStyle.Primary   -> scheme.primaryContainer
+        AppButtonStyle.Secondary -> scheme.primary
+        AppButtonStyle.Outline   -> scheme.surfaceContainerHigh
+        AppButtonStyle.Text      -> scheme.surfaceContainerHigh
     }
-    val minHeight = when (size) {
-        AppButtonSize.Regular -> d.minTouchTarget
-        AppButtonSize.Compact -> 36.dp
+    val restingContent = when (style) {
+        AppButtonStyle.Primary   -> scheme.onPrimary
+        AppButtonStyle.Secondary -> scheme.onSecondaryContainer
+        AppButtonStyle.Outline   -> scheme.onSurface
+        AppButtonStyle.Text      -> scheme.primary
     }
-    val padding = when (size) {
-        AppButtonSize.Regular -> PaddingValues(horizontal = 22.dp, vertical = 11.dp)
-        AppButtonSize.Compact -> PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+    val focusedContent = when (style) {
+        AppButtonStyle.Primary   -> scheme.onPrimaryContainer
+        AppButtonStyle.Secondary -> scheme.onPrimary
+        AppButtonStyle.Outline   -> scheme.onSurface
+        AppButtonStyle.Text      -> scheme.primary
     }
+    val restingBorder = when (style) {
+        AppButtonStyle.Outline -> scheme.outlineVariant
+        else -> Color.Transparent
+    }
+
+    val minH = if (size == AppButtonSize.Compact) 40.dp else d.minTouchTarget
+    val padH = if (size == AppButtonSize.Compact) 16.dp else 24.dp
+    val padV = if (size == AppButtonSize.Compact) 9.dp else 13.dp
 
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = minHeight),
         enabled = enabled,
-        shape = ButtonPillShape,
-        containerColor = container,
+        modifier = modifier.defaultMinSize(minHeight = minH),
+        shape = pillShape,
+        containerColor = if (enabled) container else container.copy(alpha = 0.38f),
         focusedContainerColor = focusedContainer,
-        specularBorder = style == AppButtonStyle.Secondary,
-        focusScale = 1.04f,
-        focusRequester = focusRequester
+        restingBorderColor = restingBorder,
+        focusRequester = focusRequester,
+        role = Role.Button
     ) { focused ->
-        val contentColor = when {
-            style == AppButtonStyle.Primary -> scheme.onPrimary
-            style == AppButtonStyle.Secondary && focused -> scheme.onPrimary
-            style == AppButtonStyle.Secondary -> Color.White
-            focused -> Color.White
-            else -> scheme.onSurfaceVariant
-        }
+        val fg = (if (focused) focusedContent else restingContent)
+            .let { if (enabled) it else it.copy(alpha = 0.45f) }
         Row(
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.padding(horizontal = padH, vertical = padV),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -96,16 +100,16 @@ fun AppButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(if (size == AppButtonSize.Regular) 19.dp else 16.dp)
+                    tint = fg,
+                    modifier = Modifier.size(if (size == AppButtonSize.Compact) 17.dp else 20.dp)
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(8.dp))
             }
             Text(
                 text = text,
-                color = contentColor,
-                style = if (size == AppButtonSize.Regular) MaterialTheme.typography.labelLarge
-                else MaterialTheme.typography.labelMedium,
+                color = fg,
+                style = if (size == AppButtonSize.Compact) MaterialTheme.typography.labelLarge
+                else MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -114,34 +118,30 @@ fun AppButton(
     }
 }
 
-/** Circular icon action button with subtle glass focus state. */
 @Composable
 fun AppIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = Color.White,
-    enabled: Boolean = true,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    containerColor: Color = Color.Transparent,
     focusRequester: FocusRequester? = null
 ) {
-    val d = AppTheme.dimens
     val scheme = MaterialTheme.colorScheme
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.size(d.minTouchTarget),
-        enabled = enabled,
+        modifier = modifier.size(AppTheme.dimens.minTouchTarget),
         shape = CircleShape,
-        containerColor = Color.Transparent,
-        focusedContainerColor = Color.White,
-        showRing = false,
-        focusScale = 1.06f,
-        focusRequester = focusRequester
+        containerColor = containerColor,
+        focusedContainerColor = scheme.surfaceContainerHigh,
+        focusRequester = focusRequester,
+        role = Role.Button
     ) { focused ->
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (focused) scheme.onPrimary else tint,
+            tint = if (focused) scheme.primary else tint,
             modifier = Modifier.size(22.dp)
         )
     }

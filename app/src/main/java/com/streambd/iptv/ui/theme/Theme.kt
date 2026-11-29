@@ -5,11 +5,14 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -19,39 +22,8 @@ import com.streambd.iptv.ui.adaptive.FormFactor
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.adaptive.rememberDeviceProfile
 
-private val AppColorScheme = darkColorScheme(
-    primary                = GraphiteAccent,
-    onPrimary              = GraphiteOnAccent,
-    primaryContainer       = GraphiteAccentContainer,
-    onPrimaryContainer     = TextPrimary,
-
-    secondary              = GraphiteSecondary,
-    onSecondary            = GraphiteOnAccent,
-    secondaryContainer     = GraphiteSurfaceHighest,
-    onSecondaryContainer   = TextPrimary,
-
-    tertiary               = SemanticRating,
-    onTertiary             = GraphiteOnAccent,
-
-    background             = ObsidianBackground,
-    onBackground           = TextPrimary,
-
-    surface                = GraphiteSurface,
-    onSurface              = TextPrimary,
-    surfaceVariant         = GraphiteSurfaceHigh,
-    onSurfaceVariant       = TextSecondary,
-    surfaceTint            = GraphiteAccent,
-
-    outline                = GraphiteOutline,
-    outlineVariant         = GraphiteSurfaceHighest,
-
-    error                  = SemanticError,
-    onError                = TextPrimary,
-
-    inverseSurface         = TextPrimary,
-    inverseOnSurface       = ObsidianBackground,
-    scrim                  = ObsidianBackground
-)
+/** Exposes whether the active Material 3 color scheme is dark. */
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -59,12 +31,29 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+/**
+ * Material 3 Expressive Theme:
+ *  • Android 12+ phones/tablets: Material You Dynamic Color (auto Light & Dark)
+ *  • Android 7–11 phones/tablets: Crafted M3 Expressive Indigo/Slate (auto Light & Dark)
+ *  • Android TV: Always uses dark tonal M3 for comfortable living-room viewing
+ */
 @Composable
 fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
 
     val profile = rememberDeviceProfile()
+    val darkTheme = profile.isTv || isSystemInDarkTheme()
+
+    val colorScheme = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !profile.isTv -> {
+            if (darkTheme) dynamicDarkColorScheme(context)
+            else dynamicLightColorScheme(context)
+        }
+        darkTheme -> ExpressiveDarkColorScheme
+        else -> ExpressiveLightColorScheme
+    }
+
     val dimens = when (profile.formFactor) {
         FormFactor.Tv -> TvDimens
         FormFactor.Tablet -> TabletDimens
@@ -74,8 +63,6 @@ fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
     if (!view.isInEditMode) {
         SideEffect {
             val window = context.findActivity()?.window ?: return@SideEffect
-            // True edge-to-edge so full-bleed heroes and the floating glass dock
-            // extend cleanly behind transparent system bars.
             WindowCompat.setDecorFitsSystemWindows(window, false)
             @Suppress("DEPRECATION")
             run {
@@ -92,18 +79,19 @@ fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
                 }
             }
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
             }
         }
     }
 
     CompositionLocalProvider(
         LocalDeviceProfile provides profile,
-        LocalDimens provides dimens
+        LocalDimens provides dimens,
+        LocalIsDarkTheme provides darkTheme
     ) {
         MaterialTheme(
-            colorScheme = AppColorScheme,
+            colorScheme = colorScheme,
             typography = Typography,
             shapes = AppShapes,
             content = content

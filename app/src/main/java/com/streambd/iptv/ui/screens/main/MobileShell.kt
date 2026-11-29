@@ -3,9 +3,9 @@ package com.streambd.iptv.ui.screens.main
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -50,21 +49,16 @@ import com.streambd.iptv.BuildConfig
 import com.streambd.iptv.R
 import com.streambd.iptv.ui.components.AppBottomBar
 import com.streambd.iptv.ui.components.AppNavigationRail
+import com.streambd.iptv.ui.components.expressiveGroupShape
 import com.streambd.iptv.ui.navigation.AppMenuItem
 import com.streambd.iptv.ui.navigation.MainTab
 import com.streambd.iptv.ui.navigation.MenuSection
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.GlassDockBackground
-import com.streambd.iptv.ui.theme.GlassFillSubtle
-import com.streambd.iptv.ui.theme.GraphiteHairline
-import com.streambd.iptv.ui.theme.ObsidianBackground
-import com.streambd.iptv.ui.theme.TextTertiary
 import kotlinx.coroutines.launch
 
 /**
- * Full-bleed edge-to-edge Mobile & Tablet shell.
- * On phones, content extends cleanly underneath the floating Liquid Glass
- * capsule dock with a soft bottom fade vignette.
+ * Pure Material 3 Expressive Mobile & Tablet shell (auto Light & Dark Material You).
+ * Phones display the M3 Expressive Floating Toolbar Dock cleanly above the nav bar;
+ * tablets display the M3 Navigation Rail.
  */
 @Composable
 fun MobileShell(
@@ -79,6 +73,7 @@ fun MobileShell(
     useRail: Boolean,
     content: @Composable (openMenu: () -> Unit) -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
@@ -95,7 +90,7 @@ fun MobileShell(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
-        scrimColor = Color.Black.copy(alpha = 0.72f),
+        scrimColor = scheme.scrim.copy(alpha = 0.45f),
         drawerContent = {
             MobileDrawerSheet(
                 items = drawerItems,
@@ -115,7 +110,7 @@ fun MobileShell(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(ObsidianBackground)
+                    .background(scheme.background)
             ) {
                 AppNavigationRail(
                     selected = selectedTab,
@@ -132,35 +127,33 @@ fun MobileShell(
                 }
             }
         } else {
-            val dockFade = remember {
+            val bg = scheme.background
+            val dockFade = remember(bg) {
                 Brush.verticalGradient(
                     colors = listOf(
                         Color.Transparent,
-                        ObsidianBackground.copy(alpha = 0.72f),
-                        ObsidianBackground.copy(alpha = 0.96f)
+                        bg.copy(alpha = 0.78f),
+                        bg
                     )
                 )
             }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(ObsidianBackground)
+                    .background(bg)
             ) {
-                // Full-bleed tab content glides seamlessly beneath the floating dock
                 Box(modifier = Modifier.fillMaxSize()) {
                     content(openMenu)
                 }
 
-                // Soft obsidian vignette behind the floating glass capsule
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(112.dp)
+                        .height(104.dp)
                         .background(dockFade)
                 )
 
-                // Floating Liquid Glass Capsule Dock
                 AppBottomBar(
                     selected = selectedTab,
                     onSelected = onTabSelected,
@@ -182,11 +175,9 @@ private fun MobileDrawerSheet(
     val sheetShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
 
     ModalDrawerSheet(
-        modifier = Modifier
-            .width(292.dp)
-            .border(0.85.dp, GlassBorderBrush, sheetShape),
+        modifier = Modifier.width(304.dp),
         drawerShape = sheetShape,
-        drawerContainerColor = GlassDockBackground,
+        drawerContainerColor = scheme.surfaceContainerLow,
         drawerContentColor = scheme.onSurface
     ) {
         Column(
@@ -195,95 +186,107 @@ private fun MobileDrawerSheet(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // Brand glass plaque (preserves 7-tap hidden admin shortcut)
-            Column(
+            // M3 Expressive Brand Card (preserves 7-tap hidden admin shortcut)
+            var tapCount by remember { mutableIntStateOf(0) }
+            var lastTapMs by remember { mutableLongStateOf(0L) }
+
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 20.dp, bottom = 18.dp, start = 20.dp, end = 20.dp),
-                horizontalAlignment = Alignment.Start
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(scheme.primaryContainer)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        val now = System.currentTimeMillis()
+                        tapCount = if (now - lastTapMs < 1000L) tapCount + 1 else 1
+                        lastTapMs = now
+                        if (tapCount >= 7) {
+                            tapCount = 0
+                            onLogoSecretTap()
+                        }
+                    }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                var logoTapCount by remember { mutableIntStateOf(0) }
-                var logoLastTapTime by remember { mutableLongStateOf(0L) }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(GlassFillSubtle)
-                        .border(0.75.dp, GlassBorderBrush, RoundedCornerShape(16.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            val now = System.currentTimeMillis()
-                            if (now - logoLastTapTime > 500) logoTapCount = 1
-                            else logoTapCount++
-                            if (logoTapCount >= 7) {
-                                logoTapCount = 0
-                                onLogoSecretTap()
-                            }
-                            logoLastTapTime = now
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(scheme.surfaceContainerLowest)
+                        .padding(6.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.tv_app_banner),
-                        contentDescription = "StreamBD IPTV",
+                        painter = painterResource(id = R.drawable.app_logo),
+                        contentDescription = "StreamBD",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.height(42.dp)
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "StreamBD IPTV  ·  v${BuildConfig.VERSION_NAME}",
-                    color = TextTertiary,
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-
-            HorizontalDivider(thickness = 0.5.dp, color = GraphiteHairline)
-            Spacer(Modifier.height(10.dp))
-
-            var lastSection: MenuSection? = null
-            items.forEach { item ->
-                if (item.section == MenuSection.Session && lastSection != MenuSection.Session) {
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        thickness = 0.5.dp,
-                        color = GraphiteHairline
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                lastSection = item.section
-
-                val contentTint = if (item.danger) scheme.error else Color.White.copy(alpha = 0.92f)
-                val iconTint = if (item.danger) scheme.error else scheme.onSurfaceVariant
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onItemClick(item) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
                     Text(
-                        text = labelOf(item),
-                        color = contentTint,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
+                        text = "StreamBD",
+                        color = scheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        color = scheme.onPrimaryContainer.copy(alpha = 0.78f),
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
             }
-            Spacer(Modifier.height(20.dp))
+
+            Spacer(Modifier.height(18.dp))
+
+            // M3 Expressive Grouped Container sections
+            MenuSection.entries.forEach { section ->
+                val sectionItems = items.filter { it.section == section }
+                if (sectionItems.isNotEmpty()) {
+                    Text(
+                        text = section.title,
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 6.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        sectionItems.forEachIndexed { index, item ->
+                            val rowShape = expressiveGroupShape(index, sectionItems.size, outer = 20.dp, inner = 6.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(rowShape)
+                                    .background(scheme.surfaceContainerHigh)
+                                    .clickable { onItemClick(item) }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = null,
+                                    tint = scheme.onSurfaceVariant,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Text(
+                                    text = labelOf(item),
+                                    color = scheme.onSurface,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
         }
     }
 }

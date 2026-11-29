@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,25 +41,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.GlassFillSubtle
-import com.streambd.iptv.ui.theme.GlassSurfaceSheen
 
-// ── Skeleton / Shimmer ───────────────────────────────────────
+// ── Skeleton / Shimmer (M3 tonal surfaceContainer sweep) ──────
 
-/**
- * Loading sweep painted strictly in the draw phase (zero recomposition).
- * On low-RAM TV boxes (`reduceMotion`), renders a calm static graphite tile
- * to avoid spawning multiple infinite GPU animations during list startup.
- */
 fun Modifier.shimmer(): Modifier = composed {
     val reduceMotion = LocalDeviceProfile.current.reduceMotion
-    val base = MaterialTheme.colorScheme.surface
+    val base = MaterialTheme.colorScheme.surfaceContainerLow
     if (reduceMotion) {
         return@composed background(base)
     }
 
-    val highlight = MaterialTheme.colorScheme.surfaceVariant
+    val highlight = MaterialTheme.colorScheme.surfaceContainerHighest
     val transition = rememberInfiniteTransition(label = "shimmer")
     val progress by transition.animateFloat(
         initialValue = 0f,
@@ -100,22 +91,22 @@ fun ShimmerBox(
 @Composable
 fun ChannelCardSkeleton(modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f), RoundedCornerShape(18.dp))
         Spacer(Modifier.height(8.dp))
-        ShimmerBox(Modifier.fillMaxWidth(0.65f).height(12.dp), RoundedCornerShape(4.dp))
+        ShimmerBox(Modifier.fillMaxWidth(0.65f).height(12.dp), RoundedCornerShape(6.dp))
     }
 }
 
 @Composable
 fun PosterCardSkeleton(modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f), RoundedCornerShape(20.dp))
         Spacer(Modifier.height(8.dp))
-        ShimmerBox(Modifier.fillMaxWidth(0.75f).height(12.dp), RoundedCornerShape(4.dp))
+        ShimmerBox(Modifier.fillMaxWidth(0.75f).height(12.dp), RoundedCornerShape(6.dp))
     }
 }
 
-// ── Empty & Error states (clean editorial, zero glowing halos) ──
+// ── Material 3 Expressive Empty & Error States ────────────────
 
 @Composable
 fun EmptyState(
@@ -128,7 +119,7 @@ fun EmptyState(
 ) {
     val d = AppTheme.dimens
     val scheme = MaterialTheme.colorScheme
-    val iconShape = RoundedCornerShape(14.dp)
+    val iconShape = RoundedCornerShape(22.dp)
 
     Column(
         modifier = modifier
@@ -139,18 +130,16 @@ fun EmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(60.dp)
+                .size(64.dp)
                 .clip(iconShape)
-                .background(GlassFillSubtle)
-                .background(GlassSurfaceSheen)
-                .border(0.9.dp, GlassBorderBrush, iconShape),
+                .background(scheme.secondaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(26.dp)
+                tint = scheme.onSecondaryContainer,
+                modifier = Modifier.size(28.dp)
             )
         }
 
@@ -158,8 +147,8 @@ fun EmptyState(
         Text(
             text = title,
             color = scheme.onBackground,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         if (!message.isNullOrBlank()) {
@@ -193,7 +182,7 @@ fun ErrorState(
 ) {
     val d = AppTheme.dimens
     val scheme = MaterialTheme.colorScheme
-    val iconShape = RoundedCornerShape(14.dp)
+    val iconShape = RoundedCornerShape(22.dp)
 
     Column(
         modifier = modifier
@@ -204,17 +193,16 @@ fun ErrorState(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(64.dp)
                 .clip(iconShape)
-                .background(scheme.error.copy(alpha = 0.10f))
-                .border(1.dp, scheme.error.copy(alpha = 0.28f), iconShape),
+                .background(scheme.errorContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Outlined.ErrorOutline,
                 contentDescription = null,
-                tint = scheme.error,
-                modifier = Modifier.size(26.dp)
+                tint = scheme.onErrorContainer,
+                modifier = Modifier.size(28.dp)
             )
         }
 
@@ -222,8 +210,8 @@ fun ErrorState(
         Text(
             text = title,
             color = scheme.onBackground,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))

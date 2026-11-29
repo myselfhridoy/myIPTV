@@ -1,7 +1,6 @@
 package com.streambd.iptv.ui.screens.live
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,14 +35,7 @@ import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.LiveBadge
 import com.streambd.iptv.ui.components.RemoteImage
-import com.streambd.iptv.ui.components.liquidGlass
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.GlassFillBright
-import com.streambd.iptv.ui.theme.GlassFillSubtle
-import com.streambd.iptv.ui.theme.LogoTileBase
-import com.streambd.iptv.ui.theme.LogoTileFocused
-import com.streambd.iptv.ui.theme.ObsidianBackground
-import com.streambd.iptv.ui.theme.TextSecondary
+import com.streambd.iptv.ui.components.expressiveGroupShape
 
 @Composable
 fun PortraitChannelPane(
@@ -52,6 +44,7 @@ fun PortraitChannelPane(
     onChannelClick: (Channel) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
     val currentIndex = remember(current.name, current.group, channels) {
         channels.indexOfFirst { it.name == current.name && it.group == current.group }
     }
@@ -64,23 +57,22 @@ fun PortraitChannelPane(
 
     Column(
         modifier = modifier
-            .background(ObsidianBackground)
+            .background(scheme.background)
             .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp)
-                .liquidGlass(shape = RoundedCornerShape(20.dp), containerColor = LogoTileBase)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .clip(RoundedCornerShape(24.dp))
+                .background(scheme.surfaceContainerLow)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LiveBadge()
-            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = current.name,
-                    color = Color.White,
+                    color = scheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -89,18 +81,20 @@ fun PortraitChannelPane(
                 if (current.group.isNotBlank()) {
                     Text(
                         text = current.group,
-                        color = TextSecondary,
+                        color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+            Spacer(Modifier.width(10.dp))
+            LiveBadge()
         }
 
         Text(
             text = "Channels  ·  ${channels.size}",
-            color = TextSecondary,
+            color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 18.dp, top = 4.dp, bottom = 6.dp)
@@ -109,8 +103,8 @@ fun PortraitChannelPane(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             itemsIndexed(
                 items = channels,
@@ -118,6 +112,7 @@ fun PortraitChannelPane(
             ) { index, ch ->
                 ChannelRow(
                     channel = ch,
+                    shape = expressiveGroupShape(index, channels.size),
                     isCurrent = index == currentIndex,
                     onClick = { onChannelClick(ch) }
                 )
@@ -127,29 +122,35 @@ fun PortraitChannelPane(
 }
 
 @Composable
-private fun ChannelRow(channel: Channel, isCurrent: Boolean, onClick: () -> Unit) {
+private fun ChannelRow(
+    channel: Channel,
+    shape: Shape,
+    isCurrent: Boolean,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
     FocusSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        containerColor = if (isCurrent) GlassFillBright else GlassFillSubtle,
-        focusedContainerColor = LogoTileFocused,
-        specularBorder = isCurrent,
-        glassSheen = isCurrent,
+        shape = shape,
+        containerColor = if (isCurrent) scheme.secondaryContainer else scheme.surfaceContainerLow,
+        focusedContainerColor = scheme.surfaceContainerHigh,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
+        val fg = if (isCurrent) scheme.onSecondaryContainer else scheme.onSurface
+        val sub = if (isCurrent) scheme.onSecondaryContainer.copy(alpha = 0.78f) else scheme.onSurfaceVariant
+
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 60.dp, height = 38.dp)
+                    .size(width = 58.dp, height = 38.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(LogoTileBase)
-                    .border(0.6.dp, GlassBorderBrush, RoundedCornerShape(10.dp)),
+                    .background(scheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center
             ) {
                 RemoteImage(
@@ -166,7 +167,7 @@ private fun ChannelRow(channel: Channel, isCurrent: Boolean, onClick: () -> Unit
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = channel.name,
-                    color = Color.White,
+                    color = fg,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
@@ -175,7 +176,7 @@ private fun ChannelRow(channel: Channel, isCurrent: Boolean, onClick: () -> Unit
                 if (channel.group.isNotBlank()) {
                     Text(
                         text = channel.group,
-                        color = TextSecondary,
+                        color = sub,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -188,7 +189,7 @@ private fun ChannelRow(channel: Channel, isCurrent: Boolean, onClick: () -> Unit
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     EqualizerBars(
-                        color = Color.White,
+                        color = scheme.primary,
                         barCount = 3,
                         barWidth = 2.5.dp,
                         maxHeight = 12.dp,
@@ -196,9 +197,9 @@ private fun ChannelRow(channel: Channel, isCurrent: Boolean, onClick: () -> Unit
                     )
                     Text(
                         text = "Playing",
-                        color = Color.White,
+                        color = scheme.primary,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }

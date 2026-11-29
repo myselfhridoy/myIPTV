@@ -17,18 +17,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.GlassOverlaySoft
 
-/**
- * Editorial section header above content carousels and grids.
- */
+/** Material 3 Expressive section header. */
 @Composable
 fun SectionHeader(
     title: String,
@@ -37,17 +33,18 @@ fun SectionHeader(
     onAction: (() -> Unit)? = null
 ) {
     val d = AppTheme.dimens
+    val scheme = MaterialTheme.colorScheme
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = d.screenPaddingH)
-            .padding(top = 6.dp, bottom = 8.dp),
+            .padding(horizontal = d.screenPaddingH, vertical = d.spaceSm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium,
+            color = scheme.onBackground,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -56,6 +53,7 @@ fun SectionHeader(
                 .semantics { heading() }
         )
         if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.width(d.spaceSm))
             AppButton(
                 text = actionLabel,
                 onClick = onAction,
@@ -67,9 +65,7 @@ fun SectionHeader(
 }
 
 /**
- * Edge-to-edge Liquid Glass top header for screens and sub-screens.
- * Automatically clears the transparent status bar and renders floating
- * glass circular actions instead of a boxed Material toolbar slab.
+ * Clean Material 3 Expressive Top App Bar (transparent over M3 surface with statusBarsPadding).
  */
 @Composable
 fun AppTopBar(
@@ -78,7 +74,7 @@ fun AppTopBar(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {}
+    actions: (@Composable RowScope.() -> Unit)? = null
 ) {
     val d = AppTheme.dimens
     val scheme = MaterialTheme.colorScheme
@@ -97,11 +93,11 @@ fun AppTopBar(
                 Spacer(Modifier.width(12.dp))
             }
             onBack != null -> {
-                GlassCircleButton(
+                M3TonalIconButton(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
                     onClick = onBack,
-                    containerColor = GlassOverlaySoft
+                    size = 42.dp
                 )
                 Spacer(Modifier.width(12.dp))
             }
@@ -110,8 +106,8 @@ fun AppTopBar(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = Color.White,
-                style = MaterialTheme.typography.titleLarge,
+                color = scheme.onBackground,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -121,17 +117,20 @@ fun AppTopBar(
                 Text(
                     text = subtitle,
                     color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = actions
-        )
+        if (actions != null) {
+            Spacer(Modifier.width(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                content = actions
+            )
+        }
     }
 }

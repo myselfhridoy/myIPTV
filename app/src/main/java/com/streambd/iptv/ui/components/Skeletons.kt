@@ -7,24 +7,46 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
 
-/** Loading placeholder shaped like our Liquid Glass [CategoryTile] cards. */
 @Composable
-fun CategoryGridSkeleton(
+fun ChannelGridSkeleton(
     minCellWidth: Dp,
-    modifier: Modifier = Modifier,
-    count: Int = 10
+    count: Int = 12,
+    modifier: Modifier = Modifier
 ) {
     val d = AppTheme.dimens
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minCellWidth),
+        columns = GridCells.Adaptive(minSize = minCellWidth),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = d.screenPaddingH,
+            end = d.screenPaddingH,
+            top = d.spaceSm,
+            bottom = d.bottomBarClearance
+        ),
+        horizontalArrangement = Arrangement.spacedBy(d.gridGap),
+        verticalArrangement = Arrangement.spacedBy(d.gridGap),
+        userScrollEnabled = false
+    ) {
+        items(count) { ChannelCardSkeleton() }
+    }
+}
+
+@Composable
+fun CategoryGridSkeleton(
+    minCellWidth: Dp = 156.dp,
+    count: Int = 8,
+    modifier: Modifier = Modifier
+) {
+    val d = AppTheme.dimens
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = minCellWidth),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = d.screenPaddingH,
@@ -40,36 +62,9 @@ fun CategoryGridSkeleton(
             ShimmerBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(128.dp),
-                shape = MaterialTheme.shapes.large
+                    .height(132.dp),
+                shape = RoundedCornerShape(24.dp)
             )
-        }
-    }
-}
-
-/** Loading placeholder shaped like a [ChannelCard] grid. */
-@Composable
-fun ChannelGridSkeleton(
-    minCellWidth: Dp,
-    modifier: Modifier = Modifier,
-    count: Int = 12
-) {
-    val d = AppTheme.dimens
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minCellWidth),
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = d.screenPaddingH,
-            end = d.screenPaddingH,
-            top = d.spaceSm,
-            bottom = d.bottomBarClearance
-        ),
-        horizontalArrangement = Arrangement.spacedBy(d.gridGap),
-        verticalArrangement = Arrangement.spacedBy(d.gridGap),
-        userScrollEnabled = false
-    ) {
-        items(count) {
-            ChannelCardSkeleton()
         }
     }
 }

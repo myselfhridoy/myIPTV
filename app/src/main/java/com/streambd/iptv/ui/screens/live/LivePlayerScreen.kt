@@ -54,7 +54,6 @@ import com.streambd.iptv.ui.components.playerBrightnessVolumeGestures
 import com.streambd.iptv.ui.components.rememberPlayerOrientationController
 import com.streambd.iptv.ui.components.resetPlayerBrightness
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
-import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.utils.PlayerPreferences
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 import android.content.res.Configuration
@@ -614,6 +613,8 @@ fun LivePlayerScreen(
                         isTvModeEnabled = isTvModeEnabled,
                         hasSources = channel.sources.isNotEmpty(),
                         isPlaying = isPlaying,
+                        isBuffering = !(isPlayerReady && isPlaying) && (isResolving || isBuffering) &&
+                            playerError == null && !isResolutionFailed,
                         isMuted = isMuted,
                         progress = progress,
                         isMediaSeekable = { exoPlayer.isCurrentMediaItemSeekable },
@@ -810,7 +811,7 @@ fun LivePlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (portraitLayout) ObsidianBackground else Color.Black)
+                .background(if (portraitLayout) MaterialTheme.colorScheme.background else Color.Black)
                 .then(if (portraitLayout) Modifier.statusBarsPadding() else Modifier)
         ) {
             playerSurface(

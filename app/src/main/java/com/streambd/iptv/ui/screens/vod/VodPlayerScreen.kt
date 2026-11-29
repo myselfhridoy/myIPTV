@@ -57,7 +57,6 @@ import com.streambd.iptv.ui.components.rememberPlayerOrientationController
 import com.streambd.iptv.ui.components.rememberPlayerProgress
 import com.streambd.iptv.ui.components.resetPlayerBrightness
 import com.streambd.iptv.ui.screens.live.VideoScaleMode
-import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.utils.AnalyticsLogger
@@ -816,6 +815,8 @@ fun VodPlayerScreen(
                         scaleModeLabel = scaleMode.shortLabel,
                         isLocked = isLocked,
                         isPlaying = isPlaying,
+                        isBuffering = isLoading && !(isPlayerReady && isPlaying) &&
+                            playerError == null && !resolveFailed,
                         isMuted = isMuted,
                         progress = progress,
                         playPauseFocusRequester = playPauseFocusRequester,
@@ -961,7 +962,7 @@ fun VodPlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (portraitLayout) ObsidianBackground else Color.Black)
+                .background(if (portraitLayout) MaterialTheme.colorScheme.background else Color.Black)
                 .then(if (portraitLayout) Modifier.statusBarsPadding() else Modifier)
         ) {
             playerSurface(

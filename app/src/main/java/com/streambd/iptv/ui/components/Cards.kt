@@ -1,18 +1,14 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,10 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -40,33 +33,41 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
-import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.FocusRingWhite
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.GlassOverlayDark
-import com.streambd.iptv.ui.theme.LogoPlateTint
-import com.streambd.iptv.ui.theme.LogoTileBase
-import com.streambd.iptv.ui.theme.LogoTileFocused
-import com.streambd.iptv.ui.theme.SemanticLive
-import com.streambd.iptv.ui.theme.SemanticRating
-import com.streambd.iptv.ui.theme.TextSecondary
-
-enum class ImageSizeHint {
-    Auto,
-    Icon,
-    Logo,
-    Poster,
-    Backdrop
-}
-
-private val ChannelSheenBrush = Brush.radialGradient(
-    colors = listOf(Color(0x22FFFFFF), LogoPlateTint.copy(alpha = 0.35f), Color.Transparent),
-    center = Offset.Unspecified
-)
 
 /**
- * Liquid Glass 16:9 Live TV Channel Card with top-lit specular border,
- * luminous dark-room optical logo plate, and clean typography.
+ * Decode-size buckets for Coil so posters, logos and backdrops are never
+ * decoded larger than needed on low-RAM devices and Android TV.
+ */
+enum class ImageSizeHint { Auto, Icon, Logo, Poster, Backdrop }
+
+/**
+ * Clean Material 3 Tonal Live Indicator (NO blinking red dot, NO neon glow).
+ */
+@Composable
+fun LiveBadge(modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    M3TonalLabel(
+        text = "LIVE",
+        containerColor = scheme.errorContainer,
+        contentColor = scheme.onErrorContainer,
+        modifier = modifier
+    )
+}
+
+/** Clean Material 3 Tonal Rating Badge. */
+@Composable
+fun RatingBadge(text: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    M3TonalLabel(
+        text = "★ $text",
+        containerColor = scheme.tertiaryContainer,
+        contentColor = scheme.onTertiaryContainer,
+        modifier = modifier
+    )
+}
+
+/**
+ * Material 3 Expressive Channel Card (Light & Dark Material You safe).
  */
 @Composable
 fun ChannelCard(
@@ -75,70 +76,88 @@ fun ChannelCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    subtitle: String? = null,
     isLive: Boolean = false,
     showTitle: Boolean = true,
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val d = AppTheme.dimens
-    val reduceMotion = LocalDeviceProfile.current.reduceMotion
+    val scheme = MaterialTheme.colorScheme
+    val cardShape = RoundedCornerShape(20.dp)
 
-    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
-        FocusSurface(
-            onClick = onClick,
-            onLongClick = onLongClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f),
-            shape = MaterialTheme.shapes.medium,
-            containerColor = LogoTileBase,
-            focusedContainerColor = LogoTileFocused,
-            specularBorder = true,
-            glassSheen = true,
-            ringColor = FocusRingWhite,
-            focusRequester = focusRequester,
-            onFocused = onFocused
-        ) { _ ->
-            RemoteImage(
-                url = logoUrl,
-                label = name,
-                contentScale = ContentScale.Fit,
-                describe = !showTitle,
-                sizeHint = ImageSizeHint.Logo,
+    FocusSurface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        shape = cardShape,
+        containerColor = scheme.surfaceContainerLow,
+        focusedContainerColor = scheme.surfaceContainerHigh,
+        focusRequester = focusRequester,
+        onFocused = onFocused,
+        contentAlignment = Alignment.TopStart,
+        propagateMinConstraints = true
+    ) { _ ->
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (!reduceMotion) {
-                            Modifier.drawBehind { drawRect(ChannelSheenBrush) }
-                        } else Modifier
-                    )
-                    .padding(horizontal = d.spaceMd, vertical = d.spaceSm + 2.dp)
-            )
-            if (isLive) {
-                LiveBadge(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(d.spaceSm)
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center
+            ) {
+                RemoteImage(
+                    url = logoUrl,
+                    label = name,
+                    contentScale = ContentScale.Fit,
+                    describe = !showTitle,
+                    sizeHint = ImageSizeHint.Logo,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp)
                 )
+                if (isLive) {
+                    LiveBadge(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                    )
+                }
             }
-        }
-        if (showTitle) {
-            Text(
-                text = name,
-                color = Color.White.copy(alpha = 0.92f),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp)
-            )
+
+            if (showTitle) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)
+                ) {
+                    Text(
+                        text = name,
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            text = subtitle,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 /**
- * Apple TV+ Liquid Glass 2:3 Cinema Poster Card with specular rim
- * and frosted glass star rating capsule.
+ * Material 3 Expressive Media Poster Card (20dp rounded art + clean caption below).
  */
 @Composable
 fun PosterCard(
@@ -151,51 +170,64 @@ fun PosterCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val posterShape = RoundedCornerShape(20.dp)
+
     Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
         FocusSurface(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f),
-            shape = MaterialTheme.shapes.medium,
-            containerColor = MaterialTheme.colorScheme.surface,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            specularBorder = true,
-            ringColor = FocusRingWhite,
+            shape = posterShape,
+            containerColor = scheme.surfaceContainerHigh,
+            focusedContainerColor = scheme.surfaceContainerHighest,
             focusRequester = focusRequester,
             onFocused = onFocused
         ) { _ ->
-            RemoteImage(
-                url = imageUrl,
-                label = title,
-                contentScale = ContentScale.Crop,
-                describe = false,
-                sizeHint = ImageSizeHint.Poster,
-                allowRgb565 = true,
-                modifier = Modifier.fillMaxSize()
-            )
-            if (!rating.isNullOrBlank()) {
-                RatingBadge(
-                    text = rating,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(7.dp)
+            Box(modifier = Modifier.fillMaxSize()) {
+                RemoteImage(
+                    url = imageUrl,
+                    label = title,
+                    contentScale = ContentScale.Crop,
+                    describe = false,
+                    sizeHint = ImageSizeHint.Poster,
+                    allowRgb565 = true,
+                    modifier = Modifier.fillMaxSize()
                 )
+                if (!rating.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xCC111318))
+                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "★ $rating",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
+        Spacer(Modifier.height(8.dp))
         Text(
             text = title,
-            color = Color.White.copy(alpha = 0.94f),
+            color = scheme.onBackground,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp)
+            modifier = Modifier.padding(horizontal = 2.dp)
         )
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -203,47 +235,6 @@ fun PosterCard(
             )
         }
     }
-}
-
-@Composable
-fun LiveBadge(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(SemanticLive)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(5.dp)
-                .clip(CircleShape)
-                .background(Color.White)
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = "LIVE",
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@Composable
-fun RatingBadge(text: String, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(50)
-    Text(
-        text = "★ $text",
-        color = SemanticRating,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.SemiBold,
-        modifier = modifier
-            .clip(shape)
-            .background(GlassOverlayDark)
-            .border(0.75.dp, GlassBorderBrush, shape)
-            .padding(horizontal = 7.dp, vertical = 2.5.dp)
-    )
 }
 
 @Composable
@@ -258,13 +249,14 @@ fun RemoteImage(
 ) {
     val context = LocalContext.current
     val device = LocalDeviceProfile.current
+    val scheme = MaterialTheme.colorScheme
     var failed by remember(url) { mutableStateOf(false) }
 
     if (url.isNullOrBlank() || failed) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Text(
                 text = initialsOf(label),
-                color = TextSecondary,
+                color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,

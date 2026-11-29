@@ -1,21 +1,20 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,18 +22,69 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.GlassFillBright
-import com.streambd.iptv.ui.theme.GlassFillMedium
-import com.streambd.iptv.ui.theme.GlassFillSubtle
-import com.streambd.iptv.ui.theme.GraphiteHairline
 
+/** Tight dialog density on phones (narrow or short landscape); roomy on tablets & TVs. */
+@Composable
+fun rememberIsCompactLayout(): Boolean {
+    val config = LocalConfiguration.current
+    return config.screenWidthDp < 600 || config.screenHeightDp < 480
+}
+
+/** Dialog lists never take more than half the screen (and never more than [max]). */
+@Composable
+fun rememberDialogListMaxHeight(max: Dp): Dp {
+    val screenHeight = LocalConfiguration.current.screenHeightDp
+    return (screenHeight * 0.5f).dp.coerceIn(140.dp, max)
+}
+
+/** Gap between rows in a dialog list. */
+@Composable
+fun rememberDialogRowGap(): Dp = if (rememberIsCompactLayout()) 4.dp else 6.dp
+
+/** Material 3 focusable list item inside dialogs & menus. */
+@Composable
+fun TvFocusableItem(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    shape: Shape = RoundedCornerShape(16.dp),
+    restBackground: Color = Color.Transparent,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
+    content: @Composable RowScope.() -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = shape,
+        containerColor = restBackground,
+        focusedContainerColor = scheme.surfaceContainerHighest,
+        focusScale = 1.0f,
+        focusRequester = focusRequester,
+        contentAlignment = Alignment.CenterStart,
+        propagateMinConstraints = true
+    ) { _ ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(contentPadding),
+            horizontalArrangement = horizontalArrangement,
+            verticalAlignment = Alignment.CenterVertically,
+            content = content
+        )
+    }
+}
+
+/** Material 3 selectable option row (secondaryContainer highlight when selected). */
 @Composable
 fun PremiumOptionRow(
     title: String,
@@ -46,85 +96,155 @@ fun PremiumOptionRow(
     focusRequester: FocusRequester? = null
 ) {
     val scheme = MaterialTheme.colorScheme
-    val compact = rememberIsCompactLayout()
+    val isCompact = rememberIsCompactLayout()
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .semantics { this.selected = selected },
-        shape = MaterialTheme.shapes.medium,
-        containerColor = if (selected) GlassFillMedium else GlassFillSubtle,
-        focusedContainerColor = Color.White,
-        specularBorder = selected,
-        focusScale = 1f,
-        role = Role.RadioButton,
+        shape = RoundedCornerShape(16.dp),
+        containerColor = if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow,
+        focusedContainerColor = scheme.primary,
+        focusScale = 1.0f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { focused ->
-        val fg = if (focused) scheme.onPrimary else Color.White
-        val subFg = if (focused) scheme.onPrimary.copy(alpha = 0.72f) else scheme.onSurfaceVariant
+        val fg = when {
+            focused -> scheme.onPrimary
+            selected -> scheme.onSecondaryContainer
+            else -> scheme.onSurface
+        }
+        val sub = when {
+            focused -> scheme.onPrimary.copy(alpha = 0.8f)
+            selected -> scheme.onSecondaryContainer.copy(alpha = 0.78f)
+            else -> scheme.onSurfaceVariant
+        }
 
         Row(
-            modifier = Modifier.padding(
-                horizontal = if (compact) 12.dp else 14.dp,
-                vertical = if (compact) 9.dp else 12.dp
-            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = if (isCompact) 10.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     color = fg,
-                    style = if (compact) MaterialTheme.typography.bodyMedium
+                    style = if (isCompact) MaterialTheme.typography.bodyMedium
                     else MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        color = subFg,
+                        color = sub,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-
             if (!badge.isNullOrBlank()) {
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    text = badge,
-                    color = fg,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
+                PremiumBadge(text = badge)
+            }
+            if (selected) {
+                Spacer(Modifier.width(10.dp))
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            if (focused) scheme.onPrimary.copy(alpha = 0.12f)
-                            else GlassFillBright
-                        )
-                        .border(0.6.dp, GlassBorderBrush, RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(if (focused) scheme.onPrimary else scheme.primary)
                 )
             }
+        }
+    }
+}
 
-            Spacer(Modifier.width(10.dp))
-            RadioButton(
-                selected = selected,
-                onClick = null,
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = fg,
-                    unselectedColor = subFg
-                )
+@Composable
+fun PremiumBadge(text: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    M3TonalLabel(
+        text = text,
+        containerColor = scheme.tertiaryContainer,
+        contentColor = scheme.onTertiaryContainer,
+        modifier = modifier
+    )
+}
+
+/** Material 3 Expressive connected tab strip for dialogs (Video / Audio / Subtitles). */
+@Composable
+fun DialogTabRow(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val actions = labels.mapIndexed { index, label ->
+        M3GroupAction(
+            id = "tab_$index",
+            label = label,
+            selected = index == selectedIndex,
+            onClick = { onSelect(index) }
+        )
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        M3ConnectedButtonGroup(
+            actions = actions,
+            equalWeights = true,
+            itemHeight = 38.dp,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+/** Material 3 Expressive pill dialog tab. */
+@Composable
+fun PremiumDialogTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        containerColor = if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow,
+        focusedContainerColor = scheme.primary,
+        focusScale = 1.0f
+    ) { focused ->
+        val fg = when {
+            focused -> scheme.onPrimary
+            selected -> scheme.onSecondaryContainer
+            else -> scheme.onSurfaceVariant
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1
             )
         }
     }
 }
 
+/** Material 3 dialog action button. */
 @Composable
 fun PremiumButton(
     text: String,
@@ -133,95 +253,12 @@ fun PremiumButton(
     primary: Boolean = false,
     focusRequester: FocusRequester? = null
 ) {
-    val compact = rememberIsCompactLayout()
     AppButton(
         text = text,
         onClick = onClick,
-        modifier = modifier,
         style = if (primary) AppButtonStyle.Primary else AppButtonStyle.Secondary,
-        size = if (compact) AppButtonSize.Compact else AppButtonSize.Regular,
-        focusRequester = focusRequester
-    )
-}
-
-@Composable
-fun TvFocusableItem(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    focusRequester: FocusRequester? = null,
-    content: @Composable RowScope.() -> Unit
-) {
-    FocusSurface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        containerColor = Color.Transparent,
-        focusedContainerColor = GlassFillBright,
-        focusScale = 1f,
+        size = AppButtonSize.Compact,
         focusRequester = focusRequester,
-        contentAlignment = Alignment.CenterStart,
-        propagateMinConstraints = true
-    ) { _ ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
-        )
-    }
-}
-
-@Composable
-fun DialogTabRow(
-    labels: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val scheme = MaterialTheme.colorScheme
-    val compact = rememberIsCompactLayout()
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            labels.forEachIndexed { index, label ->
-                val selected = index == selectedIndex
-                FocusSurface(
-                    onClick = { onSelect(index) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { this.selected = selected },
-                    shape = RoundedCornerShape(50),
-                    containerColor = if (selected) Color.White else GlassFillSubtle,
-                    focusedContainerColor = Color.White,
-                    specularBorder = !selected,
-                    showRing = false,
-                    focusScale = 1f,
-                    role = Role.Tab
-                ) { focused ->
-                    val fg = if (selected || focused) scheme.onPrimary else scheme.onSurfaceVariant
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = if (compact) 7.dp else 9.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            color = fg,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = GraphiteHairline)
-    }
+        modifier = modifier
+    )
 }

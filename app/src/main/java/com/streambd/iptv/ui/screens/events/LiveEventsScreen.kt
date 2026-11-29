@@ -2,28 +2,32 @@ package com.streambd.iptv.ui.screens.events
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -36,9 +40,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.SportzfyEvent
@@ -46,27 +52,33 @@ import com.streambd.iptv.data.models.SportzfyStream
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.CategoryChip
 import com.streambd.iptv.ui.components.EmptyState
+import com.streambd.iptv.ui.components.M3ConnectedButtonGroup
+import com.streambd.iptv.ui.components.M3GroupAction
+import com.streambd.iptv.ui.components.M3PillSearchBar
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
-import com.streambd.iptv.ui.components.SearchableTopBar
 import com.streambd.iptv.ui.components.ShimmerBox
-import com.streambd.iptv.ui.components.ambientStudioGlow
+import com.streambd.iptv.ui.components.expressiveGroupShape
 import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.components.restoreFocus
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.GlassDockBackground
-import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.viewmodels.LiveEventsViewModel
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import kotlinx.coroutines.launch
 
+private data class EventDateSection(
+    val header: String,
+    val events: List<SportzfyEvent>
+)
+
 /**
- * Pure Liquid Glass Live Events screen:
- *  • Floating edge-to-edge top bar with circular glass menu + glass search pill
- *  • Liquid Glass sport filter pills & status chips
- *  • Featured Match Spotlight Hero card for the top live/upcoming fixture
- *  • Adaptive match-card grid gliding cleanly beneath the floating glass dock
+ * Completely rebuilt Material 3 Expressive Live Events screen:
+ *  • Google-app M3 Pill Search Bar integrated at top
+ *  • M3 Expressive Connected Button Group for status filtering
+ *  • Sport filter chips with M3 shape morphing
+ *  • Chronological Date-Grouped Schedule using Android 16 grouped containers,
+ *    showing BOTH Date & Time on every match card (zero AI-slop badges!)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,13 +94,13 @@ fun LiveEventsScreen(
 
     val device = LocalDeviceProfile.current
     val isTv = device.isTv
-    val isCompact = device.screenWidthDp < 400
+    val isWide = device.screenWidthDp >= 720
     val d = AppTheme.dimens
+    val scheme = MaterialTheme.colorScheme
 
     var selectedCategory by remember { mutableStateOf("All") }
     var selectedStatus by remember { mutableStateOf(EventStatus.All) }
     var searchQuery by remember { mutableStateOf("") }
-    var isSearchActive by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
@@ -120,15 +132,14 @@ fun LiveEventsScreen(
         filterEvents(events, selectedCategory, selectedStatus, searchQuery)
     }
 
-    val showFeaturedHero = !isSearchActive && searchQuery.isBlank() &&
-        selectedStatus != EventStatus.Recent && filteredEvents.isNotEmpty()
-    val featuredEvent = remember(filteredEvents, showFeaturedHero) {
-        if (!showFeaturedHero) null
-        else filteredEvents.firstOrNull { it.is_live == 1 } ?: filteredEvents.firstOrNull()
-    }
-    val remainingEvents = remember(filteredEvents, featuredEvent) {
-        if (featuredEvent == null) filteredEvents
-        else filteredEvents.filterNot { it === featuredEvent }
+    // Group chronologically by date section (In Progress, Today, Tomorrow, Thu 3 Dec...)
+    val sections = remember(filteredEvents) {
+        val map = LinkedHashMap<String, MutableList<SportzfyEvent>>()
+        filteredEvents.forEach { ev ->
+            val key = eventDateGroupTitle(ev)
+            map.getOrPut(key) { mutableListOf() }.add(ev)
+        }
+        map.entries.map { EventDateSection(it.key, it.value) }
     }
 
     val pullToRefreshState = rememberPullToRefreshState()
@@ -139,13 +150,9 @@ fun LiveEventsScreen(
         if (!isLoading) pullToRefreshState.endRefresh()
     }
 
-    BackHandler(enabled = isSearchActive) {
-        if (isSearchFocused) {
-            focusManager.clearFocus()
-        } else {
-            searchQuery = ""
-            isSearchActive = false
-        }
+    BackHandler(enabled = searchQuery.isNotEmpty() || isSearchFocused) {
+        if (isSearchFocused) focusManager.clearFocus()
+        else searchQuery = ""
     }
 
     val play: (SportzfyEvent, SportzfyStream, List<SportzfyStream>) -> Unit =
@@ -169,115 +176,162 @@ fun LiveEventsScreen(
         }
     }
 
+    val statusActions = remember(selectedStatus, statusCounts) {
+        EventStatus.entries.map { status ->
+            M3GroupAction(
+                id = status.name,
+                label = "${status.label} (${statusCounts[status] ?: 0})",
+                selected = selectedStatus == status,
+                onClick = { selectedStatus = status }
+            )
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianBackground)
-            .ambientStudioGlow(tint = Color(0x18FFFFFF))
+            .background(scheme.background)
             .nestedScroll(pullToRefreshState.nestedScrollConnection)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            SearchableTopBar(
-                title = "Live Events",
-                searchActive = isSearchActive,
-                onSearchActiveChange = { isSearchActive = it },
+            // M3 Expressive Pill Search Bar
+            M3PillSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
-                searchPlaceholder = "Search teams or leagues…",
-                navigationIcon = if (onMenuClick != null && !isTv) Icons.Default.Menu else null,
-                navigationDescription = "Menu",
-                onNavigationClick = { onMenuClick?.invoke() },
-                onSearchFieldFocusChanged = { isSearchFocused = it }
+                placeholder = "Search matches, teams, leagues",
+                leadingIcon = if (onMenuClick != null && !isTv) Icons.Default.Menu else null,
+                leadingDescription = "Menu",
+                onLeadingClick = onMenuClick,
+                onFocusChanged = { isSearchFocused = it }
             )
 
-            // ── Sport filter pills ──
-            LazyRow(
+            // M3 Expressive Connected Button Group for Status
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .restoreFocus(),
-                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .restoreFocus()
+                    .padding(horizontal = d.screenPaddingH, vertical = 4.dp)
             ) {
-                itemsIndexed(items = categories, key = { _, cat -> cat }) { _, cat ->
-                    SportTab(
-                        name = cat,
-                        count = sportsCount[cat] ?: 0,
-                        icon = if (cat == "All") Icons.Default.GridView else sportIcon(cat),
-                        selected = selectedCategory == cat,
-                        onClick = { selectedCategory = cat }
-                    )
-                }
+                M3ConnectedButtonGroup(
+                    actions = statusActions,
+                    equalWeights = false,
+                    itemHeight = 40.dp
+                )
             }
 
-            // ── Status filter pills ──
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .restoreFocus(),
-                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                EventStatus.entries.forEach { status ->
-                    item(key = "chip_${status.name}") {
+            // Sport filter chips (M3 morphing rounded pills)
+            if (categories.size > 1) {
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .restoreFocus(),
+                    contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(items = categories, key = { _, cat -> cat }) { _, cat ->
+                        val c = sportsCount[cat] ?: 0
                         CategoryChip(
-                            label = "${status.label} (${statusCounts[status] ?: 0})",
-                            selected = selectedStatus == status,
-                            icon = status.icon,
-                            onClick = { selectedStatus = status }
+                            label = if (cat == "All") "All sports" else "$cat · $c",
+                            selected = selectedCategory == cat,
+                            icon = if (cat == "All") Icons.Default.GridView else sportIcon(cat),
+                            onClick = { selectedCategory = cat }
                         )
                     }
                 }
             }
-
-            Spacer(Modifier.height(6.dp))
 
             when {
                 isLoading -> EventsSkeleton()
 
                 filteredEvents.isEmpty() -> EmptyState(
-                    title = if (selectedStatus == EventStatus.All) "No events right now"
-                    else "No ${selectedStatus.label} events",
-                    message = "Pull down to refresh or try a different filter."
+                    title = if (selectedStatus == EventStatus.All) "No matches scheduled"
+                    else "No ${selectedStatus.label.lowercase()} matches",
+                    message = "Pull down to refresh or try another filter."
                 )
 
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 340.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = d.screenPaddingH,
-                        end = d.screenPaddingH,
-                        top = 4.dp,
-                        bottom = d.bottomBarClearance
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(d.gridGap),
-                    verticalArrangement = Arrangement.spacedBy(d.gridGap)
-                ) {
-                    if (featuredEvent != null) {
-                        item(
-                            key = "featured_${featuredEvent.id ?: featuredEvent.hashCode()}",
-                            span = { GridItemSpan(maxLineSpan) }
-                        ) {
-                            FeaturedMatchHero(
-                                event = featuredEvent,
+                isWide -> {
+                    // Wide tablet / Android TV: clean 2-column adaptive grid of M3 Expressive cards
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 360.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = d.screenPaddingH,
+                            end = d.screenPaddingH,
+                            top = 8.dp,
+                            bottom = d.bottomBarClearance
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(d.gridGap),
+                        verticalArrangement = Arrangement.spacedBy(d.gridGap)
+                    ) {
+                        gridItemsIndexed(
+                            items = filteredEvents,
+                            key = { index, ev -> "tv_ev_${index}_${ev.id ?: ev.hashCode()}" }
+                        ) { index, event ->
+                            ExpressiveMatchCard(
+                                event = event,
+                                shape = RoundedCornerShape(22.dp),
                                 isTv = isTv,
-                                modifier = if (!isSearchActive) Modifier.initialFocus() else Modifier,
-                                onClick = { openEvent(featuredEvent) }
+                                modifier = if (index == 0 && searchQuery.isBlank())
+                                    Modifier.initialFocus() else Modifier,
+                                onClick = { openEvent(event) }
                             )
                         }
                     }
+                }
 
-                    gridItemsIndexed(
-                        items = remainingEvents,
-                        key = { index, event -> "ev_${index}_${event.id ?: event.hashCode()}" }
-                    ) { index, event ->
-                        MatchCard(
-                            event = event,
-                            isTv = isTv,
-                            isCompact = isCompact,
-                            modifier = if (featuredEvent == null && index == 0 && !isSearchActive)
-                                Modifier.initialFocus() else Modifier,
-                            onClick = { openEvent(event) }
+                else -> {
+                    // Phone: Chronological Date-Grouped Android 16 Expressive Schedule
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = d.screenPaddingH,
+                            end = d.screenPaddingH,
+                            top = 6.dp,
+                            bottom = d.bottomBarClearance
                         )
+                    ) {
+                        sections.forEach { section ->
+                            item(key = "hdr_${section.header}") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 6.dp, end = 6.dp, top = 14.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = section.header,
+                                        color = scheme.onBackground,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.semantics { heading() }
+                                    )
+                                    Text(
+                                        text = "${section.events.size}",
+                                        color = scheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            }
+
+                            itemsIndexed(
+                                items = section.events,
+                                key = { idx, ev ->
+                                    "sec_${section.header}_${idx}_${ev.id ?: ev.hashCode()}"
+                                }
+                            ) { idx, event ->
+                                ExpressiveMatchCard(
+                                    event = event,
+                                    shape = expressiveGroupShape(idx, section.events.size),
+                                    isTv = false,
+                                    onClick = { openEvent(event) }
+                                )
+                                if (idx < section.events.lastIndex) {
+                                    Spacer(Modifier.height(3.dp))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -287,16 +341,15 @@ fun LiveEventsScreen(
             PullToRefreshContainer(
                 state = pullToRefreshState,
                 modifier = Modifier.align(Alignment.TopCenter),
-                containerColor = GlassDockBackground,
-                contentColor = Color.White
+                containerColor = scheme.surfaceContainerHigh,
+                contentColor = scheme.primary
             )
         }
     }
 
-    // ── Multi-source Liquid Glass picker ──
     streamPicker?.let { (event, streams) ->
         PremiumDialogScaffold(
-            title = "Select Stream",
+            title = "Select stream",
             subtitle = "${streams.size} source${if (streams.size > 1) "s" else ""}",
             onDismiss = { streamPicker = null },
             scrollContent = false
@@ -305,8 +358,8 @@ fun LiveEventsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 360.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 itemsIndexed(
                     items = streams,
@@ -332,28 +385,25 @@ fun LiveEventsScreen(
 @Composable
 private fun EventsSkeleton() {
     val d = AppTheme.dimens
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 340.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = d.spaceSm),
-        horizontalArrangement = Arrangement.spacedBy(d.gridGap),
-        verticalArrangement = Arrangement.spacedBy(d.gridGap),
-        userScrollEnabled = false
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = d.screenPaddingH, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
+        ShimmerBox(
+            modifier = Modifier
+                .padding(start = 6.dp, bottom = 6.dp)
+                .height(16.dp)
+                .fillMaxWidth(0.32f),
+            shape = RoundedCornerShape(8.dp)
+        )
+        repeat(4) { idx ->
             ShimmerBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(178.dp),
-                shape = RoundedCornerShape(24.dp)
-            )
-        }
-        items(4) {
-            ShimmerBox(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(126.dp),
-                shape = MaterialTheme.shapes.large
+                    .height(116.dp),
+                shape = expressiveGroupShape(idx, 4)
             )
         }
     }

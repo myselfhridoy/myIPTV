@@ -24,27 +24,27 @@ data class Dimens(
     val minTouchTarget: Dp,
     val focusScale: Float,
     val focusBorderWidth: Dp,
-    /** Extra bottom clearance so scrollable feeds glide cleanly beneath the floating dock. */
+    /** Bottom padding so scrollable lists glide cleanly above the M3 Floating Toolbar. */
     val bottomBarClearance: Dp
 )
 
 val MobileDimens = Dimens(
     screenPaddingH = 16.dp,
     screenPaddingV = 12.dp,
-    topBarHeight = 56.dp,
+    topBarHeight = 64.dp,
     gridGap = 12.dp,
     channelCardWidth = 148.dp,
-    posterCardWidth = 120.dp,
-    minTouchTarget = 44.dp,
+    posterCardWidth = 122.dp,
+    minTouchTarget = 48.dp,
     focusScale = 1.0f,
-    focusBorderWidth = 1.5.dp,
-    bottomBarClearance = 104.dp
+    focusBorderWidth = 2.dp,
+    bottomBarClearance = 108.dp
 )
 
 val TabletDimens = Dimens(
     screenPaddingH = 24.dp,
     screenPaddingV = 16.dp,
-    topBarHeight = 60.dp,
+    topBarHeight = 64.dp,
     gridGap = 14.dp,
     channelCardWidth = 168.dp,
     posterCardWidth = 148.dp,
@@ -57,8 +57,8 @@ val TabletDimens = Dimens(
 val TvDimens = Dimens(
     screenPaddingH = 36.dp,
     screenPaddingV = 20.dp,
-    topBarHeight = 64.dp,
-    gridGap = 18.dp,
+    topBarHeight = 68.dp,
+    gridGap = 16.dp,
     channelCardWidth = 188.dp,
     posterCardWidth = 164.dp,
     minTouchTarget = 48.dp,

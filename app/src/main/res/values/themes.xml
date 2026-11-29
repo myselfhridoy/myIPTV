@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Pitch-obsidian base with transparent system bars for true edge-to-edge Liquid Glass. -->
-    <style name="Theme.StreamBDPlayer" parent="android:Theme.Material.NoActionBar">
+    <!-- Material 3 Light base with transparent edge-to-edge system bars. -->
+    <style name="Theme.StreamBDPlayer" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:colorBackground">@color/window_background</item>
         <item name="android:statusBarColor">@color/transparent</item>

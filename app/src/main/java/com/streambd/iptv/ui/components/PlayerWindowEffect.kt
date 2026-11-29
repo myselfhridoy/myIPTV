@@ -11,17 +11,18 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.streambd.iptv.ui.theme.LocalIsDarkTheme
 
 /**
  * Configures the host Activity for immersive playback while preserving
- * app-wide edge-to-edge rendering (`decorFitsSystemWindows = false`) on exit
- * and in portrait player mode.
+ * Material 3 edge-to-edge + accurate Light/Dark system bar icon contrast on exit.
  */
 @Composable
 fun PlayerWindowEffect(
@@ -29,6 +30,8 @@ fun PlayerWindowEffect(
     onPipChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val isDark = LocalIsDarkTheme.current
+    val currentIsDark = rememberUpdatedState(isDark)
     val isLandscape =
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -47,7 +50,7 @@ fun PlayerWindowEffect(
         if (window != null) {
             window.setBackgroundDrawable(ColorDrawable(AndroidColor.BLACK))
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (!flexible) applyImmersive(window, immersive = true)
+            if (!flexible) applyImmersive(window, immersive = true, lightBars = false)
         }
 
         if (flexible) {
@@ -65,14 +68,14 @@ fun PlayerWindowEffect(
             }
 
             if (window != null) {
-                // Keep edge-to-edge active so main screens never jump on return.
                 WindowCompat.setDecorFitsSystemWindows(window, false)
                 window.setBackgroundDrawable(originalBackground)
 
+                val lightBars = !currentIsDark.value
                 val insetsController = WindowCompat.getInsetsController(window, window.decorView)
                 insetsController.show(WindowInsetsCompat.Type.systemBars())
-                insetsController.isAppearanceLightStatusBars = false
-                insetsController.isAppearanceLightNavigationBars = false
+                insetsController.isAppearanceLightStatusBars = lightBars
+                insetsController.isAppearanceLightNavigationBars = lightBars
 
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
@@ -87,9 +90,19 @@ fun PlayerWindowEffect(
     }
 
     if (flexible) {
-        DisposableEffect(isLandscape) {
+        DisposableEffect(isLandscape, isDark) {
             val window = (context as? ComponentActivity)?.window
-            if (window != null) applyImmersive(window, immersive = isLandscape)
+            if (window != null) {
+                // In portrait player both status bar padding and below-video pane match the
+                // active Material 3 light/dark theme; fullscreen landscape is always dark.
+                val lightPortraitBars = !isLandscape && !isDark
+                applyImmersive(
+                    window = window,
+                    immersive = isLandscape,
+                    lightBars = lightPortraitBars,
+                    lightNavBar = lightPortraitBars
+                )
+            }
             onDispose { }
         }
     }
@@ -119,7 +132,12 @@ fun ComponentActivity.pictureInPictureParamsBuilder():
     android.app.PictureInPictureParams.Builder =
     android.app.PictureInPictureParams.Builder()
 
-private fun applyImmersive(window: android.view.Window, immersive: Boolean) {
+private fun applyImmersive(
+    window: android.view.Window,
+    immersive: Boolean,
+    lightBars: Boolean,
+    lightNavBar: Boolean = lightBars
+) {
     val controller = WindowCompat.getInsetsController(window, window.decorView)
     WindowCompat.setDecorFitsSystemWindows(window, false)
     if (immersive) {
@@ -128,8 +146,8 @@ private fun applyImmersive(window: android.view.Window, immersive: Boolean) {
         controller.hide(WindowInsetsCompat.Type.systemBars())
     } else {
         controller.show(WindowInsetsCompat.Type.systemBars())
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars = false
+        controller.isAppearanceLightStatusBars = lightBars
+        controller.isAppearanceLightNavigationBars = lightNavBar
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         window.attributes = window.attributes.apply {

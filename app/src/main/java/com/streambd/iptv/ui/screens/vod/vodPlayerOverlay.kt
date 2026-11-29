@@ -1,7 +1,6 @@
 package com.streambd.iptv.ui.screens.vod
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,11 +47,13 @@ import com.streambd.iptv.ui.components.PlayerIconButton
 import com.streambd.iptv.ui.components.PlayerProgress
 import com.streambd.iptv.ui.components.PlayerScrim
 import com.streambd.iptv.ui.components.PlayerTimeline
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.GlassOverlaySoft
+import com.streambd.iptv.ui.theme.PlayerOnDark
+import com.streambd.iptv.ui.theme.PlayerToolbarSurface
 
 /**
- * Full Liquid Glass Cinema Overlay for VOD & Network Stream playback.
+ * Material 3 Expressive Cinema Overlay for VOD & Network Streams:
+ *  • Screenshot Fix #1: Hides center Play/Pause when [isBuffering] is true.
+ *  • Screenshot Fix #3: Unified top-right floating toolbar pill (zero double borders).
  */
 @Composable
 internal fun VodPlayerOverlay(
@@ -75,6 +76,7 @@ internal fun VodPlayerOverlay(
     onSeekTo: (Long) -> Unit,
     onToggleMute: () -> Unit,
     modifier: Modifier = Modifier,
+    isBuffering: Boolean = false,
     scaleModeLabel: String = "Fit",
     compact: Boolean = false,
     showFullscreenButton: Boolean = false,
@@ -83,6 +85,7 @@ internal fun VodPlayerOverlay(
 ) {
     val tv = LocalDeviceProfile.current.isTv
     val insetsModifier = if (compact) Modifier else Modifier.windowInsetsPadding(WindowInsets.displayCutout)
+    val playBtnSize = if (tv) 72.dp else if (compact) 52.dp else 64.dp
 
     Box(modifier = modifier) {
         PlayerScrim()
@@ -101,15 +104,15 @@ internal fun VodPlayerOverlay(
             return@Box
         }
 
-        // ── Top Floating Glass Header ──
+        // ── Top Floating Header / Unified Action Pill ──
         Row(
             modifier = Modifier
                 .align(if (compact) Alignment.TopEnd else Alignment.TopStart)
                 .then(if (compact) Modifier else Modifier.fillMaxWidth())
                 .then(insetsModifier)
                 .padding(
-                    horizontal = if (tv) 24.dp else if (compact) 8.dp else 16.dp,
-                    vertical = if (tv) 16.dp else if (compact) 6.dp else 12.dp
+                    horizontal = if (tv) 24.dp else if (compact) 10.dp else 16.dp,
+                    vertical = if (tv) 16.dp else if (compact) 8.dp else 12.dp
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -118,7 +121,7 @@ internal fun VodPlayerOverlay(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
                     onClick = onBack,
-                    size = if (tv) 46.dp else 40.dp,
+                    size = if (tv) 46.dp else 42.dp,
                     iconSize = 20.dp,
                     glass = true
                 )
@@ -126,7 +129,7 @@ internal fun VodPlayerOverlay(
                 if (!title.isNullOrBlank()) {
                     Text(
                         text = title,
-                        color = Color.White,
+                        color = PlayerOnDark,
                         style = if (tv) MaterialTheme.typography.titleLarge
                         else MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -139,31 +142,37 @@ internal fun VodPlayerOverlay(
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(PlayerToolbarSurface)
+                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     PlayerIconButton(
                         icon = Icons.Default.PictureInPicture,
                         contentDescription = "Picture in Picture",
                         onClick = onEnterPiP,
-                        size = if (tv) 44.dp else 38.dp,
+                        size = if (tv) 42.dp else 38.dp,
                         iconSize = 19.dp,
-                        glass = true
+                        transparent = true
                     )
                     PlayerIconButton(
                         icon = Icons.Default.Lock,
                         contentDescription = "Lock screen",
                         onClick = onLock,
-                        size = if (tv) 44.dp else 38.dp,
+                        size = if (tv) 42.dp else 38.dp,
                         iconSize = 19.dp,
-                        glass = true
+                        transparent = true
                     )
                 }
             } else {
+                // Screenshot Fix #3: Single clean pill — zero double border!
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(GlassOverlaySoft)
-                        .border(0.75.dp, GlassBorderBrush, RoundedCornerShape(50))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .background(PlayerToolbarSurface)
+                        .padding(horizontal = 4.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     PlayerIconButton(
@@ -171,24 +180,26 @@ internal fun VodPlayerOverlay(
                         contentDescription = "PiP",
                         onClick = onEnterPiP,
                         size = 34.dp,
-                        iconSize = 18.dp
+                        iconSize = 18.dp,
+                        transparent = true
                     )
                     PlayerIconButton(
                         icon = Icons.Default.Tune,
                         contentDescription = "Audio & Subtitles",
                         onClick = onOpenTracks,
                         size = 34.dp,
-                        iconSize = 18.dp
+                        iconSize = 18.dp,
+                        transparent = true
                     )
                 }
             }
         }
 
-        // ── Center Sculpted Liquid Glass Transport Deck ──
+        // ── Center Transport Deck (Screenshot Fix #1) ──
         Row(
             modifier = Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(
-                if (tv) 32.dp else if (compact) 18.dp else 26.dp
+                if (tv) 32.dp else if (compact) 20.dp else 28.dp
             ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -196,25 +207,29 @@ internal fun VodPlayerOverlay(
                 icon = Icons.Default.Replay10,
                 contentDescription = "Seek Back 10s",
                 onClick = onSeekBack,
-                size = if (tv) 52.dp else if (compact) 38.dp else 46.dp,
-                iconSize = if (tv) 28.dp else if (compact) 21.dp else 25.dp,
+                size = if (tv) 52.dp else if (compact) 40.dp else 48.dp,
+                iconSize = if (tv) 28.dp else if (compact) 22.dp else 26.dp,
                 glass = true
             )
-            PlayerIconButton(
-                icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                onClick = onTogglePlay,
-                size = if (tv) 72.dp else if (compact) 50.dp else 62.dp,
-                iconSize = if (tv) 38.dp else if (compact) 26.dp else 33.dp,
-                focusRequester = playPauseFocusRequester,
-                glass = true
-            )
+            if (isBuffering) {
+                Spacer(Modifier.size(playBtnSize))
+            } else {
+                PlayerIconButton(
+                    icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    onClick = onTogglePlay,
+                    size = playBtnSize,
+                    iconSize = if (tv) 38.dp else if (compact) 28.dp else 34.dp,
+                    focusRequester = playPauseFocusRequester,
+                    glass = true
+                )
+            }
             PlayerIconButton(
                 icon = Icons.Default.Forward10,
                 contentDescription = "Seek Forward 10s",
                 onClick = onSeekForward,
-                size = if (tv) 52.dp else if (compact) 38.dp else 46.dp,
-                iconSize = if (tv) 28.dp else if (compact) 21.dp else 25.dp,
+                size = if (tv) 52.dp else if (compact) 40.dp else 48.dp,
+                iconSize = if (tv) 28.dp else if (compact) 22.dp else 26.dp,
                 glass = true
             )
         }
@@ -226,8 +241,8 @@ internal fun VodPlayerOverlay(
                 .fillMaxWidth()
                 .then(insetsModifier)
                 .padding(
-                    horizontal = if (tv) 26.dp else if (compact) 10.dp else 18.dp,
-                    vertical = if (tv) 16.dp else if (compact) 4.dp else 12.dp
+                    horizontal = if (tv) 26.dp else if (compact) 12.dp else 18.dp,
+                    vertical = if (tv) 16.dp else if (compact) 6.dp else 12.dp
                 )
         ) {
             Row(
@@ -275,7 +290,7 @@ internal fun VodPlayerOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PlayerGlassActionPill(
-                        label = "Audio & Subtitles",
+                        label = "Audio & Subs",
                         icon = Icons.Default.Tune,
                         onClick = onOpenTracks
                     )

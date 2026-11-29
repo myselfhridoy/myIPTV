@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -63,7 +62,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -82,17 +80,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.GlassDockBackground
-import com.streambd.iptv.ui.theme.GlassFillBright
-import com.streambd.iptv.ui.theme.GlassFillSubtle
-import com.streambd.iptv.ui.theme.GlassOverlaySoft
-import com.streambd.iptv.ui.theme.GlassSurfaceSheen
-import com.streambd.iptv.ui.theme.GraphiteHairline
-import com.streambd.iptv.ui.theme.LogoTileBase
+import com.streambd.iptv.ui.theme.PlayerButtonFocused
+import com.streambd.iptv.ui.theme.PlayerButtonSurface
+import com.streambd.iptv.ui.theme.PlayerOnDark
+import com.streambd.iptv.ui.theme.PlayerOnDarkSecondary
+import com.streambd.iptv.ui.theme.PlayerScrimBottom
+import com.streambd.iptv.ui.theme.PlayerScrimTop
+import com.streambd.iptv.ui.theme.PlayerToolbarSurface
 import com.streambd.iptv.ui.theme.SemanticLive
 import com.streambd.iptv.ui.theme.SemanticRating
-import com.streambd.iptv.ui.theme.TextSecondary
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -108,8 +104,6 @@ enum class PlayerGestureKind { Brightness, Volume }
  * Fullscreen mobile vertical-swipe gesture handler:
  *  • Left half vertical drag  → adjusts window screen brightness (5%–100%)
  *  • Right half vertical drag → adjusts STREAM_MUSIC media volume (0%–100%)
- *
- * No-ops completely when [enabled] is false (portrait, locked, TV, PiP).
  */
 fun Modifier.playerBrightnessVolumeGestures(
     enabled: Boolean,
@@ -198,7 +192,10 @@ fun resetPlayerBrightness(activity: ComponentActivity?) {
 }
 
 /**
- * Circular Liquid Glass transport / action button drawn over video.
+ * Material 3 Expressive circular transport / action button drawn over video.
+ * Always dark-adapted with ZERO fake glass borders.
+ * Set [transparent] = true when placed inside a unified M3 floating toolbar pill
+ * so there are NEVER double borders or nested capsules!
  */
 @Composable
 fun PlayerIconButton(
@@ -208,36 +205,39 @@ fun PlayerIconButton(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     iconSize: Dp = 22.dp,
-    tint: Color = Color.White,
+    tint: Color = PlayerOnDark,
     focusRequester: FocusRequester? = null,
-    glass: Boolean = false
+    glass: Boolean = false,
+    transparent: Boolean = false
 ) {
     val tv = LocalDeviceProfile.current.isTv
-    val showGlass = glass || tv
+    val bg = when {
+        transparent -> Color.Transparent
+        glass || tv -> PlayerButtonSurface
+        else -> Color(0x9912141B)
+    }
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier.size(size),
         shape = CircleShape,
-        containerColor = if (showGlass) GlassOverlaySoft else Color(0x52090A0E),
-        focusedContainerColor = Color.White,
-        specularBorder = true,
+        containerColor = bg,
+        focusedContainerColor = PlayerButtonFocused,
         showRing = false,
-        focusScale = if (tv) 1.1f else 1f,
+        focusScale = if (tv) 1.08f else 1f,
         focusRequester = focusRequester
     ) { focused ->
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (focused) Color(0xFF050507) else tint,
+            tint = if (focused) Color(0xFF111318) else tint,
             modifier = Modifier.size(iconSize)
         )
     }
 }
 
 /**
- * Labeled Liquid Glass action pill for the cinema player quick-action dock
- * (e.g., Channels, Sources, Audio & Video, Aspect, Lock, PiP).
+ * Material 3 Expressive dark-adapted action pill over video (zero fake borders).
  */
 @Composable
 fun PlayerGlassActionPill(
@@ -255,16 +255,15 @@ fun PlayerGlassActionPill(
         onClick = onClick,
         modifier = modifier,
         shape = pillShape,
-        containerColor = if (highlighted) Color.White else GlassOverlaySoft,
-        focusedContainerColor = Color.White,
-        specularBorder = !highlighted,
+        containerColor = if (highlighted) PlayerButtonFocused else PlayerButtonSurface,
+        focusedContainerColor = PlayerButtonFocused,
         showRing = false,
-        focusScale = if (tv) 1.06f else 1f,
+        focusScale = if (tv) 1.05f else 1f,
         focusRequester = focusRequester
     ) { focused ->
-        val fg = if (focused || highlighted) Color(0xFF050507) else Color.White
+        val fg = if (focused || highlighted) Color(0xFF111318) else PlayerOnDark
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -286,17 +285,17 @@ fun PlayerGlassActionPill(
     }
 }
 
-/** Single-pass cinema gradient vignette for top/bottom video control contrast. */
+/** Clean cinema gradient scrim for top/bottom video control legibility. */
 @Composable
 fun PlayerScrim(modifier: Modifier = Modifier) {
     val topBrush = remember {
         Brush.verticalGradient(
-            colors = listOf(Color(0xC4050507), Color(0x4D050507), Color.Transparent)
+            colors = listOf(PlayerScrimTop, Color(0x3D000000), Color.Transparent)
         )
     }
     val bottomBrush = remember {
         Brush.verticalGradient(
-            colors = listOf(Color.Transparent, Color(0x66050507), Color(0xDB050507))
+            colors = listOf(Color.Transparent, Color(0x52000000), PlayerScrimBottom)
         )
     }
     Box(
@@ -317,10 +316,7 @@ fun PlayerScrim(modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * Floating Apple / Infuse vertical Liquid Glass Brightness & Volume HUD
- * shown during left/right vertical swipe gestures on fullscreen mobile video.
- */
+/** Material 3 Expressive vertical Brightness / Volume HUD over video. */
 @Composable
 fun PlayerGestureHud(
     kind: PlayerGestureKind,
@@ -335,14 +331,11 @@ fun PlayerGestureHud(
             if (clamped <= 0.01f) Icons.AutoMirrored.Filled.VolumeOff
             else Icons.AutoMirrored.Filled.VolumeUp
     }
-    val hudShape = RoundedCornerShape(26.dp)
 
     Column(
         modifier = modifier
-            .clip(hudShape)
-            .background(GlassDockBackground)
-            .background(GlassSurfaceSheen)
-            .border(0.9.dp, GlassBorderBrush, hudShape)
+            .clip(RoundedCornerShape(28.dp))
+            .background(PlayerToolbarSurface)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -350,7 +343,7 @@ fun PlayerGestureHud(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
+            tint = PlayerOnDark,
             modifier = Modifier.size(20.dp)
         )
         Box(
@@ -358,7 +351,7 @@ fun PlayerGestureHud(
                 .width(6.dp)
                 .height(92.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.18f)),
+                .background(PlayerOnDark.copy(alpha = 0.22f)),
             contentAlignment = Alignment.BottomCenter
         ) {
             Box(
@@ -366,57 +359,49 @@ fun PlayerGestureHud(
                     .fillMaxWidth()
                     .fillMaxHeight(clamped.coerceAtLeast(0.03f))
                     .clip(RoundedCornerShape(50))
-                    .background(Color.White)
+                    .background(MaterialTheme.colorScheme.primary)
             )
         }
         Text(
             text = "$percent%",
-            color = Color.White,
+            color = PlayerOnDark,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold
         )
     }
 }
 
-/**
- * Sleek Liquid Glass double-tap / D-pad seek indicator pill (`-10s` / `+10s`).
- */
+/** Material 3 Expressive seek indicator pill (`-10s` / `+10s`). */
 @Composable
 fun PlayerSeekFeedbackPill(
     text: String,
     isForward: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(24.dp)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(shape)
-            .background(GlassDockBackground)
-            .background(GlassSurfaceSheen)
-            .border(0.9.dp, GlassBorderBrush, shape)
+            .clip(RoundedCornerShape(24.dp))
+            .background(PlayerToolbarSurface)
             .padding(horizontal = 22.dp, vertical = 14.dp)
     ) {
         Icon(
             imageVector = if (isForward) Icons.Default.FastForward else Icons.Default.FastRewind,
             contentDescription = null,
-            tint = Color.White,
+            tint = PlayerOnDark,
             modifier = Modifier.size(32.dp)
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = text,
-            color = Color.White,
+            color = PlayerOnDark,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
     }
 }
 
-/**
- * Slide-in Liquid Glass Fullscreen Channel Switcher Drawer for Live TV.
- * Works seamlessly with both touch and TV D-pad without pausing playback.
- */
+/** Material 3 Expressive Slide-in Fullscreen Channel Drawer. */
 @Composable
 fun FullscreenChannelDrawer(
     heading: String,
@@ -427,8 +412,9 @@ fun FullscreenChannelDrawer(
     modifier: Modifier = Modifier
 ) {
     val isTv = LocalDeviceProfile.current.isTv
-    val drawerWidth = if (isTv) 360.dp else 304.dp
-    val drawerShape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp)
+    val scheme = MaterialTheme.colorScheme
+    val drawerWidth = if (isTv) 360.dp else 308.dp
+    val drawerShape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
 
     val currentIndex = remember(entries, currentKey) {
         entries.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
@@ -446,11 +432,10 @@ fun FullscreenChannelDrawer(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Tap outside drawer to dismiss
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f))
+                .background(Color.Black.copy(alpha = 0.50f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -464,20 +449,18 @@ fun FullscreenChannelDrawer(
                 .width(drawerWidth)
                 .fillMaxHeight()
                 .clip(drawerShape)
-                .background(GlassDockBackground)
-                .background(GlassSurfaceSheen)
-                .border(0.95.dp, GlassBorderBrush, drawerShape)
+                .background(PlayerToolbarSurface)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 12.dp),
+                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = heading,
-                        color = Color.White,
+                        color = PlayerOnDark,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -485,26 +468,27 @@ fun FullscreenChannelDrawer(
                     )
                     Text(
                         text = "${entries.size} channel${if (entries.size == 1) "" else "s"}",
-                        color = TextSecondary,
+                        color = PlayerOnDarkSecondary,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
-                GlassCircleButton(
+                PlayerIconButton(
                     icon = Icons.Default.Close,
                     contentDescription = "Close channels",
                     onClick = onDismiss,
-                    size = 36.dp,
-                    iconSize = 18.dp
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                    glass = true
                 )
             }
 
-            HorizontalDivider(thickness = 0.5.dp, color = GraphiteHairline)
+            HorizontalDivider(thickness = 1.dp, color = Color.White.copy(alpha = 0.08f))
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 itemsIndexed(
                     items = entries,
@@ -514,18 +498,25 @@ fun FullscreenChannelDrawer(
                     FocusSurface(
                         onClick = { onSelect(entry) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        containerColor = if (isCurrent) GlassFillBright else GlassFillSubtle,
-                        focusedContainerColor = Color.White,
-                        specularBorder = isCurrent,
+                        shape = expressiveGroupShape(index, entries.size, outer = 18.dp, inner = 6.dp),
+                        containerColor = if (isCurrent) scheme.primaryContainer else Color(0xFF1E212B),
+                        focusedContainerColor = PlayerButtonFocused,
                         showRing = false,
                         focusScale = 1f,
                         focusRequester = if (index == currentIndex) selectedFocusRequester else null,
                         contentAlignment = Alignment.CenterStart,
                         propagateMinConstraints = true
                     ) { focused ->
-                        val fg = if (focused) Color(0xFF050507) else Color.White
-                        val sub = if (focused) Color(0xB3050507) else TextSecondary
+                        val fg = when {
+                            focused -> Color(0xFF111318)
+                            isCurrent -> scheme.onPrimaryContainer
+                            else -> PlayerOnDark
+                        }
+                        val sub = when {
+                            focused -> Color(0xB3111318)
+                            isCurrent -> scheme.onPrimaryContainer.copy(alpha = 0.78f)
+                            else -> PlayerOnDarkSecondary
+                        }
 
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -534,8 +525,8 @@ fun FullscreenChannelDrawer(
                             Box(
                                 modifier = Modifier
                                     .size(width = 48.dp, height = 32.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(LogoTileBase)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF282C38))
                                     .padding(4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -586,7 +577,7 @@ fun FullscreenChannelDrawer(
     }
 }
 
-/** Liquid Glass cinema error card. */
+/** Material 3 Expressive dark-adapted playback error card over video. */
 @Composable
 fun PlaybackErrorPanel(
     message: String,
@@ -598,7 +589,7 @@ fun PlaybackErrorPanel(
     compact: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
-    val cardShape = RoundedCornerShape(22.dp)
+    val cardShape = RoundedCornerShape(24.dp)
 
     if (compact) {
         Column(
@@ -606,9 +597,7 @@ fun PlaybackErrorPanel(
                 .padding(horizontal = 16.dp)
                 .widthIn(max = 320.dp)
                 .clip(cardShape)
-                .background(GlassDockBackground)
-                .background(GlassSurfaceSheen)
-                .border(0.9.dp, GlassBorderBrush, cardShape)
+                .background(PlayerToolbarSurface)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -622,7 +611,7 @@ fun PlaybackErrorPanel(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = title,
-                    color = Color.White,
+                    color = PlayerOnDark,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -630,7 +619,7 @@ fun PlaybackErrorPanel(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = message,
-                color = TextSecondary,
+                color = PlayerOnDarkSecondary,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -652,9 +641,7 @@ fun PlaybackErrorPanel(
             .padding(24.dp)
             .widthIn(max = 460.dp)
             .clip(cardShape)
-            .background(GlassDockBackground)
-            .background(GlassSurfaceSheen)
-            .border(0.9.dp, GlassBorderBrush, cardShape)
+            .background(PlayerToolbarSurface)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -667,14 +654,14 @@ fun PlaybackErrorPanel(
         Spacer(Modifier.height(12.dp))
         Text(
             text = title,
-            color = Color.White,
+            color = PlayerOnDark,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = message,
-            color = Color.White.copy(alpha = 0.9f),
+            color = PlayerOnDark.copy(alpha = 0.9f),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
         )
@@ -691,7 +678,7 @@ fun PlaybackErrorPanel(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Cause: $cause",
-                color = TextSecondary,
+                color = PlayerOnDarkSecondary,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 maxLines = 3
@@ -707,7 +694,7 @@ fun PlaybackErrorPanel(
     }
 }
 
-/** Frosted Liquid Glass channel zap info card. */
+/** Material 3 Expressive channel zap info card over video. */
 @Composable
 fun ChannelInfoCard(
     name: String,
@@ -715,14 +702,10 @@ fun ChannelInfoCard(
     logoUrl: String?,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(20.dp)
-
     Row(
         modifier = modifier
-            .clip(cardShape)
-            .background(GlassDockBackground)
-            .background(GlassSurfaceSheen)
-            .border(0.9.dp, GlassBorderBrush, cardShape)
+            .clip(RoundedCornerShape(22.dp))
+            .background(PlayerToolbarSurface)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -730,8 +713,7 @@ fun ChannelInfoCard(
             modifier = Modifier
                 .size(54.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(LogoTileBase)
-                .border(0.7.dp, GlassBorderBrush, RoundedCornerShape(14.dp))
+                .background(Color(0xFF282C38))
                 .padding(6.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -748,7 +730,7 @@ fun ChannelInfoCard(
         Column {
             Text(
                 text = name,
-                color = Color.White,
+                color = PlayerOnDark,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -757,7 +739,7 @@ fun ChannelInfoCard(
             if (group.isNotBlank()) {
                 Text(
                     text = group,
-                    color = TextSecondary,
+                    color = PlayerOnDarkSecondary,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -767,22 +749,19 @@ fun ChannelInfoCard(
     }
 }
 
-/** Liquid Glass TV remote digit input badge. */
+/** Material 3 TV remote digit input badge. */
 @Composable
 fun ChannelNumberBadge(text: String, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(GlassDockBackground)
-            .background(GlassSurfaceSheen)
-            .border(0.9.dp, GlassBorderBrush, shape)
+            .clip(RoundedCornerShape(18.dp))
+            .background(PlayerToolbarSurface)
             .padding(horizontal = 22.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = Color.White,
+            color = PlayerOnDark,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
         )
@@ -801,7 +780,7 @@ fun PlayerSeekBar(
     onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    activeColor: Color = Color.White,
+    activeColor: Color = PlayerOnDark,
     commitOnRelease: Boolean = false,
     showThumb: Boolean = true,
     onScrubPreviewMs: ((Long?) -> Unit)? = null
@@ -865,7 +844,7 @@ fun PlayerSeekBar(
             ),
         contentAlignment = Alignment.Center
     ) {
-        val trackHeight = if (dragging) 5.dp else 3.5.dp
+        val trackHeight = if (dragging) 5.5.dp else 4.dp
         val thumbRadius = if (dragging) 9.dp else 6.5.dp
         val density = LocalDensity.current
         val trackWidthPx = with(density) { maxWidth.toPx() }
@@ -879,7 +858,7 @@ fun PlayerSeekBar(
             val strokePx = trackHeight.toPx()
 
             drawLine(
-                color = Color.White.copy(alpha = 0.22f),
+                color = Color.White.copy(alpha = 0.24f),
                 start = Offset(0f, y),
                 end = Offset(size.width, y),
                 strokeWidth = strokePx,
@@ -887,7 +866,7 @@ fun PlayerSeekBar(
             )
             if (bufferedFraction > 0f) {
                 drawLine(
-                    color = Color.White.copy(alpha = 0.44f),
+                    color = Color.White.copy(alpha = 0.45f),
                     start = Offset(0f, y),
                     end = Offset(size.width * bufferedFraction, y),
                     strokeWidth = strokePx,
@@ -925,7 +904,6 @@ fun PlayerSeekBar(
             val bubbleHalfPx = with(density) { 36.dp.toPx() }
             val centerX = (trackWidthPx * dragFraction)
                 .coerceIn(bubbleHalfPx, (trackWidthPx - bubbleHalfPx).coerceAtLeast(bubbleHalfPx))
-            val bubbleShape = RoundedCornerShape(10.dp)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -935,14 +913,13 @@ fun PlayerSeekBar(
                             y = (-34.dp.toPx()).toInt()
                         )
                     }
-                    .clip(bubbleShape)
-                    .background(GlassDockBackground)
-                    .border(0.8.dp, GlassBorderBrush, bubbleShape)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(PlayerToolbarSurface)
                     .padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = formatPlayerTime(previewMs),
-                    color = Color.White,
+                    color = PlayerOnDark,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -979,7 +956,7 @@ fun PlayerTimeline(
     val behindMs = (rawDur - (previewMs ?: rawPos)).coerceAtLeast(0L)
     val atLiveEdge = behindMs <= LIVE_EDGE_TOLERANCE_MS
 
-    val activeTrackColor = if (isLive) SemanticLive else Color.White
+    val activeTrackColor = if (isLive) SemanticLive else PlayerOnDark
 
     Row(
         modifier = modifier.height(TimelineRowHeight),
@@ -988,7 +965,7 @@ fun PlayerTimeline(
         if (!isLive) {
             Text(
                 text = formatPlayerTime(previewMs ?: rawPos),
-                color = Color.White,
+                color = PlayerOnDark,
                 style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
@@ -1056,7 +1033,7 @@ fun PlayerTimeline(
             if (hasTimeshift && !atLiveEdge) {
                 Text(
                     text = "-${formatPlayerTime(behindMs)}",
-                    color = TextSecondary,
+                    color = PlayerOnDarkSecondary,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
@@ -1064,59 +1041,31 @@ fun PlayerTimeline(
                 Spacer(Modifier.width(8.dp))
                 FocusSurface(
                     onClick = { onSeekTo(rawDur) },
-                    shape = RoundedCornerShape(50),
-                    containerColor = GlassOverlaySoft,
-                    focusedContainerColor = Color.White,
-                    specularBorder = true,
+                    shape = RoundedCornerShape(8.dp),
+                    containerColor = PlayerButtonSurface,
+                    focusedContainerColor = PlayerButtonFocused,
                     focusScale = 1.05f
                 ) { focused ->
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(SemanticLive)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "LIVE",
-                            color = if (focused) Color(0xFF050507) else Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    Text(
+                        text = "GO LIVE",
+                        color = if (focused) Color(0xFF111318) else PlayerOnDark,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
                 }
             } else {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(SemanticLive.copy(alpha = 0.22f))
-                        .border(0.6.dp, SemanticLive.copy(alpha = 0.6f), RoundedCornerShape(50))
-                        .padding(horizontal = 9.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(SemanticLive)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = "LIVE",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                // Clean understated M3 tonal LIVE label (zero glowing red border / blinking dot)
+                M3TonalLabel(
+                    text = "LIVE",
+                    containerColor = Color(0xFF93000A),
+                    contentColor = Color(0xFFFFDAD6)
+                )
             }
         } else {
             Text(
                 text = formatPlayerTime(rawDur),
-                color = TextSecondary,
+                color = PlayerOnDarkSecondary,
                 style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
                 maxLines = 1
             )
@@ -1174,18 +1123,16 @@ fun PlayerLoadingIndicator(
         }
         if (visible) {
             if (!shown) {
-                delay(200)
+                delay(180)
                 shown = true
                 shownAt = System.currentTimeMillis()
             }
         } else if (shown) {
-            val remaining = 350L - (System.currentTimeMillis() - shownAt)
+            val remaining = 300L - (System.currentTimeMillis() - shownAt)
             if (remaining > 0) delay(remaining)
             shown = false
         }
     }
-
-    val capsuleShape = RoundedCornerShape(50)
 
     AnimatedVisibility(
         visible = shown,
@@ -1199,10 +1146,8 @@ fun PlayerLoadingIndicator(
         ) {
             Row(
                 modifier = Modifier
-                    .clip(capsuleShape)
-                    .background(GlassDockBackground)
-                    .background(GlassSurfaceSheen)
-                    .border(0.9.dp, GlassBorderBrush, capsuleShape)
+                    .clip(RoundedCornerShape(50))
+                    .background(PlayerToolbarSurface)
                     .padding(
                         horizontal = if (subtitle != null) 18.dp else 14.dp,
                         vertical = 12.dp
@@ -1211,15 +1156,15 @@ fun PlayerLoadingIndicator(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 CircularProgressIndicator(
-                    color = Color.White,
-                    trackColor = Color.White.copy(alpha = 0.2f),
+                    color = PlayerOnDark,
+                    trackColor = PlayerOnDark.copy(alpha = 0.2f),
                     strokeWidth = if (tv) 3.dp else 2.5.dp,
                     modifier = Modifier.size(if (tv) 30.dp else 24.dp)
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        color = Color.White,
+                        color = PlayerOnDark,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium
                     )

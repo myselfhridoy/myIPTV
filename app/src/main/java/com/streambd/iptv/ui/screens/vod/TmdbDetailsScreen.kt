@@ -2,7 +2,6 @@ package com.streambd.iptv.ui.screens.vod
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -59,18 +59,16 @@ import com.streambd.iptv.data.models.TmdbSeason
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppButton
 import com.streambd.iptv.ui.components.CategoryChip
-import com.streambd.iptv.ui.components.GlassBadge
-import com.streambd.iptv.ui.components.GlassCircleButton
 import com.streambd.iptv.ui.components.ImageSizeHint
+import com.streambd.iptv.ui.components.M3TonalIconButton
+import com.streambd.iptv.ui.components.M3TonalLabel
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
 import com.streambd.iptv.ui.components.RemoteImage
 import com.streambd.iptv.ui.components.SelectField
 import com.streambd.iptv.ui.navigation.Routes
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.ObsidianBackground
-import com.streambd.iptv.ui.theme.SemanticRating
-import com.streambd.iptv.ui.theme.TextSecondary
+import com.streambd.iptv.ui.theme.PlayerButtonSurface
+import com.streambd.iptv.ui.theme.PlayerOnDark
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import kotlinx.coroutines.delay
@@ -91,6 +89,7 @@ fun TmdbDetailsScreen(
     val isTv = device.isTv
     val isPortrait = !device.isLandscape
     val isCompact = device.screenWidthDp < 600 && !isTv
+    val scheme = MaterialTheme.colorScheme
 
     val backButtonFocusRequester = remember { FocusRequester() }
     val watchButtonFocusRequester = remember { FocusRequester() }
@@ -168,8 +167,8 @@ fun TmdbDetailsScreen(
         }
     }
 
-    val bg = ObsidianBackground
-    val backdropAspect = 16f / 11f
+    val bg = scheme.background
+    val backdropAspect = 16f / 10f
 
     val onPlay: () -> Unit = {
         if (!m.isMovie && effectiveSeason != null) {
@@ -196,9 +195,9 @@ fun TmdbDetailsScreen(
             val portraitScrim = remember(bg) {
                 Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0f to bg.copy(alpha = 0.50f),
+                        0f to Color(0x55000000),
                         0.28f to Color.Transparent,
-                        0.68f to bg.copy(alpha = 0.62f),
+                        0.70f to bg.copy(alpha = 0.65f),
                         1f to bg
                     )
                 )
@@ -226,8 +225,8 @@ fun TmdbDetailsScreen(
             val landscapeVScrim = remember(bg) {
                 Brush.verticalGradient(
                     colors = listOf(
-                        bg.copy(alpha = 0.22f),
-                        bg.copy(alpha = 0.62f),
+                        bg.copy(alpha = 0.25f),
+                        bg.copy(alpha = 0.66f),
                         bg.copy(alpha = 0.96f),
                         bg
                     )
@@ -237,7 +236,7 @@ fun TmdbDetailsScreen(
                 Brush.horizontalGradient(
                     colorStops = arrayOf(
                         0f to bg.copy(alpha = 0.94f),
-                        0.52f to bg.copy(alpha = 0.42f),
+                        0.55f to bg.copy(alpha = 0.45f),
                         1f to Color.Transparent
                     )
                 )
@@ -274,12 +273,12 @@ fun TmdbDetailsScreen(
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(backdropAspect * 1.24f)
+                        .aspectRatio(backdropAspect * 1.18f)
                 )
                 DetailsInfo(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp),
+                        .padding(horizontal = 20.dp),
                     media = m,
                     genres = genres,
                     tagline = tagline,
@@ -308,8 +307,8 @@ fun TmdbDetailsScreen(
                         modifier = Modifier
                             .width(180.dp)
                             .height(270.dp)
-                            .clip(MaterialTheme.shapes.large)
-                            .border(0.9.dp, GlassBorderBrush, MaterialTheme.shapes.large)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(scheme.surfaceContainerHigh)
                     ) {
                         RemoteImage(
                             url = m.posterUrlCompact.ifEmpty { m.posterUrl },
@@ -345,11 +344,13 @@ fun TmdbDetailsScreen(
             }
         }
 
-        // Floating Liquid Glass Back circle
-        GlassCircleButton(
+        // High-contrast dark tonal back pill over backdrop art
+        M3TonalIconButton(
             icon = Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = "Back",
             onClick = { navController.popBackStack() },
+            containerColor = PlayerButtonSurface,
+            contentColor = PlayerOnDark,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
@@ -485,12 +486,13 @@ private fun DetailsInfo(
     onOpenSeason: () -> Unit,
     onOpenEpisode: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
     val showSelectors = !media.isMovie && validSeasons.isNotEmpty()
 
     Column(modifier = modifier) {
         Text(
             text = media.displayTitle,
-            color = Color.White,
+            color = scheme.onBackground,
             style = when {
                 isCompact -> MaterialTheme.typography.headlineSmall
                 wide -> MaterialTheme.typography.headlineLarge
@@ -506,7 +508,7 @@ private fun DetailsInfo(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "“$tagline”",
-                color = TextSecondary,
+                color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
                 fontStyle = FontStyle.Italic
             )
@@ -517,13 +519,17 @@ private fun DetailsInfo(
         MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons)
 
         if (!genres.isNullOrEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 genres.forEach { genre ->
-                    GlassBadge(text = genre.name, tint = Color.White.copy(alpha = 0.9f))
+                    M3TonalLabel(
+                        text = genre.name,
+                        containerColor = scheme.surfaceContainerHigh,
+                        contentColor = scheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -590,21 +596,28 @@ private fun DetailsInfo(
         }
 
         if (!media.overview.isNullOrEmpty()) {
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = "Overview",
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = media.overview.orEmpty(),
-                color = TextSecondary,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = if (wide) Modifier.padding(end = 32.dp) else Modifier
-            )
+            Spacer(Modifier.height(22.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(scheme.surfaceContainerLow)
+                    .padding(18.dp)
+            ) {
+                Text(
+                    text = "Overview",
+                    color = scheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = media.overview.orEmpty(),
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
 
         Spacer(Modifier.height(48.dp))
@@ -614,29 +627,44 @@ private fun DetailsInfo(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MetaRow(media: TmdbMedia, runtime: Int?, totalSeasons: Int?) {
+    val scheme = MaterialTheme.colorScheme
     val rating = media.vote_average?.takeIf { it > 0 }
 
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (rating != null) {
-            GlassBadge(
+            M3TonalLabel(
                 text = "★ " + String.format(Locale.US, "%.1f", rating),
-                tint = SemanticRating
+                containerColor = scheme.tertiaryContainer,
+                contentColor = scheme.onTertiaryContainer
             )
         }
         if (media.displayDate.length >= 4) {
-            GlassBadge(text = media.displayDate.take(4), tint = TextSecondary)
-        }
-        if (media.isMovie && runtime != null && runtime > 0) {
-            GlassBadge(text = "${runtime / 60}h ${runtime % 60}m", tint = TextSecondary)
-        } else if (!media.isMovie && totalSeasons != null && totalSeasons > 0) {
-            GlassBadge(
-                text = "$totalSeasons Season${if (totalSeasons > 1) "s" else ""}",
-                tint = TextSecondary
+            M3TonalLabel(
+                text = media.displayDate.take(4),
+                containerColor = scheme.surfaceContainerHigh,
+                contentColor = scheme.onSurface
             )
         }
-        GlassBadge(text = if (media.isMovie) "MOVIE" else "SERIES")
+        if (media.isMovie && runtime != null && runtime > 0) {
+            M3TonalLabel(
+                text = "${runtime / 60}h ${runtime % 60}m",
+                containerColor = scheme.surfaceContainerHigh,
+                contentColor = scheme.onSurface
+            )
+        } else if (!media.isMovie && totalSeasons != null && totalSeasons > 0) {
+            M3TonalLabel(
+                text = "$totalSeasons Season${if (totalSeasons > 1) "s" else ""}",
+                containerColor = scheme.surfaceContainerHigh,
+                contentColor = scheme.onSurface
+            )
+        }
+        M3TonalLabel(
+            text = if (media.isMovie) "MOVIE" else "SERIES",
+            containerColor = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer
+        )
     }
 }

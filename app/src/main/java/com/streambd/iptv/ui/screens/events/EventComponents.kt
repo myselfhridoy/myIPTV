@@ -1,13 +1,6 @@
 package com.streambd.iptv.ui.screens.events
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,436 +15,217 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.data.models.SportzfyEvent
-import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.FocusSurface
-import com.streambd.iptv.ui.components.GlassBadge
 import com.streambd.iptv.ui.components.ImageSizeHint
+import com.streambd.iptv.ui.components.M3TonalLabel
 import com.streambd.iptv.ui.components.RemoteImage
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.GlassFillMedium
-import com.streambd.iptv.ui.theme.GlassFillSubtle
-import com.streambd.iptv.ui.theme.LogoTileBase
-import com.streambd.iptv.ui.theme.LogoTileFocused
-import com.streambd.iptv.ui.theme.ObsidianBackground
-import com.streambd.iptv.ui.theme.SemanticLive
-import com.streambd.iptv.ui.theme.TextSecondary
-import com.streambd.iptv.ui.theme.TextTertiary
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
-private fun formatEventTime(startsAt: String?): String {
-    val dateObj = parseEventDate(startsAt)
-    return if (dateObj != null) {
-        SimpleDateFormat("hh:mm a", Locale.getDefault()).format(dateObj)
-    } else startsAt?.takeIf { it.isNotBlank() } ?: "--:--"
-}
+/**
+ * Formats BOTH Date AND Time clearly for every event card:
+ *  • Today    → "Today · 8:30 PM"
+ *  • Tomorrow → "Tomorrow · 7:00 PM"
+ *  • Other    → "Mon, 30 Nov · 8:30 PM"
+ */
+internal fun formatEventDateTime(startsAt: String?): String {
+    val date = parseEventDate(startsAt)
+        ?: return startsAt?.takeIf { it.isNotBlank() } ?: "TBA"
+    val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(date)
 
-private fun eventSubtitle(event: SportzfyEvent): String =
-    listOfNotNull(event.sport, event.league, event.round)
-        .filter { it.isNotBlank() }
-        .joinToString(" · ")
+    val calNow = Calendar.getInstance()
+    val calEv = Calendar.getInstance().apply { time = date }
+    val sameYear = calNow.get(Calendar.YEAR) == calEv.get(Calendar.YEAR)
+    val dayDiff = calEv.get(Calendar.DAY_OF_YEAR) - calNow.get(Calendar.DAY_OF_YEAR)
 
-private fun eventFallbackTitle(event: SportzfyEvent): String =
-    listOfNotNull(event.team_a_name, event.team_b_name)
-        .filter { it.isNotBlank() }
-        .joinToString(" vs ")
-        .ifBlank { event.league ?: event.sport ?: "Live Event" }
-
-// ─────────────────────────────────────────────────────────────
-// Sport filter pill (Liquid Glass)
-// ─────────────────────────────────────────────────────────────
-@Composable
-internal fun SportTab(
-    name: String,
-    count: Int,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val pillShape = RoundedCornerShape(50)
-
-    FocusSurface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = pillShape,
-        containerColor = if (selected) Color.White else GlassFillSubtle,
-        focusedContainerColor = Color.White,
-        specularBorder = !selected,
-        focusScale = 1.04f
-    ) { focused ->
-        val fg = if (focused || selected) ObsidianBackground else Color.White
-        val badgeBg = if (focused || selected) ObsidianBackground.copy(alpha = 0.14f)
-        else Color.White.copy(alpha = 0.12f)
-
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = fg,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = name,
-                color = fg,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1
-            )
-            if (count > 0) {
-                Text(
-                    text = if (count > 99) "99+" else count.toString(),
-                    color = fg.copy(alpha = 0.88f),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(badgeBg)
-                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                )
-            }
+    return when {
+        sameYear && dayDiff == 0 -> "Today · $timeStr"
+        sameYear && dayDiff == 1 -> "Tomorrow · $timeStr"
+        sameYear && dayDiff == -1 -> "Yesterday · $timeStr"
+        else -> {
+            val dateStr = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(date)
+            "$dateStr · $timeStr"
         }
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// Featured Spotlight Match Hero (Apple TV+ Liquid Glass)
-// ─────────────────────────────────────────────────────────────
+/** Date group header label used to organize the schedule chronologically. */
+internal fun eventDateGroupTitle(event: SportzfyEvent): String {
+    if (event.is_live == 1) return "In Progress"
+    val date = parseEventDate(event.starts_at) ?: return "Schedule"
+    val calNow = Calendar.getInstance()
+    val calEv = Calendar.getInstance().apply { time = date }
+    val sameYear = calNow.get(Calendar.YEAR) == calEv.get(Calendar.YEAR)
+    val dayDiff = calEv.get(Calendar.DAY_OF_YEAR) - calNow.get(Calendar.DAY_OF_YEAR)
+    val shortDate = SimpleDateFormat("d MMM", Locale.getDefault()).format(date)
+
+    return when {
+        sameYear && dayDiff == 0 -> "Today · $shortDate"
+        sameYear && dayDiff == 1 -> "Tomorrow · $shortDate"
+        sameYear && dayDiff == -1 -> "Yesterday · $shortDate"
+        else -> SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(date)
+    }
+}
+
+/**
+ * Completely rebuilt Material 3 Expressive Match Row Card:
+ *  • Fits seamlessly into Android 16 grouped containers (`expressiveGroupShape`)
+ *  • Always shows BOTH Date & Time clearly (`EEE, d MMM · h:mm a` / `Today · h:mm a`)
+ *  • Clean editorial 2-team rows with squircle emblems (works cleanly in Light & Dark Material You)
+ *  • ZERO AI-slop blinking dots, ZERO glowing borders, ZERO glass gradients!
+ */
 @Composable
-internal fun FeaturedMatchHero(
+internal fun ExpressiveMatchCard(
     event: SportzfyEvent,
+    shape: Shape,
     isTv: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
     val isLive = event.is_live == 1
-    val hasTwoTeams = !event.team_a_name.isNullOrBlank() && !event.team_b_name.isNullOrBlank()
-    val timeText = remember(event.starts_at) { formatEventTime(event.starts_at) }
-    val subtitle = remember(event) { eventSubtitle(event) }
-    val cardShape = RoundedCornerShape(24.dp)
-    val reduceMotion = LocalDeviceProfile.current.reduceMotion
-
-    val heroGlow = remember(isLive) {
-        if (isLive) Color(0x28FF3B30) else Color(0x1CFFFFFF)
+    val dateTimeText = remember(event.starts_at) { formatEventDateTime(event.starts_at) }
+    val leagueText = remember(event.sport, event.league, event.round) {
+        listOfNotNull(event.sport, event.league, event.round)
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
     }
+    val hasTwoTeams = !event.team_a_name.isNullOrBlank() && !event.team_b_name.isNullOrBlank()
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = cardShape,
-        containerColor = LogoTileBase,
-        focusedContainerColor = LogoTileFocused,
-        specularBorder = true,
-        glassSheen = true,
+        shape = shape,
+        containerColor = scheme.surfaceContainerLow,
+        focusedContainerColor = scheme.surfaceContainerHigh,
         focusScale = if (isTv) 1.02f else 1f,
-        contentAlignment = Alignment.TopStart,
-        propagateMinConstraints = true
-    ) { focused ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (reduceMotion) Modifier
-                    else Modifier.drawBehind {
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(heroGlow, Color.Transparent),
-                                center = Offset(size.width * 0.5f, 0f),
-                                radius = size.width * 0.78f
-                            )
-                        )
-                    }
-                )
-                .padding(horizontal = if (isTv) 22.dp else 16.dp, vertical = if (isTv) 18.dp else 16.dp)
-        ) {
-            // Top eyebrow row: LIVE/FEATURED badge + league + kickoff time
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (isLive) {
-                        GlassBadge(
-                            text = "LIVE NOW",
-                            dotColor = SemanticLive,
-                            containerColor = SemanticLive.copy(alpha = 0.22f)
-                        )
-                    } else {
-                        GlassBadge(text = "FEATURED")
-                    }
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            text = subtitle,
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = timeText,
-                    color = if (isLive) TextSecondary else Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            if (hasTwoTeams) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TeamColumn(
-                        name = event.team_a_name.orEmpty(),
-                        logoUrl = event.team_a_logo,
-                        logoSize = if (isTv) 72.dp else 58.dp,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "VS",
-                            color = TextTertiary,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    TeamColumn(
-                        name = event.team_b_name.orEmpty(),
-                        logoUrl = event.team_b_logo,
-                        logoSize = if (isTv) 72.dp else 58.dp,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TeamBadgeLens(
-                        logoUrl = event.team_a_logo ?: event.league_icon,
-                        fallback = eventFallbackTitle(event),
-                        size = if (isTv) 68.dp else 56.dp
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = eventFallbackTitle(event),
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            // Luminous white pill Watch CTA inside hero
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .clip(RoundedCornerShape(50))
-                    .background(if (focused) Color.White else Color.White.copy(alpha = 0.94f))
-                    .padding(horizontal = 22.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    tint = ObsidianBackground,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (isLive) "Watch Live" else "Open Match",
-                    color = ObsidianBackground,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────────────────
-// Liquid Glass Match Card
-// ─────────────────────────────────────────────────────────────
-@Composable
-internal fun MatchCard(
-    event: SportzfyEvent,
-    isTv: Boolean,
-    isCompact: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val logoSize = when {
-        isTv -> 58.dp
-        isCompact -> 44.dp
-        else -> 50.dp
-    }
-    val centerWidth = when {
-        isTv -> 96.dp
-        isCompact -> 72.dp
-        else -> 84.dp
-    }
-    val padH = if (isTv) 16.dp else 13.dp
-    val padV = if (isTv) 14.dp else 12.dp
-
-    val isLive = event.is_live == 1
-    val hasTwoTeams = !event.team_a_name.isNullOrBlank() && !event.team_b_name.isNullOrBlank()
-    val timeText = remember(event.starts_at) { formatEventTime(event.starts_at) }
-    val subtitle = remember(event) { eventSubtitle(event) }
-
-    FocusSurface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        containerColor = LogoTileBase,
-        focusedContainerColor = LogoTileFocused,
-        specularBorder = true,
-        glassSheen = true,
-        focusScale = if (isTv) 1.025f else 1f,
         contentAlignment = Alignment.TopStart,
         propagateMinConstraints = true
     ) { _ ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = padH, vertical = padV)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            if (subtitle.isNotBlank()) {
+            // Top eyebrow: League on left | Full Date & Time + understated tonal Live tag on right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Text(
-                    text = subtitle,
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.labelSmall,
-                    textAlign = TextAlign.Center,
+                    text = leagueText.ifBlank { "Match" },
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.height(if (isTv) 12.dp else 10.dp))
-            }
 
-            if (hasTwoTeams) {
+                Spacer(Modifier.width(10.dp))
+
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    TeamColumn(
-                        name = event.team_a_name.orEmpty(),
-                        logoUrl = event.team_a_logo,
-                        logoSize = logoSize,
-                        modifier = Modifier.weight(1f)
+                    Text(
+                        text = dateTimeText,
+                        color = if (isLive) scheme.onSurfaceVariant else scheme.primary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
-
-                    Column(
-                        modifier = Modifier.width(centerWidth),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        if (isLive) {
-                            LiveTag()
-                            Spacer(Modifier.height(4.dp))
-                        } else {
-                            Text(
-                                text = "Kickoff",
-                                color = TextTertiary,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                            Spacer(Modifier.height(2.dp))
-                        }
-                        Text(
-                            text = timeText,
-                            color = if (isLive) TextSecondary else Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
+                    if (isLive) {
+                        M3TonalLabel(
+                            text = "LIVE",
+                            containerColor = scheme.errorContainer,
+                            contentColor = scheme.onErrorContainer
                         )
                     }
-
-                    TeamColumn(
-                        name = event.team_b_name.orEmpty(),
-                        logoUrl = event.team_b_logo,
-                        logoSize = logoSize,
-                        modifier = Modifier.weight(1f)
-                    )
                 }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TeamBadgeLens(
-                        logoUrl = event.team_a_logo ?: event.league_icon,
-                        fallback = eventFallbackTitle(event),
-                        size = logoSize
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Main matchup content + trailing action chevron
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (hasTwoTeams) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TeamLine(
+                            name = event.team_a_name.orEmpty(),
+                            logoUrl = event.team_a_logo
+                        )
+                        TeamLine(
+                            name = event.team_b_name.orEmpty(),
+                            logoUrl = event.team_b_logo
+                        )
+                    }
+                } else {
+                    val title = listOfNotNull(event.team_a_name, event.team_b_name)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" vs ")
+                        .ifBlank { event.league ?: event.sport ?: "Live Event" }
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TeamSquircle(
+                            logoUrl = event.team_a_logo ?: event.league_icon,
+                            fallback = title
+                        )
+                        Spacer(Modifier.width(12.dp))
                         Text(
-                            text = eventFallbackTitle(event),
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleSmall,
+                            text = title,
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Column(horizontalAlignment = Alignment.End) {
-                        if (isLive) {
-                            LiveTag()
-                            Spacer(Modifier.height(2.dp))
-                        }
-                        Text(
-                            text = timeText,
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isLive) scheme.primaryContainer
+                            else scheme.surfaceContainerHigh
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open match",
+                        tint = if (isLive) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -459,40 +233,34 @@ internal fun MatchCard(
 }
 
 @Composable
-private fun TeamColumn(
-    name: String,
-    logoUrl: String?,
-    logoSize: Dp,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        TeamBadgeLens(logoUrl = logoUrl, fallback = name, size = logoSize)
-        Spacer(Modifier.height(6.dp))
+private fun TeamLine(name: String, logoUrl: String?) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TeamSquircle(logoUrl = logoUrl, fallback = name)
+        Spacer(Modifier.width(12.dp))
         Text(
             text = name,
-            color = Color.White,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
+            color = scheme.onSurface,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
     }
 }
 
 @Composable
-private fun TeamBadgeLens(
-    logoUrl: String?,
-    fallback: String,
-    size: Dp
-) {
-    val shape = RoundedCornerShape(15.dp)
+private fun TeamSquircle(logoUrl: String?, fallback: String) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = Modifier
-            .size(size)
+            .size(34.dp)
             .clip(shape)
-            .background(GlassFillMedium)
-            .border(0.75.dp, GlassBorderBrush, shape),
+            .background(scheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center
     ) {
         if (!logoUrl.isNullOrBlank()) {
@@ -504,59 +272,15 @@ private fun TeamBadgeLens(
                 sizeHint = ImageSizeHint.Icon,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(7.dp)
+                    .padding(4.dp)
             )
         } else {
             Text(
                 text = fallback.take(2).uppercase(),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold
             )
         }
-    }
-}
-
-/** Crisp semantic red live dot + LIVE label (static on reduceMotion TV boxes). */
-@Composable
-internal fun LiveTag(modifier: Modifier = Modifier) {
-    val reduceMotion = LocalDeviceProfile.current.reduceMotion
-    val alpha = if (reduceMotion) {
-        1f
-    } else {
-        val transition = rememberInfiniteTransition(label = "livePulse")
-        val anim by transition.animateFloat(
-            initialValue = 0.45f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(900, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "liveAlpha"
-        )
-        anim
-    }
-
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(SemanticLive.copy(alpha = 0.16f))
-            .border(0.6.dp, SemanticLive.copy(alpha = 0.45f), RoundedCornerShape(50))
-            .padding(horizontal = 8.dp, vertical = 2.5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(SemanticLive.copy(alpha = alpha))
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = "LIVE",
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold
-        )
     }
 }

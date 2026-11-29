@@ -1,8 +1,6 @@
 package com.streambd.iptv.ui.screens.live
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dns
@@ -33,27 +30,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.components.EqualizerBars
 import com.streambd.iptv.ui.components.FocusSurface
-import com.streambd.iptv.ui.components.GlassPillButton
 import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.LiveBadge
+import com.streambd.iptv.ui.components.M3ConnectedButtonGroup
+import com.streambd.iptv.ui.components.M3GroupAction
+import com.streambd.iptv.ui.components.M3TonalLabel
 import com.streambd.iptv.ui.components.RemoteImage
-import com.streambd.iptv.ui.components.liquidGlass
-import com.streambd.iptv.ui.theme.GlassBorderBrush
-import com.streambd.iptv.ui.theme.GlassFillBright
-import com.streambd.iptv.ui.theme.GlassFillSubtle
-import com.streambd.iptv.ui.theme.LogoTileBase
-import com.streambd.iptv.ui.theme.LogoTileFocused
-import com.streambd.iptv.ui.theme.ObsidianBackground
-import com.streambd.iptv.ui.theme.SemanticLive
-import com.streambd.iptv.ui.theme.TextSecondary
+import com.streambd.iptv.ui.components.expressiveGroupShape
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 
+/**
+ * Material 3 Expressive Portrait Below-Video Pane (auto Light & Dark Material You):
+ *  • Screenshot Fix #2: Full-width `M3ConnectedButtonGroup(equalWeights = true)` for
+ *    `Sources | Quality | Fullscreen` so buttons NEVER clip or overflow on any phone!
+ *  • Android 16 grouped container list (`expressiveGroupShape`).
+ */
 @Composable
 fun PortraitListPane(
     heading: String,
@@ -68,6 +65,7 @@ fun PortraitListPane(
     onOpenTracks: (() -> Unit)? = null,
     onFullscreen: (() -> Unit)? = null
 ) {
+    val scheme = MaterialTheme.colorScheme
     val currentIndex = remember(currentKey, entries) {
         entries.indexOfFirst { it.key == currentKey }
     }
@@ -79,31 +77,37 @@ fun PortraitListPane(
         if (currentIndex >= 0) listState.animateScrollToItem((currentIndex - 1).coerceAtLeast(0))
     }
 
+    val quickActions = buildList {
+        if (hasSources && onOpenSources != null) {
+            add(M3GroupAction("sources", "Sources", Icons.Default.Dns, onClick = onOpenSources))
+        }
+        if (onOpenTracks != null) {
+            add(M3GroupAction("quality", "Quality", Icons.Default.Tune, onClick = onOpenTracks))
+        }
+        if (onFullscreen != null) {
+            add(M3GroupAction("fullscreen", "Fullscreen", Icons.Default.Fullscreen, onClick = onFullscreen))
+        }
+    }
+
     Column(
         modifier = modifier
-            .background(ObsidianBackground)
+            .background(scheme.background)
             .navigationBarsPadding()
     ) {
-        // Frosted Liquid Glass "Now Playing" card with quick-action pills
+        // M3 Expressive "Now Playing" surface card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp)
-                .liquidGlass(
-                    shape = RoundedCornerShape(20.dp),
-                    containerColor = LogoTileBase
-                )
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(scheme.surfaceContainerLow)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (current?.live != false) {
-                    LiveBadge()
-                    Spacer(Modifier.width(10.dp))
-                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = current?.title ?: fallbackTitle,
-                        color = Color.White,
+                        color = scheme.onSurface,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -111,66 +115,49 @@ fun PortraitListPane(
                     )
                     val sub = current?.subtitle ?: fallbackSubtitle
                     if (!sub.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = sub,
-                            color = TextSecondary,
+                            color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+                if (current?.live != false) {
+                    Spacer(Modifier.width(10.dp))
+                    LiveBadge()
+                }
             }
 
-            if (onOpenTracks != null || onFullscreen != null || (hasSources && onOpenSources != null)) {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (hasSources && onOpenSources != null) {
-                        GlassPillButton(
-                            label = "Sources",
-                            icon = Icons.Default.Dns,
-                            onClick = onOpenSources
-                        )
-                    }
-                    if (onOpenTracks != null) {
-                        GlassPillButton(
-                            label = "Quality & Audio",
-                            icon = Icons.Default.Tune,
-                            onClick = onOpenTracks
-                        )
-                    }
-                    if (onFullscreen != null) {
-                        GlassPillButton(
-                            label = "Fullscreen",
-                            icon = Icons.Default.Fullscreen,
-                            onClick = onFullscreen
-                        )
-                    }
-                }
+            if (quickActions.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                M3ConnectedButtonGroup(
+                    actions = quickActions,
+                    equalWeights = true,
+                    itemHeight = 40.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 4.dp),
+                .padding(horizontal = 18.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = heading,
-                color = Color.White,
+                color = scheme.onBackground,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = "${entries.size}",
-                color = TextSecondary,
+                color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium
             )
         }
@@ -178,8 +165,8 @@ fun PortraitListPane(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             itemsIndexed(
                 items = entries,
@@ -187,6 +174,7 @@ fun PortraitListPane(
             ) { index, entry ->
                 ListRow(
                     entry = entry,
+                    shape = expressiveGroupShape(index, entries.size),
                     isCurrent = index == currentIndex,
                     onClick = { onSelect(entry) }
                 )
@@ -196,29 +184,35 @@ fun PortraitListPane(
 }
 
 @Composable
-private fun ListRow(entry: PlayerListEntry, isCurrent: Boolean, onClick: () -> Unit) {
+private fun ListRow(
+    entry: PlayerListEntry,
+    shape: Shape,
+    isCurrent: Boolean,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
     FocusSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        containerColor = if (isCurrent) GlassFillBright else GlassFillSubtle,
-        focusedContainerColor = LogoTileFocused,
-        specularBorder = isCurrent,
-        glassSheen = isCurrent,
+        shape = shape,
+        containerColor = if (isCurrent) scheme.secondaryContainer else scheme.surfaceContainerLow,
+        focusedContainerColor = scheme.surfaceContainerHigh,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
+        val fg = if (isCurrent) scheme.onSecondaryContainer else scheme.onSurface
+        val sub = if (isCurrent) scheme.onSecondaryContainer.copy(alpha = 0.78f) else scheme.onSurfaceVariant
+
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 60.dp, height = 38.dp)
+                    .size(width = 58.dp, height = 38.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(LogoTileBase)
-                    .border(0.6.dp, GlassBorderBrush, RoundedCornerShape(10.dp)),
+                    .background(scheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center
             ) {
                 RemoteImage(
@@ -235,7 +229,7 @@ private fun ListRow(entry: PlayerListEntry, isCurrent: Boolean, onClick: () -> U
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = entry.title,
-                    color = Color.White,
+                    color = fg,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
@@ -244,7 +238,7 @@ private fun ListRow(entry: PlayerListEntry, isCurrent: Boolean, onClick: () -> U
                 if (!entry.subtitle.isNullOrBlank()) {
                     Text(
                         text = entry.subtitle,
-                        color = TextSecondary,
+                        color = sub,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -258,7 +252,7 @@ private fun ListRow(entry: PlayerListEntry, isCurrent: Boolean, onClick: () -> U
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     EqualizerBars(
-                        color = Color.White,
+                        color = scheme.primary,
                         barCount = 3,
                         barWidth = 2.5.dp,
                         maxHeight = 12.dp,
@@ -266,17 +260,16 @@ private fun ListRow(entry: PlayerListEntry, isCurrent: Boolean, onClick: () -> U
                     )
                     Text(
                         text = "Playing",
-                        color = Color.White,
+                        color = scheme.primary,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
             } else if (entry.live) {
-                Text(
+                M3TonalLabel(
                     text = "LIVE",
-                    color = SemanticLive,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
+                    containerColor = scheme.errorContainer,
+                    contentColor = scheme.onErrorContainer
                 )
             }
         }
