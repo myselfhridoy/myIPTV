@@ -3,6 +3,7 @@ package com.streambd.iptv.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,11 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.navigation.MainTab
+import com.streambd.iptv.ui.theme.LocalIsDarkTheme
 
 /**
- * Material 3 Expressive Floating Toolbar Navigation Dock (Phones).
- * Solid tonal `surfaceContainerHigh` pill container with `secondaryContainer`
- * active indicator — ZERO fake glass borders or neon glows.
+ * Cinema Crimson Floating Navigation Capsule (Phones).
+ * Crisp obsidian/porcelain floating capsule with subtle Crimson active pill & tint.
  */
 @Composable
 fun AppBottomBar(
@@ -56,34 +57,39 @@ fun AppBottomBar(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
+    val isDark = LocalIsDarkTheme.current
     val dockShape = RoundedCornerShape(32.dp)
+    val dockBg = if (isDark) scheme.surfaceContainer else scheme.surfaceContainerLowest
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .height(66.dp),
+                .height(64.dp),
             shape = dockShape,
-            color = scheme.surfaceContainerHigh,
-            shadowElevation = 6.dp,
-            tonalElevation = 3.dp
+            color = dockBg,
+            border = BorderStroke(
+                width = 1.dp,
+                color = scheme.outlineVariant.copy(alpha = if (isDark) 0.7f else 0.9f)
+            ),
+            shadowElevation = if (isDark) 10.dp else 6.dp
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 MainTab.entries.forEach { tab ->
-                    M3FloatingToolbarItem(
+                    CinemaDockItem(
                         tab = tab,
                         isSelected = tab == selected,
                         onClick = { onSelected(tab) },
@@ -96,7 +102,7 @@ fun AppBottomBar(
 }
 
 @Composable
-private fun M3FloatingToolbarItem(
+private fun CinemaDockItem(
     tab: MainTab,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -107,12 +113,12 @@ private fun M3FloatingToolbarItem(
     val colorSpec = if (reduceMotion) snap<Color>() else spring(stiffness = 460f)
 
     val pillBg by animateColorAsState(
-        targetValue = if (isSelected) scheme.secondaryContainer else Color.Transparent,
+        targetValue = if (isSelected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent,
         animationSpec = colorSpec,
         label = "navPillBg"
     )
     val contentTint by animateColorAsState(
-        targetValue = if (isSelected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        targetValue = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
         animationSpec = colorSpec,
         label = "navTint"
     )
@@ -121,7 +127,7 @@ private fun M3FloatingToolbarItem(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(26.dp))
             .background(pillBg)
             .semantics { this.selected = isSelected }
             .clickable(
@@ -153,7 +159,7 @@ private fun M3FloatingToolbarItem(
 }
 
 /**
- * Material 3 Navigation Rail for tablets & landscape phones.
+ * Navigation Rail for tablets & landscape phones.
  */
 @Composable
 fun AppNavigationRail(
@@ -205,20 +211,23 @@ fun AppNavigationRail(
                             .width(56.dp)
                             .height(34.dp)
                             .clip(CircleShape)
-                            .background(if (isSelected) scheme.secondaryContainer else Color.Transparent),
+                            .background(
+                                if (isSelected) scheme.primary.copy(alpha = 0.16f)
+                                else Color.Transparent
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = tab.title,
-                            tint = if (isSelected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                            tint = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
                             modifier = Modifier.size(21.dp)
                         )
                     }
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = tab.title,
-                        color = if (isSelected) scheme.onSurface else scheme.onSurfaceVariant,
+                        color = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1

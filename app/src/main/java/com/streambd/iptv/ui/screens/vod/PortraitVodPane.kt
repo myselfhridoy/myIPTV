@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Source
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
@@ -38,16 +37,15 @@ import androidx.compose.ui.unit.dp
 import com.streambd.iptv.data.models.StreamSource
 import com.streambd.iptv.ui.components.EqualizerBars
 import com.streambd.iptv.ui.components.FocusSurface
-import com.streambd.iptv.ui.components.LiveBadge
 import com.streambd.iptv.ui.components.M3ConnectedButtonGroup
 import com.streambd.iptv.ui.components.M3GroupAction
 import com.streambd.iptv.ui.components.M3TonalLabel
 import com.streambd.iptv.ui.components.expressiveGroupShape
 
 /**
- * Material 3 Expressive Portrait VOD Source Pane (auto Light & Dark Material You):
- *  • Full-width `M3ConnectedButtonGroup(equalWeights = true)` for `Audio & Subs | Fullscreen`
- *  • Android 16 grouped container source list (`expressiveGroupShape`)
+ * Cinema Crimson Portrait VOD Source Pane:
+ *  • ZERO duplicate Fullscreen button (Fullscreen lives in the video bar).
+ *  • Clean full-width `Audio & Subtitles` action + Crimson active highlight on sources.
  */
 @Composable
 fun PortraitSourcePane(
@@ -58,7 +56,7 @@ fun PortraitSourcePane(
     onSelectStream: (StreamSource) -> Unit,
     modifier: Modifier = Modifier,
     onOpenTracks: (() -> Unit)? = null,
-    onFullscreen: (() -> Unit)? = null
+    @Suppress("UNUSED_PARAMETER") onFullscreen: (() -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val currentIndex = remember(currentStream, streams) {
@@ -78,10 +76,7 @@ fun PortraitSourcePane(
 
     val quickActions = buildList {
         if (onOpenTracks != null) {
-            add(M3GroupAction("tracks", "Audio & Subs", Icons.Default.Tune, onClick = onOpenTracks))
-        }
-        if (onFullscreen != null) {
-            add(M3GroupAction("fullscreen", "Fullscreen", Icons.Default.Fullscreen, onClick = onFullscreen))
+            add(M3GroupAction("tracks", "Audio & Subtitles", Icons.Default.Tune, onClick = onOpenTracks))
         }
     }
 
@@ -94,7 +89,7 @@ fun PortraitSourcePane(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(scheme.surfaceContainerLow)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
@@ -141,169 +136,138 @@ fun PortraitSourcePane(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
-            Text(
-                text = "${streams.size}",
-                color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium
-            )
+            M3TonalLabel(text = "${streams.size}")
         }
 
-        if (streams.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "No sources available",
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            itemsIndexed(
+                items = streams,
+                key = { index, s -> "$index|${s.url}" }
+            ) { index, source ->
+                PortraitSourceRow(
+                    source = source,
+                    shape = expressiveGroupShape(index, streams.size, outer = 20.dp, inner = 6.dp),
+                    isCurrent = index == currentIndex,
+                    onClick = { onSelectStream(source) }
                 )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Go back and refresh sources.",
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                itemsIndexed(
-                    items = streams,
-                    key = { index, s -> "$index|${s.provider}|${s.quality}|${s.url}" }
-                ) { index, source ->
-                    SourceRow(
-                        source = source,
-                        shape = expressiveGroupShape(index, streams.size),
-                        isCurrent = index == currentIndex,
-                        onClick = { onSelectStream(source) }
-                    )
-                }
             }
         }
     }
 }
 
 @Composable
-private fun SourceRow(
+private fun PortraitSourceRow(
     source: StreamSource,
     shape: Shape,
     isCurrent: Boolean,
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val isHighRes = source.quality.contains("4K", ignoreCase = true) ||
-        source.quality.contains("2160", ignoreCase = true) ||
-        source.quality.contains("1080", ignoreCase = true) ||
-        source.quality.contains("FHD", ignoreCase = true)
+    val titleText = source.provider.ifBlank { "Stream Source" }
+    val qualityText = source.quality.ifBlank { "HD" }
 
     FocusSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
-        containerColor = if (isCurrent) scheme.secondaryContainer else scheme.surfaceContainerLow,
+        containerColor = if (isCurrent) scheme.primary.copy(alpha = 0.13f) else scheme.surfaceContainerLow,
         focusedContainerColor = scheme.surfaceContainerHigh,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
-        val fg = if (isCurrent) scheme.onSecondaryContainer else scheme.onSurface
-        val sub = if (isCurrent) scheme.onSecondaryContainer.copy(alpha = 0.78f) else scheme.onSurfaceVariant
-
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isCurrent) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(scheme.primary)
+                )
+                Spacer(Modifier.width(10.dp))
+            }
+
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isCurrent) scheme.primaryContainer else scheme.surfaceContainerHighest),
+                    .background(
+                        if (isCurrent) scheme.primary.copy(alpha = 0.18f)
+                        else scheme.surfaceContainerHigh
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Source,
                     contentDescription = null,
-                    tint = if (isCurrent) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                    tint = if (isCurrent) scheme.primary else scheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp)
                 )
             }
+
             Spacer(Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = source.provider.ifBlank { "Unknown" },
-                    color = fg,
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = titleText,
+                    color = scheme.onSurface,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(3.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    M3TonalLabel(
-                        text = source.quality,
-                        containerColor = if (isHighRes) scheme.tertiaryContainer else scheme.surfaceContainerHighest,
-                        contentColor = if (isHighRes) scheme.onTertiaryContainer else scheme.onSurfaceVariant
+                if (!source.type.isNullOrBlank()) {
+                    Text(
+                        text = source.type.uppercase(),
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (!source.type.isNullOrEmpty()) {
-                        Text(
-                            text = source.type.uppercase(),
-                            color = sub,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
                 }
             }
 
+            Spacer(Modifier.width(8.dp))
+
             if (isCurrent) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    EqualizerBars(
-                        color = scheme.primary,
-                        barCount = 3,
-                        barWidth = 2.5.dp,
-                        maxHeight = 12.dp,
-                        minHeight = 3.dp
-                    )
-                    Text(
-                        text = "Playing",
-                        color = scheme.primary,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                EqualizerBars(color = scheme.primary)
+                Spacer(Modifier.width(8.dp))
             }
+
+            M3TonalLabel(
+                text = qualityText,
+                containerColor = if (isCurrent) scheme.primary else scheme.surfaceContainerHighest,
+                contentColor = if (isCurrent) scheme.onPrimary else scheme.onSurfaceVariant
+            )
         }
     }
 }
 
+/**
+ * Clean Portrait Stream Info Pane for direct network URLs (non-TMDB playback).
+ */
 @Composable
 fun PortraitStreamInfoPane(
     stream: StreamSource,
     modifier: Modifier = Modifier,
     onOpenTracks: (() -> Unit)? = null,
-    onFullscreen: (() -> Unit)? = null
+    @Suppress("UNUSED_PARAMETER") onFullscreen: (() -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val quickActions = buildList {
         if (onOpenTracks != null) {
-            add(M3GroupAction("tracks", "Audio & Subs", Icons.Default.Tune, onClick = onOpenTracks))
-        }
-        if (onFullscreen != null) {
-            add(M3GroupAction("fullscreen", "Fullscreen", Icons.Default.Fullscreen, onClick = onFullscreen))
+            add(M3GroupAction("tracks", "Quality & Audio", Icons.Default.Tune, onClick = onOpenTracks))
         }
     }
 
@@ -317,38 +281,40 @@ fun PortraitStreamInfoPane(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(scheme.surfaceContainerLow)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stream.provider.ifBlank { "Network Stream" },
-                    color = scheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                M3TonalLabel(
-                    text = stream.quality,
-                    containerColor = scheme.tertiaryContainer,
-                    contentColor = scheme.onTertiaryContainer
-                )
-                Spacer(Modifier.width(6.dp))
-                LiveBadge()
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stream.provider.ifBlank { "Network Stream" },
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (stream.quality.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stream.quality,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                if (stream.quality.isNotBlank()) {
+                    M3TonalLabel(
+                        text = stream.quality,
+                        containerColor = scheme.primary.copy(alpha = 0.16f),
+                        contentColor = scheme.primary
+                    )
+                }
             }
 
-            Text(
-                text = stream.url,
-                color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-
             if (quickActions.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
                 M3ConnectedButtonGroup(
                     actions = quickActions,
                     equalWeights = true,
@@ -358,11 +324,27 @@ fun PortraitStreamInfoPane(
             }
         }
 
-        Text(
-            text = "To play a different URL, go back and edit the stream address.",
-            color = scheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(scheme.surfaceContainerLow)
+                .padding(16.dp)
+        ) {
+            Text(
+                text = "Stream URL",
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stream.url,
+                color = scheme.onSurface,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

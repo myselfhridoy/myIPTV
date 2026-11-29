@@ -1,5 +1,6 @@
 package com.streambd.iptv.ui.screens.stream
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,10 +15,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,6 +30,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,13 +52,12 @@ import androidx.navigation.NavController
 import com.streambd.iptv.data.models.StreamSource
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppButton
-import com.streambd.iptv.ui.components.AppButtonSize
-import com.streambd.iptv.ui.components.AppButtonStyle
 import com.streambd.iptv.ui.components.AppIconButton
 import com.streambd.iptv.ui.components.AppTextField
-import com.streambd.iptv.ui.components.AppTopBar
 import com.streambd.iptv.ui.components.CollapsibleSection
+import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.M3TonalIconButton
+import com.streambd.iptv.ui.components.M3TonalLabel
 import com.streambd.iptv.ui.components.PremiumButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
@@ -66,6 +71,19 @@ import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.utils.M3UParser
 import org.json.JSONArray
 
+private fun hostLabelOf(url: String): String =
+    runCatching { Uri.parse(url).host?.removePrefix("www.") }
+        .getOrNull()
+        ?.takeIf { it.isNotBlank() }
+        ?: url.take(28)
+
+/**
+ * Ground-up Direct Stream Screen:
+ *  • Clean spacious header (`Stream` — NEVER clips!) + `History` pill
+ *  • Quick-Play Hero Card with instant URL input + Crimson `Play Stream` button right up top
+ *  • Inline Recent Streams horizontal shelf (1-tap replay without opening a dialog!)
+ *  • Collapsible Advanced Headers & DRM card below
+ */
 @Composable
 fun StreamScreen(
     mainViewModel: MainViewModel,
@@ -276,23 +294,28 @@ fun StreamScreen(
 
     val scheme = MaterialTheme.colorScheme
     val d = AppTheme.dimens
+    val isTv = LocalDeviceProfile.current.isTv
 
     if (showEmptyUrlErrorDialog) {
         PremiumDialogScaffold(
-            title = "Error",
-            subtitle = "Please enter a valid media stream URL.",
-            onDismiss = { showEmptyUrlErrorDialog = false }
-        ) {}
+            title = "Stream URL Required",
+            subtitle = "Please enter or paste a valid M3U8, MPD, or MP4 stream link.",
+            onDismiss = { showEmptyUrlErrorDialog = false },
+            hasBody = false,
+            actions = {
+                PremiumButton("OK", { showEmptyUrlErrorDialog = false }, primary = true)
+            }
+        )
     }
 
     if (showCustomUaDialog) {
         PremiumDialogScaffold(
-            title = "Custom UserAgent",
-            subtitle = "Type the exact User-Agent string to send",
+            title = "Custom User-Agent",
+            subtitle = "Enter the exact User-Agent header value",
             onDismiss = { showCustomUaDialog = false },
             actions = {
                 PremiumButton("Cancel", { showCustomUaDialog = false })
-                PremiumButton("OK", {
+                PremiumButton("Apply", {
                     userAgent = "Custom"
                     showCustomUaDialog = false
                 }, primary = true)
@@ -317,7 +340,7 @@ fun StreamScreen(
 
     if (showUserAgentDropdown) {
         PremiumDialogScaffold(
-            title = "Select UserAgent",
+            title = "Select User-Agent",
             onDismiss = { showUserAgentDropdown = false },
             scrollContent = false
         ) {
@@ -383,9 +406,9 @@ fun StreamScreen(
 
     if (showHistoryDialog) {
         PremiumDialogScaffold(
-            title = "History",
+            title = "Stream History",
             subtitle = if (historyUrls.isEmpty())
-                "No history found"
+                "No recent streams yet"
             else
                 "${historyUrls.size} recent stream${if (historyUrls.size > 1) "s" else ""}",
             onDismiss = { showHistoryDialog = false },
@@ -399,7 +422,7 @@ fun StreamScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Nothing here yet.",
+                        text = "Links you play will appear here for 1-tap replay.",
                         color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -424,13 +447,23 @@ fun StreamScreen(
                                 onClick = { playFromHistory(item) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text(
-                                    text = item.url,
-                                    color = scheme.onSurface,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Column {
+                                    Text(
+                                        text = hostLabelOf(item.url),
+                                        color = scheme.onSurface,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = item.url,
+                                        color = scheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                             AppIconButton(
                                 icon = Icons.Default.Delete,
@@ -462,31 +495,67 @@ fun StreamScreen(
         "Origin".takeIf { originValue.isNotBlank() },
         "UA: $userAgent".takeIf { userAgent != "Default" },
         "DRM: $drmScheme".takeIf { !drmScheme.equals("None", ignoreCase = true) }
-    ).joinToString("  ·  ").ifEmpty { "Headers, User-Agent & DRM" }
-
-    val isTv = LocalDeviceProfile.current.isTv
-    val menuLeading: (@Composable () -> Unit)? = if (onMenuClick != null && !isTv) {
-        { M3TonalIconButton(Icons.Default.Menu, "Menu", onMenuClick) }
-    } else null
+    ).joinToString(" · ").ifEmpty { "Cookie, Referer, Origin, UA & DRM" }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(scheme.background)
     ) {
-        AppTopBar(
-            title = "Network Stream",
-            leading = menuLeading,
-            actions = {
-                AppButton(
-                    text = "History",
-                    icon = Icons.Default.History,
-                    style = AppButtonStyle.Secondary,
-                    size = AppButtonSize.Compact,
-                    onClick = { showHistoryDialog = true }
+        // ── Clean Spacious Header (ZERO clipping!) ──
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onMenuClick != null && !isTv) {
+                M3TonalIconButton(
+                    icon = Icons.Default.Menu,
+                    contentDescription = "Menu",
+                    onClick = onMenuClick,
+                    containerColor = scheme.surfaceContainerHigh,
+                    size = 42.dp
                 )
+                Spacer(Modifier.width(12.dp))
             }
-        )
+
+            Text(
+                text = "Stream",
+                color = scheme.onBackground,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.weight(1f)
+            )
+
+            FocusSurface(
+                onClick = { showHistoryDialog = true },
+                shape = CircleShape,
+                containerColor = scheme.surfaceContainerHigh,
+                focusedContainerColor = scheme.primary
+            ) { focused ->
+                val tint = if (focused) scheme.onPrimary else scheme.onSurface
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (historyUrls.isEmpty()) "History" else "History (${historyUrls.size})",
+                        color = tint,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
 
         Box(
             modifier = Modifier
@@ -499,29 +568,33 @@ fun StreamScreen(
                     .widthIn(max = 640.dp)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = d.screenPaddingH)
-                    .padding(top = d.spaceSm, bottom = d.bottomBarClearance),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(top = 6.dp, bottom = d.bottomBarClearance),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // ── Quick-Play Hero Card (URL + instant Play CTA right up top!) ──
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
+                        .padding(horizontal = d.screenPaddingH)
+                        .clip(RoundedCornerShape(24.dp))
                         .background(scheme.surfaceContainerLow)
-                        .padding(20.dp),
+                        .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Direct Stream URL",
-                        color = scheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Paste an M3U8, MPD, MP4 or pipe-header stream link to play immediately.",
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Column {
+                        Text(
+                            text = "Play Direct Stream",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "M3U8 · MPD · MP4 · Pipe Headers (|referer=...)",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
 
                     StreamTextField(
                         label = "Media Stream URL",
@@ -538,15 +611,119 @@ fun StreamScreen(
                         }
                         if (notes.isNotEmpty()) {
                             Text(
-                                text = "Detected: " + notes.joinToString("  ·  "),
+                                text = "Detected: " + notes.joinToString(" · "),
                                 color = scheme.primary,
-                                style = MaterialTheme.typography.labelMedium
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
 
+                    AppButton(
+                        text = "Play Stream",
+                        onClick = handlePlay,
+                        icon = Icons.Default.PlayArrow,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // ── NEW Inline Recent Streams Shelf (1-tap replay right on screen!) ──
+                if (historyUrls.isNotEmpty()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = d.screenPaddingH),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Recent Streams",
+                                color = scheme.onBackground,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Tap to play",
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = d.screenPaddingH),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            itemsIndexed(
+                                items = historyUrls.take(8),
+                                key = { idx, item -> "rec_${idx}_${item.url}" }
+                            ) { _, item ->
+                                FocusSurface(
+                                    onClick = { playFromHistory(item) },
+                                    modifier = Modifier.width(208.dp),
+                                    shape = RoundedCornerShape(18.dp),
+                                    containerColor = scheme.surfaceContainerLow,
+                                    focusedContainerColor = scheme.surfaceContainerHigh,
+                                    contentAlignment = Alignment.CenterStart,
+                                    propagateMinConstraints = true
+                                ) { _ ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(scheme.primary.copy(alpha = 0.14f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.PlayArrow,
+                                                contentDescription = null,
+                                                tint = scheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = hostLabelOf(item.url),
+                                                color = scheme.onSurface,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            val tag = buildList {
+                                                if (item.userAgent != "Default") add(item.userAgent)
+                                                if (!item.drmScheme.equals("None", ignoreCase = true) && item.drmLicense.isNotBlank()) {
+                                                    add(item.drmScheme.uppercase())
+                                                }
+                                            }.joinToString(" · ").ifEmpty { "Direct URL" }
+                                            M3TonalLabel(text = tag)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Advanced Headers & DRM Section ──
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = d.screenPaddingH)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(scheme.surfaceContainerLow)
+                        .padding(14.dp)
+                ) {
                     CollapsibleSection(
-                        title = "Advanced settings",
+                        title = "Headers & DRM",
                         summary = advancedSummary,
                         expanded = advancedExpanded,
                         onToggle = { advancedExpanded = !advancedExpanded }
@@ -571,13 +748,13 @@ fun StreamScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             SelectField(
-                                label = "UserAgent",
+                                label = "User-Agent",
                                 value = userAgent,
                                 onClick = { showUserAgentDropdown = true },
                                 modifier = Modifier.weight(1f)
                             )
                             SelectField(
-                                label = "DrmScheme",
+                                label = "DRM Scheme",
                                 value = drmScheme,
                                 onClick = { showDrmSchemeDropdown = true },
                                 modifier = Modifier.weight(1f)
@@ -589,15 +766,6 @@ fun StreamScreen(
                             onValueChange = { drmLicenseUrl = it }
                         )
                     }
-
-                    Spacer(Modifier.height(4.dp))
-
-                    AppButton(
-                        text = "Play Stream",
-                        onClick = handlePlay,
-                        icon = Icons.Default.PlayArrow,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
             }
         }

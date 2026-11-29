@@ -41,15 +41,14 @@ import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 enum class ImageSizeHint { Auto, Icon, Logo, Poster, Backdrop }
 
 /**
- * Clean Material 3 Tonal Live Indicator (NO blinking red dot, NO neon glow).
+ * Crisp Cinema Crimson Live Indicator.
  */
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
     M3TonalLabel(
         text = "LIVE",
-        containerColor = scheme.errorContainer,
-        contentColor = scheme.onErrorContainer,
+        containerColor = com.streambd.iptv.ui.theme.SemanticLive,
+        contentColor = Color.White,
         modifier = modifier
     )
 }

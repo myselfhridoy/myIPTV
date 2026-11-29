@@ -32,7 +32,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
- * Pure Material 3 Dialog (`28.dp` `surfaceContainerHigh`, zero fake borders).
+ * Clean Cinema Crimson Dialog (`28.dp` `surfaceContainerHigh`).
+ * Set [hasBody] = false for simple confirmation dialogs (e.g. Exit App) so
+ * there is NEVER an empty divider gap between the subtitle and action buttons.
  */
 @Composable
 fun PremiumDialogScaffold(
@@ -42,8 +44,9 @@ fun PremiumDialogScaffold(
     maxWidth: Dp = 440.dp,
     contentMaxHeight: Dp = 420.dp,
     scrollContent: Boolean = true,
+    hasBody: Boolean = true,
     actions: (@Composable RowScope.() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
     val dialogShape = RoundedCornerShape(28.dp)
@@ -60,13 +63,18 @@ fun PremiumDialogScaffold(
             shape = dialogShape,
             color = scheme.surfaceContainerHigh,
             tonalElevation = 6.dp,
-            shadowElevation = 8.dp
+            shadowElevation = 12.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 24.dp, end = 14.dp, top = 20.dp, bottom = 14.dp),
+                        .padding(
+                            start = 24.dp,
+                            end = 14.dp,
+                            top = 20.dp,
+                            bottom = if (hasBody) 14.dp else 18.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -79,12 +87,12 @@ fun PremiumDialogScaffold(
                             overflow = TextOverflow.Ellipsis
                         )
                         if (!subtitle.isNullOrBlank()) {
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = subtitle,
                                 color = scheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 3,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -100,36 +108,51 @@ fun PremiumDialogScaffold(
                     )
                 }
 
-                HorizontalDivider(thickness = 1.dp, color = scheme.outlineVariant.copy(alpha = 0.5f))
+                if (hasBody) {
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = scheme.outlineVariant.copy(alpha = 0.55f)
+                    )
 
-                if (scrollContent) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = contentMaxHeight)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        content = content
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        content = content
-                    )
+                    if (scrollContent) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = contentMaxHeight)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            content = content
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            content = content
+                        )
+                    }
                 }
 
                 if (actions != null) {
-                    HorizontalDivider(thickness = 1.dp, color = scheme.outlineVariant.copy(alpha = 0.5f))
+                    if (hasBody) {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = scheme.outlineVariant.copy(alpha = 0.55f)
+                        )
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                            .padding(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = if (hasBody) 14.dp else 4.dp,
+                                bottom = 18.dp
+                            ),
                         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                         content = actions
                     )
-                } else {
-                    Spacer(Modifier.height(12.dp))
+                } else if (hasBody) {
+                    Spacer(Modifier.height(10.dp))
                 }
             }
         }

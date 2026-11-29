@@ -51,9 +51,11 @@ import com.streambd.iptv.ui.theme.PlayerOnDark
 import com.streambd.iptv.ui.theme.PlayerToolbarSurface
 
 /**
- * Material 3 Expressive Cinema Overlay for VOD & Network Streams:
- *  • Screenshot Fix #1: Hides center Play/Pause when [isBuffering] is true.
- *  • Screenshot Fix #3: Unified top-right floating toolbar pill (zero double borders).
+ * Cinema Crimson VOD & Stream Player Overlay:
+ *  • Seamless full-frame cinema dimmer (`PlayerScrim` — ZERO center band gap).
+ *  • Buffering spinner never collides with Play/Pause.
+ *  • ZERO duplicate buttons in portrait mode: video bar holds Back/Aspect/PiP/Seek/Mute/Fullscreen,
+ *    while Audio & Subtitles lives below the video pane.
  */
 @Composable
 internal fun VodPlayerOverlay(
@@ -104,11 +106,11 @@ internal fun VodPlayerOverlay(
             return@Box
         }
 
-        // ── Top Floating Header / Unified Action Pill ──
+        // ── Top Bar ──
         Row(
             modifier = Modifier
-                .align(if (compact) Alignment.TopEnd else Alignment.TopStart)
-                .then(if (compact) Modifier else Modifier.fillMaxWidth())
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
                 .then(insetsModifier)
                 .padding(
                     horizontal = if (tv) 24.dp else if (compact) 10.dp else 16.dp,
@@ -116,15 +118,16 @@ internal fun VodPlayerOverlay(
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            PlayerIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                onClick = onBack,
+                size = if (tv) 46.dp else if (compact) 36.dp else 42.dp,
+                iconSize = if (compact) 19.dp else 20.dp,
+                glass = true
+            )
+
             if (!compact) {
-                PlayerIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    onClick = onBack,
-                    size = if (tv) 46.dp else 42.dp,
-                    iconSize = 20.dp,
-                    glass = true
-                )
                 Spacer(Modifier.width(12.dp))
                 if (!title.isNullOrBlank()) {
                     Text(
@@ -142,6 +145,7 @@ internal fun VodPlayerOverlay(
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
+
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -167,7 +171,8 @@ internal fun VodPlayerOverlay(
                     )
                 }
             } else {
-                // Screenshot Fix #3: Single clean pill — zero double border!
+                Spacer(Modifier.weight(1f))
+                // Portrait video top-right: ONLY Aspect Fit + PiP (Audio & Subs lives below!)
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -176,17 +181,17 @@ internal fun VodPlayerOverlay(
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     PlayerIconButton(
-                        icon = Icons.Default.PictureInPicture,
-                        contentDescription = "PiP",
-                        onClick = onEnterPiP,
+                        icon = Icons.Default.AspectRatio,
+                        contentDescription = "Aspect ratio ($scaleModeLabel)",
+                        onClick = onCycleAspect,
                         size = 34.dp,
                         iconSize = 18.dp,
                         transparent = true
                     )
                     PlayerIconButton(
-                        icon = Icons.Default.Tune,
-                        contentDescription = "Audio & Subtitles",
-                        onClick = onOpenTracks,
+                        icon = Icons.Default.PictureInPicture,
+                        contentDescription = "PiP",
+                        onClick = onEnterPiP,
                         size = 34.dp,
                         iconSize = 18.dp,
                         transparent = true
@@ -195,7 +200,7 @@ internal fun VodPlayerOverlay(
             }
         }
 
-        // ── Center Transport Deck (Screenshot Fix #1) ──
+        // ── Center Transport Deck ──
         Row(
             modifier = Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(
@@ -205,7 +210,7 @@ internal fun VodPlayerOverlay(
         ) {
             PlayerIconButton(
                 icon = Icons.Default.Replay10,
-                contentDescription = "Seek Back 10s",
+                contentDescription = "Rewind 10 seconds",
                 onClick = onSeekBack,
                 size = if (tv) 52.dp else if (compact) 40.dp else 48.dp,
                 iconSize = if (tv) 28.dp else if (compact) 22.dp else 26.dp,
@@ -226,7 +231,7 @@ internal fun VodPlayerOverlay(
             }
             PlayerIconButton(
                 icon = Icons.Default.Forward10,
-                contentDescription = "Seek Forward 10s",
+                contentDescription = "Forward 10 seconds",
                 onClick = onSeekForward,
                 size = if (tv) 52.dp else if (compact) 40.dp else 48.dp,
                 iconSize = if (tv) 28.dp else if (compact) 22.dp else 26.dp,
@@ -253,7 +258,7 @@ internal fun VodPlayerOverlay(
                     progress = progress,
                     seekable = true,
                     onSeekTo = onSeekTo,
-                    commitOnRelease = true,
+                    liveStream = false,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(if (tv) 12.dp else 6.dp))

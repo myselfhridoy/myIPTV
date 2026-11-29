@@ -56,11 +56,13 @@ import com.streambd.iptv.ui.theme.PlayerToolbarSurface
 import com.streambd.iptv.ui.theme.SemanticLive
 
 /**
- * Material 3 Expressive Cinema Overlay for Live TV (Landscape, Portrait 16:9, & TV):
- *  • Screenshot Fix #1: Hides center Play/Pause while [isBuffering] is true so the
- *    loading spinner NEVER overlaps the Play/Pause icon!
- *  • Screenshot Fix #3: Portrait top-right action pill uses a single unified dark tonal
- *    pill with transparent borderless inner buttons (ZERO double borders!).
+ * Cinema Crimson Live Player Overlay (Landscape, Portrait 16:9, & TV):
+ *  • Seamless full-frame cinema dimmer (`PlayerScrim` — ZERO center band gap).
+ *  • Buffering spinner NEVER overlaps center Play/Pause (`isBuffering`).
+ *  • ZERO duplicate controls in Portrait (`compact = true`):
+ *      - Video overlay holds: Back, PiP, Aspect/Fit, Transport (Prev/Play/Next),
+ *        Timeline + LIVE badge, Mute, Fullscreen.
+ *      - Below-video pane holds ONLY: Sources + Quality & Audio (never duplicated!).
  */
 @Composable
 internal fun LivePlayerOverlay(
@@ -119,11 +121,11 @@ internal fun LivePlayerOverlay(
             return@Box
         }
 
-        // ── Top Header / Portrait Floating Action Toolbar ──
+        // ── Top Bar ──
         Row(
             modifier = Modifier
-                .align(if (compact) Alignment.TopEnd else Alignment.TopStart)
-                .then(if (compact) Modifier else Modifier.fillMaxWidth())
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
                 .then(insetsModifier)
                 .padding(
                     horizontal = if (tv) 24.dp else if (compact) 10.dp else 16.dp,
@@ -131,17 +133,17 @@ internal fun LivePlayerOverlay(
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!compact) {
-                PlayerIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    onClick = onBack,
-                    size = if (tv) 46.dp else 42.dp,
-                    iconSize = 20.dp,
-                    glass = true
-                )
-                Spacer(Modifier.width(12.dp))
+            PlayerIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                onClick = onBack,
+                size = if (tv) 46.dp else if (compact) 36.dp else 42.dp,
+                iconSize = if (compact) 19.dp else 20.dp,
+                glass = true
+            )
 
+            if (!compact) {
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = channelName,
@@ -162,10 +164,8 @@ internal fun LivePlayerOverlay(
                         )
                     }
                 }
-
                 Spacer(Modifier.width(12.dp))
 
-                // Unified M3 Floating Action Pill on top-right
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -202,7 +202,8 @@ internal fun LivePlayerOverlay(
                     )
                 }
             } else {
-                // Screenshot Fix #3: Single unified M3 tonal pill — ZERO inner borders!
+                Spacer(Modifier.weight(1f))
+                // Portrait video top-right: ONLY PiP + Aspect Fit (Sources & Quality live below — zero duplication!)
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -210,16 +211,14 @@ internal fun LivePlayerOverlay(
                         .padding(horizontal = 4.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    if (hasSources) {
-                        PlayerIconButton(
-                            icon = Icons.Default.Dns,
-                            contentDescription = "Sources",
-                            onClick = onOpenSources,
-                            size = 34.dp,
-                            iconSize = 18.dp,
-                            transparent = true
-                        )
-                    }
+                    PlayerIconButton(
+                        icon = Icons.Default.AspectRatio,
+                        contentDescription = "Aspect ratio ($scaleModeLabel)",
+                        onClick = onCycleAspect,
+                        size = 34.dp,
+                        iconSize = 18.dp,
+                        transparent = true
+                    )
                     PlayerIconButton(
                         icon = Icons.Default.PictureInPicture,
                         contentDescription = "PiP",
@@ -228,19 +227,11 @@ internal fun LivePlayerOverlay(
                         iconSize = 18.dp,
                         transparent = true
                     )
-                    PlayerIconButton(
-                        icon = Icons.Default.Tune,
-                        contentDescription = "Quality & Audio",
-                        onClick = onOpenTracks,
-                        size = 34.dp,
-                        iconSize = 18.dp,
-                        transparent = true
-                    )
                 }
             }
         }
 
-        // ── Center Transport Deck (Screenshot Fix #1: never collides with spinner!) ──
+        // ── Center Transport Deck ──
         Row(
             modifier = Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(
@@ -257,7 +248,6 @@ internal fun LivePlayerOverlay(
                 glass = true
             )
             if (isBuffering) {
-                // Keep spatial symmetry while PlayerLoadingIndicator renders cleanly in the center
                 Spacer(Modifier.size(playBtnSize))
             } else {
                 PlayerIconButton(

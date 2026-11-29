@@ -63,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -84,8 +83,6 @@ import com.streambd.iptv.ui.theme.PlayerButtonFocused
 import com.streambd.iptv.ui.theme.PlayerButtonSurface
 import com.streambd.iptv.ui.theme.PlayerOnDark
 import com.streambd.iptv.ui.theme.PlayerOnDarkSecondary
-import com.streambd.iptv.ui.theme.PlayerScrimBottom
-import com.streambd.iptv.ui.theme.PlayerScrimTop
 import com.streambd.iptv.ui.theme.PlayerToolbarSurface
 import com.streambd.iptv.ui.theme.SemanticLive
 import com.streambd.iptv.ui.theme.SemanticRating
@@ -285,34 +282,26 @@ fun PlayerGlassActionPill(
     }
 }
 
-/** Clean cinema gradient scrim for top/bottom video control legibility. */
+/**
+ * Seamless full-frame cinema dimmer when player controls are visible.
+ * Uses one continuous vertical gradient across 100% of the video frame so
+ * there is NEVER a harsh transparent band or cut line across the center.
+ */
 @Composable
 fun PlayerScrim(modifier: Modifier = Modifier) {
-    val topBrush = remember {
+    val fullBrush = remember {
         Brush.verticalGradient(
-            colors = listOf(PlayerScrimTop, Color(0x3D000000), Color.Transparent)
-        )
-    }
-    val bottomBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(Color.Transparent, Color(0x52000000), PlayerScrimBottom)
+            0.00f to Color(0xBA06070A),
+            0.28f to Color(0x7306070A),
+            0.50f to Color(0x5E06070A),
+            0.72f to Color(0x7806070A),
+            1.00f to Color(0xD406070A)
         )
     }
     Box(
         modifier = modifier
             .fillMaxSize()
-            .drawBehind {
-                drawRect(
-                    brush = topBrush,
-                    topLeft = Offset.Zero,
-                    size = size.copy(height = size.height * 0.36f)
-                )
-                drawRect(
-                    brush = bottomBrush,
-                    topLeft = Offset(0f, size.height * 0.45f),
-                    size = size.copy(height = size.height * 0.55f)
-                )
-            }
+            .background(fullBrush)
     )
 }
 

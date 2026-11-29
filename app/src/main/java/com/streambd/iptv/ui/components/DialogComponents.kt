@@ -104,7 +104,7 @@ fun PremiumOptionRow(
             .fillMaxWidth()
             .semantics { this.selected = selected },
         shape = RoundedCornerShape(16.dp),
-        containerColor = if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow,
+        containerColor = if (selected) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerLow,
         focusedContainerColor = scheme.primary,
         focusScale = 1.0f,
         focusRequester = focusRequester,
@@ -113,12 +113,10 @@ fun PremiumOptionRow(
     ) { focused ->
         val fg = when {
             focused -> scheme.onPrimary
-            selected -> scheme.onSecondaryContainer
             else -> scheme.onSurface
         }
         val sub = when {
             focused -> scheme.onPrimary.copy(alpha = 0.8f)
-            selected -> scheme.onSecondaryContainer.copy(alpha = 0.78f)
             else -> scheme.onSurfaceVariant
         }
 

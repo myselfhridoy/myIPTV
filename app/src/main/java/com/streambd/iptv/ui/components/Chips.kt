@@ -51,12 +51,12 @@ fun CategoryChip(
 
     val radius by animateDpAsState(if (selected) 20.dp else 12.dp, dpSpec, label = "chipRadius")
     val bg by animateColorAsState(
-        if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+        if (selected) scheme.primary else scheme.surfaceContainerHigh,
         colorSpec,
         label = "chipBg"
     )
     val fg by animateColorAsState(
-        if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
         colorSpec,
         label = "chipFg"
     )

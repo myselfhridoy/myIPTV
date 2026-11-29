@@ -7,8 +7,6 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -22,7 +20,7 @@ import com.streambd.iptv.ui.adaptive.FormFactor
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.adaptive.rememberDeviceProfile
 
-/** Exposes whether the active Material 3 color scheme is dark. */
+/** Exposes whether the active Cinema Crimson theme is dark. */
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -32,10 +30,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /**
- * Material 3 Expressive Theme:
- *  • Android 12+ phones/tablets: Material You Dynamic Color (auto Light & Dark)
- *  • Android 7–11 phones/tablets: Crafted M3 Expressive Indigo/Slate (auto Light & Dark)
- *  • Android TV: Always uses dark tonal M3 for comfortable living-room viewing
+ * StreamBD Cinema Crimson Theme:
+ *  • Phones & Tablets: Crafted Cinema Crimson palette (auto System Light & Dark)
+ *  • Android TV: Deep Obsidian Dark for comfortable living-room viewing
  */
 @Composable
 fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
@@ -45,14 +42,7 @@ fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
     val profile = rememberDeviceProfile()
     val darkTheme = profile.isTv || isSystemInDarkTheme()
 
-    val colorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !profile.isTv -> {
-            if (darkTheme) dynamicDarkColorScheme(context)
-            else dynamicLightColorScheme(context)
-        }
-        darkTheme -> ExpressiveDarkColorScheme
-        else -> ExpressiveLightColorScheme
-    }
+    val colorScheme = if (darkTheme) ExpressiveDarkColorScheme else ExpressiveLightColorScheme
 
     val dimens = when (profile.formFactor) {
         FormFactor.Tv -> TvDimens

@@ -1,8 +1,8 @@
 package com.streambd.iptv.ui.screens.events
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,17 +14,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,9 +43,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
@@ -55,6 +63,7 @@ import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.M3ConnectedButtonGroup
 import com.streambd.iptv.ui.components.M3GroupAction
 import com.streambd.iptv.ui.components.M3PillSearchBar
+import com.streambd.iptv.ui.components.M3TonalIconButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
 import com.streambd.iptv.ui.components.ShimmerBox
@@ -63,6 +72,7 @@ import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.components.restoreFocus
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.SemanticLive
 import com.streambd.iptv.ui.viewmodels.LiveEventsViewModel
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import kotlinx.coroutines.launch
@@ -73,12 +83,11 @@ private data class EventDateSection(
 )
 
 /**
- * Completely rebuilt Material 3 Expressive Live Events screen:
- *  • Google-app M3 Pill Search Bar integrated at top
- *  • M3 Expressive Connected Button Group for status filtering
- *  • Sport filter chips with M3 shape morphing
- *  • Chronological Date-Grouped Schedule using Android 16 grouped containers,
- *    showing BOTH Date & Time on every match card (zero AI-slop badges!)
+ * Ground-up Broadcast Sports Events Hub:
+ *  • Sleek Cinema Header (`Events` + live match indicator + expandable search)
+ *  • Full-width 4-tab Status Bar (`All · Live · Today · Soon`) that NEVER clips on any phone
+ *  • Swipeable Live Broadcast Hero Carousel (when live matches exist)
+ *  • ESPN / FotMob-style horizontal head-to-head Scoreboard Match Cards!
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,8 +109,8 @@ fun LiveEventsScreen(
 
     var selectedCategory by remember { mutableStateOf("All") }
     var selectedStatus by remember { mutableStateOf(EventStatus.All) }
-    var searchQuery by remember { mutableStateOf("") }
-    var isSearchFocused by remember { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
 
     var streamPicker by remember {
@@ -127,15 +136,29 @@ fun LiveEventsScreen(
     val statusCounts = remember(events) {
         EventStatus.entries.associateWith { it.apply(events).size }
     }
+    val liveCount = statusCounts[EventStatus.Live] ?: 0
 
     val filteredEvents = remember(events, selectedCategory, selectedStatus, searchQuery) {
         filterEvents(events, selectedCategory, selectedStatus, searchQuery)
     }
 
-    // Group chronologically by date section (In Progress, Today, Tomorrow, Thu 3 Dec...)
-    val sections = remember(filteredEvents) {
+    val featuredLive = remember(filteredEvents, selectedStatus, searchQuery) {
+        if (searchQuery.isNotBlank() || selectedStatus == EventStatus.Upcoming) emptyList()
+        else filteredEvents.filter { it.is_live == 1 }
+    }
+
+    val listEvents = remember(filteredEvents, featuredLive) {
+        if (featuredLive.isEmpty()) filteredEvents
+        else {
+            val liveIds = featuredLive.mapNotNull { it.id }.toSet()
+            val rest = filteredEvents.filter { it.is_live != 1 || (it.id != null && it.id !in liveIds) }
+            rest.ifEmpty { filteredEvents }
+        }
+    }
+
+    val sections = remember(listEvents) {
         val map = LinkedHashMap<String, MutableList<SportzfyEvent>>()
-        filteredEvents.forEach { ev ->
+        listEvents.forEach { ev ->
             val key = eventDateGroupTitle(ev)
             map.getOrPut(key) { mutableListOf() }.add(ev)
         }
@@ -150,9 +173,12 @@ fun LiveEventsScreen(
         if (!isLoading) pullToRefreshState.endRefresh()
     }
 
-    BackHandler(enabled = searchQuery.isNotEmpty() || isSearchFocused) {
-        if (isSearchFocused) focusManager.clearFocus()
-        else searchQuery = ""
+    BackHandler(enabled = searchOpen) {
+        if (searchQuery.isNotEmpty()) searchQuery = ""
+        else {
+            focusManager.clearFocus()
+            searchOpen = false
+        }
     }
 
     val play: (SportzfyEvent, SportzfyStream, List<SportzfyStream>) -> Unit =
@@ -176,11 +202,23 @@ fun LiveEventsScreen(
         }
     }
 
-    val statusActions = remember(selectedStatus, statusCounts) {
-        EventStatus.entries.map { status ->
+    // Concise labels guaranteed NEVER to clip across all segments
+    val visibleStatuses = remember(statusCounts) {
+        EventStatus.entries.filter { it != EventStatus.Recent || (statusCounts[it] ?: 0) > 0 }
+    }
+    val statusActions = remember(selectedStatus, statusCounts, visibleStatuses) {
+        visibleStatuses.map { status ->
+            val shortLabel = when (status) {
+                EventStatus.All -> "All"
+                EventStatus.Live -> "Live"
+                EventStatus.Today -> "Today"
+                EventStatus.Upcoming -> "Soon"
+                EventStatus.Recent -> "Past"
+            }
+            val count = statusCounts[status] ?: 0
             M3GroupAction(
                 id = status.name,
-                label = "${status.label} (${statusCounts[status] ?: 0})",
+                label = if (count > 0) "$shortLabel $count" else shortLabel,
                 selected = selectedStatus == status,
                 onClick = { selectedStatus = status }
             )
@@ -194,33 +232,99 @@ fun LiveEventsScreen(
             .nestedScroll(pullToRefreshState.nestedScrollConnection)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // M3 Expressive Pill Search Bar
-            M3PillSearchBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = "Search matches, teams, leagues",
-                leadingIcon = if (onMenuClick != null && !isTv) Icons.Default.Menu else null,
-                leadingDescription = "Menu",
-                onLeadingClick = onMenuClick,
-                onFocusChanged = { isSearchFocused = it }
-            )
-
-            // M3 Expressive Connected Button Group for Status
+            // ── Editorial Sports Header ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .restoreFocus()
-                    .padding(horizontal = d.screenPaddingH, vertical = 4.dp)
+                    .statusBarsPadding()
+                    .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                M3ConnectedButtonGroup(
-                    actions = statusActions,
-                    equalWeights = false,
-                    itemHeight = 40.dp
+                if (onMenuClick != null && !isTv) {
+                    M3TonalIconButton(
+                        icon = Icons.Default.Menu,
+                        contentDescription = "Menu",
+                        onClick = onMenuClick,
+                        containerColor = scheme.surfaceContainerHigh,
+                        size = 42.dp
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
+
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Events",
+                        color = scheme.onBackground,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    if (liveCount > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(scheme.primary.copy(alpha = 0.14f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(SemanticLive)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "$liveCount LIVE",
+                                color = scheme.primary,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                M3TonalIconButton(
+                    icon = if (searchOpen) Icons.Default.Close else Icons.Default.Search,
+                    contentDescription = if (searchOpen) "Close search" else "Search events",
+                    onClick = {
+                        if (searchOpen) {
+                            searchQuery = ""
+                            searchOpen = false
+                        } else {
+                            searchOpen = true
+                        }
+                    },
+                    containerColor = if (searchOpen) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerHigh,
+                    contentColor = if (searchOpen) scheme.primary else scheme.onSurface,
+                    size = 42.dp
                 )
             }
 
-            // Sport filter chips (M3 morphing rounded pills)
+            AnimatedVisibility(visible = searchOpen) {
+                M3PillSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search matches, teams, leagues…",
+                    applyStatusBarsPadding = false
+                )
+            }
+
+            // Full-width zero-clipping 4-segment Status Bar
+            M3ConnectedButtonGroup(
+                actions = statusActions,
+                equalWeights = true,
+                itemHeight = 40.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .restoreFocus()
+                    .padding(horizontal = d.screenPaddingH, vertical = 4.dp)
+            )
+
+            // Sport Filter Pills
             if (categories.size > 1) {
                 LazyRow(
                     modifier = Modifier
@@ -242,7 +346,7 @@ fun LiveEventsScreen(
             }
 
             when {
-                isLoading -> EventsSkeleton()
+                isLoading -> EventsSkeleton(d.screenPaddingH)
 
                 filteredEvents.isEmpty() -> EmptyState(
                     title = if (selectedStatus == EventStatus.All) "No matches scheduled"
@@ -251,9 +355,8 @@ fun LiveEventsScreen(
                 )
 
                 isWide -> {
-                    // Wide tablet / Android TV: clean 2-column adaptive grid of M3 Expressive cards
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 360.dp),
+                        columns = GridCells.Adaptive(minSize = 340.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = d.screenPaddingH,
@@ -261,42 +364,89 @@ fun LiveEventsScreen(
                             top = 8.dp,
                             bottom = d.bottomBarClearance
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(d.gridGap),
-                        verticalArrangement = Arrangement.spacedBy(d.gridGap)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         gridItemsIndexed(
                             items = filteredEvents,
-                            key = { index, ev -> "tv_ev_${index}_${ev.id ?: ev.hashCode()}" }
-                        ) { index, event ->
+                            key = { idx, ev -> "${ev.id ?: idx}_${ev.starts_at ?: ""}" }
+                        ) { idx, ev ->
                             ExpressiveMatchCard(
-                                event = event,
+                                event = ev,
                                 shape = RoundedCornerShape(22.dp),
                                 isTv = isTv,
-                                modifier = if (index == 0 && searchQuery.isBlank())
-                                    Modifier.initialFocus() else Modifier,
-                                onClick = { openEvent(event) }
+                                onClick = { openEvent(ev) },
+                                modifier = if (idx == 0) Modifier.initialFocus() else Modifier
                             )
                         }
                     }
                 }
 
                 else -> {
-                    // Phone: Chronological Date-Grouped Android 16 Expressive Schedule
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = d.screenPaddingH,
-                            end = d.screenPaddingH,
-                            top = 6.dp,
-                            bottom = d.bottomBarClearance
-                        )
+                        contentPadding = PaddingValues(top = 6.dp, bottom = d.bottomBarClearance)
                     ) {
+                        // Broadcast Live Hero Carousel
+                        if (featuredLive.isNotEmpty()) {
+                            item(key = "live_hero_header") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = d.screenPaddingH, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Live Right Now",
+                                        color = scheme.onBackground,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.semantics { heading() }
+                                    )
+                                    Text(
+                                        text = "${featuredLive.size} live",
+                                        color = scheme.primary,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            item(key = "live_hero_carousel") {
+                                LazyRow(
+                                    contentPadding = PaddingValues(
+                                        horizontal = d.screenPaddingH,
+                                        vertical = 4.dp
+                                    ),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(
+                                        items = featuredLive,
+                                        key = { "hero_${it.id}_${it.starts_at}" }
+                                    ) { ev ->
+                                        FeaturedLiveMatchCard(
+                                            event = ev,
+                                            onClick = { openEvent(ev) }
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                            }
+                        }
+
+                        // Chronological Scoreboard Schedule
                         sections.forEach { section ->
                             item(key = "hdr_${section.header}") {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 6.dp, end = 6.dp, top = 14.dp, bottom = 8.dp),
+                                        .padding(
+                                            start = d.screenPaddingH,
+                                            end = d.screenPaddingH,
+                                            top = 12.dp,
+                                            bottom = 8.dp
+                                        ),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -310,25 +460,32 @@ fun LiveEventsScreen(
                                     Text(
                                         text = "${section.events.size}",
                                         color = scheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.labelMedium
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
 
                             itemsIndexed(
                                 items = section.events,
-                                key = { idx, ev ->
-                                    "sec_${section.header}_${idx}_${ev.id ?: ev.hashCode()}"
-                                }
-                            ) { idx, event ->
-                                ExpressiveMatchCard(
-                                    event = event,
-                                    shape = expressiveGroupShape(idx, section.events.size),
-                                    isTv = false,
-                                    onClick = { openEvent(event) }
-                                )
-                                if (idx < section.events.lastIndex) {
-                                    Spacer(Modifier.height(3.dp))
+                                key = { idx, ev -> "${section.header}_${ev.id ?: idx}_${ev.starts_at ?: ""}" }
+                            ) { idx, ev ->
+                                Box(
+                                    modifier = Modifier
+                                        .padding(horizontal = d.screenPaddingH)
+                                        .padding(bottom = if (idx == section.events.lastIndex) 4.dp else 3.dp)
+                                ) {
+                                    ExpressiveMatchCard(
+                                        event = ev,
+                                        shape = expressiveGroupShape(
+                                            index = idx,
+                                            count = section.events.size,
+                                            outer = 22.dp,
+                                            inner = 6.dp
+                                        ),
+                                        isTv = isTv,
+                                        onClick = { openEvent(ev) }
+                                    )
                                 }
                             }
                         }
@@ -337,7 +494,7 @@ fun LiveEventsScreen(
             }
         }
 
-        if (pullToRefreshState.isRefreshing) {
+        if (!isTv) {
             PullToRefreshContainer(
                 state = pullToRefreshState,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -349,8 +506,11 @@ fun LiveEventsScreen(
 
     streamPicker?.let { (event, streams) ->
         PremiumDialogScaffold(
-            title = "Select stream",
-            subtitle = "${streams.size} source${if (streams.size > 1) "s" else ""}",
+            title = "Select Stream",
+            subtitle = listOfNotNull(event.team_a_name, event.team_b_name)
+                .filter { it.isNotBlank() }
+                .joinToString(" vs ")
+                .ifBlank { event.league ?: "Live Event" },
             onDismiss = { streamPicker = null },
             scrollContent = false
         ) {
@@ -358,19 +518,18 @@ fun LiveEventsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 360.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 itemsIndexed(
                     items = streams,
-                    key = { index, stream ->
-                        "s_${index}_${stream.label ?: ""}|${stream.stream_url ?: ""}"
-                    }
-                ) { index, stream ->
+                    key = { idx, s -> "st_${idx}_${s.stream_url}" }
+                ) { idx, stream ->
                     PremiumOptionRow(
-                        title = stream.label?.takeIf { !it.isNullOrBlank() } ?: "Source ${index + 1}",
+                        title = stream.label?.takeIf { it.isNotBlank() } ?: "Stream ${idx + 1}",
+                        subtitle = null,
                         selected = false,
-                        modifier = if (index == 0) Modifier.initialFocus() else Modifier,
+                        modifier = if (idx == 0) Modifier.initialFocus() else Modifier,
                         onClick = {
                             streamPicker = null
                             play(event, stream, streams)
@@ -383,27 +542,25 @@ fun LiveEventsScreen(
 }
 
 @Composable
-private fun EventsSkeleton() {
-    val d = AppTheme.dimens
+private fun EventsSkeleton(paddingH: androidx.compose.ui.unit.Dp) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = d.screenPaddingH, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = paddingH, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ShimmerBox(
             modifier = Modifier
-                .padding(start = 6.dp, bottom = 6.dp)
-                .height(16.dp)
-                .fillMaxWidth(0.32f),
-            shape = RoundedCornerShape(8.dp)
+                .fillMaxWidth()
+                .height(152.dp),
+            shape = RoundedCornerShape(24.dp)
         )
-        repeat(4) { idx ->
+        repeat(4) {
             ShimmerBox(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(116.dp),
-                shape = expressiveGroupShape(idx, 4)
+                shape = RoundedCornerShape(20.dp)
             )
         }
     }

@@ -40,14 +40,15 @@ fun ExitDialog(
     onConfirm: () -> Unit
 ) {
     PremiumDialogScaffold(
-        title = "Exit App",
-        subtitle = "Are you sure you want to exit?",
+        title = "Exit StreamBD",
+        subtitle = "Are you sure you want to close the app?",
         onDismiss = onDismiss,
+        hasBody = false,
         actions = {
             PremiumButton("Cancel", onDismiss)
             PremiumButton("Exit", onConfirm, primary = true)
         }
-    ) {}
+    )
 }
 
 @Composable

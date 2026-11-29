@@ -137,15 +137,15 @@ fun M3ConnectedButtonGroup(
             )
 
             val restingBgTarget = when {
-                darkSurface && action.selected -> scheme.primaryContainer
-                darkSurface -> Color(0xCC262933)
-                action.selected -> scheme.secondaryContainer
+                darkSurface && action.selected -> scheme.primary
+                darkSurface -> Color(0xCC1E222D)
+                action.selected -> scheme.primary
                 else -> scheme.surfaceContainerHigh
             }
             val restingFgTarget = when {
-                darkSurface && action.selected -> scheme.onPrimaryContainer
+                darkSurface && action.selected -> scheme.onPrimary
                 darkSurface -> Color(0xFFF2F3F9)
-                action.selected -> scheme.onSecondaryContainer
+                action.selected -> scheme.onPrimary
                 else -> scheme.onSurface
             }
 
