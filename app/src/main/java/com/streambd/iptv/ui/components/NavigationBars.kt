@@ -135,14 +135,14 @@ private fun M3FloatingToolbarItem(
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            imageVector = tab.icon,
-            contentDescription = tab.label,
+            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+            contentDescription = tab.title,
             tint = contentTint,
             modifier = Modifier.size(21.dp)
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = tab.label,
+            text = tab.title,
             color = contentTint,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -209,15 +209,15 @@ fun AppNavigationRail(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
+                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = tab.title,
                             tint = if (isSelected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
                             modifier = Modifier.size(21.dp)
                         )
                     }
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = tab.label,
+                        text = tab.title,
                         color = if (isSelected) scheme.onSurface else scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,

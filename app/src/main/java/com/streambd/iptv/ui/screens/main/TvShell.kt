@@ -5,7 +5,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,13 +42,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.streambd.iptv.R
+import com.streambd.iptv.BuildConfig
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.navigation.AppMenuItem
@@ -64,19 +64,21 @@ private val RailExpandedWidth = 236.dp
 fun TvShell(
     selectedTab: MainTab,
     onTabSelected: (MainTab) -> Unit,
-    onBackToStart: () -> Unit,
-    menuItems: List<AppMenuItem>,
-    labelOf: (AppMenuItem) -> String,
     onMenuItem: (AppMenuItem) -> Unit,
     onExitRequested: () -> Unit,
-    content: @Composable () -> Unit
+    content: @Composable (openMenu: () -> Unit) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     val reduceMotion = LocalDeviceProfile.current.reduceMotion
 
     var railFocused by remember { mutableStateOf(false) }
+    var lastBackMs by remember { mutableLongStateOf(0L) }
     val tabRequesters = remember { MainTab.entries.associateWith { FocusRequester() } }
     val contentFocusRequester = remember { FocusRequester() }
+
+    val openMenu: () -> Unit = {
+        runCatching { tabRequesters[selectedTab]?.requestFocus() }
+    }
 
     val railWidth by animateDpAsState(
         targetValue = if (railFocused) RailExpandedWidth else RailCollapsedWidth,
@@ -86,17 +88,18 @@ fun TvShell(
     )
 
     BackHandler {
-        when {
-            railFocused -> {
-                if (selectedTab != MainTab.Events) {
-                    onBackToStart()
-                } else {
-                    onExitRequested()
-                }
+        if (railFocused) {
+            val now = System.currentTimeMillis()
+            if (now - lastBackMs in 1..2000) {
+                lastBackMs = 0L
+                onExitRequested()
+            } else {
+                lastBackMs = now
+                runCatching { contentFocusRequester.requestFocus() }
             }
-            else -> {
-                runCatching { tabRequesters[selectedTab]?.requestFocus() }
-            }
+        } else {
+            lastBackMs = System.currentTimeMillis()
+            openMenu()
         }
     }
 
@@ -115,7 +118,7 @@ fun TvShell(
                 .padding(start = RailCollapsedWidth)
                 .focusRequester(contentFocusRequester)
         ) {
-            content()
+            content(openMenu)
         }
 
         if (railFocused) {
@@ -150,27 +153,34 @@ fun TvShell(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(scheme.primaryContainer)
-                        .padding(6.dp),
+                        .background(scheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.app_logo),
+                    Icon(
+                        imageVector = Icons.Filled.LiveTv,
                         contentDescription = "StreamBD",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
+                        tint = scheme.onPrimaryContainer,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 if (railFocused) {
                     Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = "StreamBD",
-                        color = scheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column {
+                        Text(
+                            text = "StreamBD",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
@@ -183,10 +193,12 @@ fun TvShell(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 MainTab.entries.forEach { tab ->
+                    val isSelected = tab == selectedTab
                     TvRailItem(
-                        icon = tab.icon,
-                        label = tab.label,
-                        selected = tab == selectedTab,
+                        icon = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                        label = tab.title,
+                        selected = isSelected,
+                        danger = false,
                         expanded = railFocused,
                         focusRequester = tabRequesters[tab],
                         onClick = { onTabSelected(tab) }
@@ -201,11 +213,12 @@ fun TvShell(
                 )
                 Spacer(Modifier.height(8.dp))
 
-                menuItems.forEach { item ->
+                AppMenuItem.TvDrawer.forEach { item ->
                     TvRailItem(
                         icon = item.icon,
-                        label = labelOf(item),
+                        label = item.label,
                         selected = false,
+                        danger = item.danger,
                         expanded = railFocused,
                         focusRequester = null,
                         onClick = { onMenuItem(item) }
@@ -221,6 +234,7 @@ private fun TvRailItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
+    danger: Boolean,
     expanded: Boolean,
     focusRequester: FocusRequester?,
     onClick: () -> Unit
@@ -234,7 +248,7 @@ private fun TvRailItem(
             .height(48.dp),
         shape = RoundedCornerShape(24.dp),
         containerColor = if (selected) scheme.secondaryContainer else Color.Transparent,
-        focusedContainerColor = scheme.primary,
+        focusedContainerColor = if (danger) scheme.error else scheme.primary,
         showRing = false,
         focusScale = 1.0f,
         focusRequester = focusRequester,
@@ -242,7 +256,9 @@ private fun TvRailItem(
         propagateMinConstraints = true
     ) { focused ->
         val fg = when {
+            focused && danger -> scheme.onError
             focused -> scheme.onPrimary
+            danger -> scheme.error
             selected -> scheme.onSecondaryContainer
             else -> scheme.onSurfaceVariant
         }

@@ -192,7 +192,7 @@ private fun MobileDrawerSheet(
             var tapCount by remember { mutableIntStateOf(0) }
             var lastTapMs by remember { mutableLongStateOf(0L) }
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
@@ -209,48 +209,42 @@ private fun MobileDrawerSheet(
                             onLogoSecretTap()
                         }
                     }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .background(scheme.surfaceContainerLowest)
-                        .padding(6.dp),
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.app_logo),
+                        painter = painterResource(id = R.drawable.tv_app_banner),
                         contentDescription = "StreamBD",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "StreamBD",
-                        color = scheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        color = scheme.onPrimaryContainer.copy(alpha = 0.78f),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "StreamBD  •  v${BuildConfig.VERSION_NAME}",
+                    color = scheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
             // M3 Expressive Grouped Container sections
             MenuSection.entries.forEach { section ->
                 val sectionItems = items.filter { it.section == section }
                 if (sectionItems.isNotEmpty()) {
                     Text(
-                        text = section.title,
+                        text = section.name,
                         color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -258,7 +252,14 @@ private fun MobileDrawerSheet(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         sectionItems.forEachIndexed { index, item ->
-                            val rowShape = expressiveGroupShape(index, sectionItems.size, outer = 20.dp, inner = 6.dp)
+                            val rowShape = expressiveGroupShape(
+                                index = index,
+                                count = sectionItems.size,
+                                outer = 20.dp,
+                                inner = 6.dp
+                            )
+                            val iconTint = if (item.danger) scheme.error else scheme.onSurfaceVariant
+                            val textTint = if (item.danger) scheme.error else scheme.onSurface
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -271,13 +272,13 @@ private fun MobileDrawerSheet(
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = null,
-                                    tint = scheme.onSurfaceVariant,
+                                    tint = iconTint,
                                     modifier = Modifier.size(21.dp)
                                 )
                                 Spacer(Modifier.width(14.dp))
                                 Text(
                                     text = labelOf(item),
-                                    color = scheme.onSurface,
+                                    color = textTint,
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
