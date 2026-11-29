@@ -34,7 +34,6 @@ import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.PlaylistViewModel
 import com.streambd.iptv.utils.AnalyticsLogger
 
-/** "Are you sure you want to exit?" */
 @Composable
 fun ExitDialog(
     onDismiss: () -> Unit,
@@ -75,10 +74,6 @@ fun CopyrightDialog(onDismiss: () -> Unit) {
     }
 }
 
-/**
- * "More Options" list. Now built on PremiumDialogScaffold, so it gets the
- * same look and the same TV focus safety-net as every other dialog.
- */
 @Composable
 fun MoreDialog(
     items: List<AppMenuItem>,
@@ -102,7 +97,7 @@ fun MoreDialog(
                         imageVector = item.icon,
                         contentDescription = null,
                         tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                     Spacer(Modifier.width(14.dp))
                     Text(
@@ -117,10 +112,6 @@ fun MoreDialog(
     }
 }
 
-/**
- * TV Mode configuration. Logic is copied 1:1 from the old MainScreen.kt;
- * only the styling moved to theme tokens.
- */
 @Composable
 fun TvModeConfigDialog(
     mainViewModel: MainViewModel,
@@ -132,7 +123,6 @@ fun TvModeConfigDialog(
 
     val categories by mainViewModel.liveCategories.collectAsState()
 
-    // Safe factory — no Activity context leak, no unchecked cast.
     val playlistVmFactory = remember {
         viewModelFactory {
             initializer {
@@ -194,7 +184,7 @@ fun TvModeConfigDialog(
                     text = "User Playlists",
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 14.dp)
                 )
                 userPlaylists.forEach { playlist ->
@@ -227,7 +217,11 @@ private fun CheckRow(
         Checkbox(
             checked = checked,
             onCheckedChange = null,
-            colors = CheckboxDefaults.colors(checkedColor = scheme.primary)
+            colors = CheckboxDefaults.colors(
+                checkedColor = scheme.primary,
+                checkmarkColor = scheme.onPrimary,
+                uncheckedColor = scheme.onSurfaceVariant
+            )
         )
         Spacer(Modifier.width(8.dp))
         Text(

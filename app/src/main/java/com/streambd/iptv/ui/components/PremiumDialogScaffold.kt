@@ -43,29 +43,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.streambd.iptv.ui.theme.GraphiteHairline
 import kotlinx.coroutines.delay
 
-/**
- * Shared shell for every dialog.
- *
- * Public API is UNCHANGED (all existing call sites compile as-is).
- *
- * When [LocalPlayerIsRotated] is true the dialog renders INLINE as a
- * full-screen overlay instead of a separate Dialog window. (Today that local
- * is always false — kept for backwards compatibility.)
- *
- * NEW — TV focus safety net: on a TV, if 300 ms after the dialog opened no
- * element inside it holds focus (the caller forgot to request one), focus is
- * moved to the first focusable child. A TV user can therefore never be left
- * with a dialog that ignores the D-pad.
- */
 @Composable
 fun PremiumDialogScaffold(
     title: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    maxWidth: Dp = 560.dp,
+    maxWidth: Dp = 540.dp,
     contentMaxHeight: Dp = 420.dp,
     scrollContent: Boolean = true,
     actions: (@Composable RowScope.() -> Unit)? = null,
@@ -74,23 +61,21 @@ fun PremiumDialogScaffold(
     val isPlayerRotated = LocalPlayerIsRotated.current
 
     if (isPlayerRotated) {
-        // Inline overlay — inherits rotation from PlayerRevealContainer.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.72f))
+                .background(Color.Black.copy(alpha = 0.76f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) { onDismiss() },
             contentAlignment = Alignment.Center
         ) {
-            // Swallow taps inside the dialog card so clicking it doesn't dismiss.
             Box(
                 modifier = Modifier.clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
-                ) { /* no-op */ }
+                ) { /* swallow */ }
             ) {
                 PremiumDialogCard(
                     title = title,
@@ -106,7 +91,6 @@ fun PremiumDialogScaffold(
             }
         }
     } else {
-        // Standard Dialog window (mobile dialogs, non-player contexts).
         Dialog(
             onDismissRequest = onDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -126,7 +110,6 @@ fun PremiumDialogScaffold(
     }
 }
 
-/** The visual card — same in both paths. */
 @Composable
 private fun PremiumDialogCard(
     title: String,
@@ -142,22 +125,21 @@ private fun PremiumDialogCard(
     val scheme = MaterialTheme.colorScheme
     val config = LocalConfiguration.current
     val isShortScreen = config.screenHeightDp < 480
-    // Landscape phones are wide but short → also compact.
     val isCompact = config.screenWidthDp < 600 || isShortScreen
 
     val effectiveMaxWidth = when {
         !isCompact -> maxWidth
-        config.screenWidthDp >= 600 -> minOf(maxWidth, 420.dp) // landscape phone
-        else -> minOf(maxWidth, 340.dp)                        // portrait phone
+        config.screenWidthDp >= 600 -> minOf(maxWidth, 420.dp)
+        else -> minOf(maxWidth, 344.dp)
     }
     val outerPadding = when {
         isCompact && isShortScreen -> 6.dp
-        isCompact -> 12.dp
-        else -> 16.dp
+        isCompact -> 14.dp
+        else -> 18.dp
     }
-    val headerHorizontal = if (isCompact) 16.dp else 20.dp
-    val headerTop = if (isCompact) 10.dp else 18.dp
-    val headerBottom = if (isCompact) 4.dp else 12.dp
+    val headerHorizontal = if (isCompact) 18.dp else 22.dp
+    val headerTop = if (isCompact) 14.dp else 20.dp
+    val headerBottom = if (isCompact) 8.dp else 12.dp
     val titleStyle = if (isCompact)
         MaterialTheme.typography.titleMedium
     else
@@ -178,15 +160,14 @@ private fun PremiumDialogCard(
 
     val shape = MaterialTheme.shapes.large
 
-    // ── TV focus safety net ──────────────────────────────────
+    // TV focus safety net
     val isTv = rememberIsTv()
     val focusManager = LocalFocusManager.current
     var hasFocus by remember { mutableStateOf(false) }
     if (autoFocusFallback && isTv) {
         LaunchedEffect(Unit) {
-            delay(300)
+            delay(260)
             if (!hasFocus) {
-                // FocusDirection.Next is stable API (Enter is experimental).
                 if (!focusManager.moveFocus(FocusDirection.Next)) {
                     focusManager.moveFocus(FocusDirection.Down)
                 }
@@ -201,7 +182,7 @@ private fun PremiumDialogCard(
             .fillMaxWidth()
             .clip(shape)
             .background(scheme.surface)
-            .border(1.dp, scheme.outline.copy(alpha = 0.5f), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
             .onFocusChanged { hasFocus = it.hasFocus }
             .focusGroup()
     ) {
@@ -230,7 +211,8 @@ private fun PremiumDialogCard(
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
                 )
             }
         }
@@ -247,15 +229,15 @@ private fun PremiumDialogCard(
         if (actions != null) {
             HorizontalDivider(
                 modifier = Modifier.fillMaxWidth(),
-                thickness = 1.dp,
-                color = scheme.outline.copy(alpha = 0.4f)
+                thickness = 0.5.dp,
+                color = GraphiteHairline
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        horizontal = if (isCompact) 10.dp else 14.dp,
-                        vertical = if (isCompact) 4.dp else 10.dp
+                        horizontal = if (isCompact) 12.dp else 16.dp,
+                        vertical = if (isCompact) 8.dp else 12.dp
                     ),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically

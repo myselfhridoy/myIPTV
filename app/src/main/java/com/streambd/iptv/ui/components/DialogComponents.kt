@@ -1,27 +1,23 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,50 +26,41 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.streambd.iptv.ui.theme.GraphiteHairline
 
-/**
- * Dialog density: tight on phones — in portrait (narrow) AND in landscape
- * (wide but short, < 480dp tall). Tablets and TVs keep the roomy layout.
- */
 @Composable
 fun rememberIsCompactLayout(): Boolean {
     val config = LocalConfiguration.current
     return config.screenWidthDp < 600 || config.screenHeightDp < 480
 }
 
-/**
- * General focusable ROW (touch + D-pad + TalkBack), built on [FocusSurface].
- * Same signature as before, so existing call sites keep working.
- *
- * Rows are wide, so they do not scale on focus — they get the ring and a
- * soft brand tint instead.
- */
 @Composable
 fun TvFocusableItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = RoundedCornerShape(10.dp),
     restBackground: Color = Color.Transparent,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     content: @Composable RowScope.() -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val focusedBackground = scheme.primary.copy(alpha = 0.22f).compositeOver(scheme.surface)
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier,
         shape = shape,
         containerColor = restBackground,
-        focusedContainerColor = focusedBackground,
+        focusedContainerColor = scheme.surfaceVariant,
         focusScale = 1f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
@@ -88,10 +75,6 @@ fun TvFocusableItem(
     }
 }
 
-/**
- * One selectable line in a dialog list — Material "single choice" pattern:
- * radio button · title (+ subtitle) · optional badge.
- */
 @Composable
 fun PremiumOptionRow(
     title: String,
@@ -105,7 +88,7 @@ fun PremiumOptionRow(
     val scheme = MaterialTheme.colorScheme
     val isCompact = rememberIsCompactLayout()
     val rowPadding = if (isCompact)
-        PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+        PaddingValues(horizontal = 10.dp, vertical = 5.dp)
     else
         PaddingValues(horizontal = 14.dp, vertical = 10.dp)
 
@@ -115,26 +98,26 @@ fun PremiumOptionRow(
             .fillMaxWidth()
             .semantics { this.selected = selected },
         focusRequester = focusRequester,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.small,
+        restBackground = if (selected) Color.White.copy(alpha = 0.06f) else Color.Transparent,
         contentPadding = rowPadding
     ) {
-        // onClick = null → purely visual; the whole row is the click target.
         RadioButton(
             selected = selected,
             onClick = null,
             colors = RadioButtonDefaults.colors(
-                selectedColor = scheme.primary,
+                selectedColor = Color.White,
                 unselectedColor = scheme.onSurfaceVariant
             )
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = scheme.onSurface,
+                color = if (selected) Color.White else scheme.onSurface,
                 style = if (isCompact) MaterialTheme.typography.bodyMedium
                 else MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -160,21 +143,17 @@ fun PremiumBadge(text: String, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Text(
         text = text,
-        color = scheme.primary,
+        color = scheme.onSurface,
         style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         modifier = modifier
-            .border(1.dp, scheme.primary.copy(alpha = 0.6f), MaterialTheme.shapes.extraSmall)
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(0.5.dp, GraphiteHairline, MaterialTheme.shapes.extraSmall)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
 
-/**
- * Dialog action button. Thin wrapper over [AppButton] so every button in the
- * app shares one look and one focus behaviour.
- *   primary = true  → filled brand button
- *   primary = false → quiet secondary button
- */
 @Composable
 fun PremiumButton(
     text: String,
@@ -193,10 +172,6 @@ fun PremiumButton(
     )
 }
 
-/**
- * Material-style tabs for dialogs: label with an underline indicator on the
- * selected tab and a hairline under the whole row. Works with touch and D-pad.
- */
 @Composable
 fun DialogTabRow(
     labels: List<String>,
@@ -217,8 +192,7 @@ fun DialogTabRow(
                         .semantics { this.selected = isSelected },
                     shape = MaterialTheme.shapes.small,
                     containerColor = Color.Transparent,
-                    focusedContainerColor = scheme.primary.copy(alpha = 0.16f)
-                        .compositeOver(scheme.surface),
+                    focusedContainerColor = scheme.surfaceVariant,
                     focusScale = 1f,
                     role = Role.Tab
                 ) { _ ->
@@ -228,33 +202,31 @@ fun DialogTabRow(
                     ) {
                         Text(
                             text = label,
-                            color = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
+                            color = if (isSelected) Color.White else scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         )
                         Spacer(Modifier.height(if (isCompact) 6.dp else 10.dp))
                         Box(
                             modifier = Modifier
-                                .width(36.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                                .background(if (isSelected) scheme.primary else Color.Transparent)
+                                .width(32.dp)
+                                .height(2.dp)
+                                .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                                .background(if (isSelected) Color.White else Color.Transparent)
                         )
                     }
                 }
             }
         }
-        HorizontalDivider(color = scheme.outline.copy(alpha = 0.4f))
+        HorizontalDivider(thickness = 0.5.dp, color = GraphiteHairline)
     }
 }
 
-/** Dialog lists never take more than half the screen (and never more than [max]). */
 @Composable
 fun rememberDialogListMaxHeight(max: Dp): Dp {
     val screenHeight = LocalConfiguration.current.screenHeightDp
     return (screenHeight * 0.5f).dp.coerceIn(140.dp, max)
 }
 
-/** Gap between rows in a dialog list: tight on phones. */
 @Composable
 fun rememberDialogRowGap(): Dp = if (rememberIsCompactLayout()) 2.dp else 6.dp

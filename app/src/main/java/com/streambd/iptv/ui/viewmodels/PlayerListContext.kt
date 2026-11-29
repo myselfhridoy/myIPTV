@@ -3,6 +3,7 @@ package com.streambd.iptv.ui.viewmodels
 import androidx.compose.runtime.Immutable
 
 /** One row in the portrait player's list. */
+@Immutable
 data class PlayerListEntry(
     val key: String,
     val title: String,
@@ -14,10 +15,6 @@ data class PlayerListEntry(
 /**
  * What the list under the portrait video shows, when it is NOT simply
  * "the channels of the playlist you came from".
- *
- * Example: playing a live event shows the other live events (not the last
- * channel list). The screen that starts playback sets this; any screen that
- * sets a plain playlist (`setCurrentPlaylist`) clears it again.
  */
 @Immutable
 data class PlayerListContext(

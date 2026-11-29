@@ -1,7 +1,9 @@
 package com.streambd.iptv.data.models
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 data class Addon(
     val id: String,
@@ -10,6 +12,7 @@ data class Addon(
     val enabled: Boolean = true
 )
 
+@Immutable
 @Serializable
 data class StreamSource(
     val url: String,
@@ -25,6 +28,7 @@ data class StreamSource(
     val tokenId: Int? = null
 )
 
+@Immutable
 @Serializable
 data class Subtitle(
     val language: String,

@@ -17,37 +17,37 @@ import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.adaptive.rememberDeviceProfile
 
 private val AppColorScheme = darkColorScheme(
-    primary                = PrimeBlue,
-    onPrimary              = PrimeTextPrimary,
-    primaryContainer       = PrimeBlueDark,
-    onPrimaryContainer     = PrimeTextPrimary,
+    primary                = GraphiteAccent,
+    onPrimary              = GraphiteOnAccent,
+    primaryContainer       = GraphiteAccentContainer,
+    onPrimaryContainer     = TextPrimary,
 
-    secondary              = PrimeCyan,
-    onSecondary            = PrimeBackground,
-    secondaryContainer     = PrimeSurfaceHighest,
-    onSecondaryContainer   = PrimeTextPrimary,
+    secondary              = GraphiteSecondary,
+    onSecondary            = GraphiteOnAccent,
+    secondaryContainer     = GraphiteSurfaceHighest,
+    onSecondaryContainer   = TextPrimary,
 
-    tertiary               = PrimeGold,
-    onTertiary             = PrimeBackground,
+    tertiary               = SemanticRating,
+    onTertiary             = GraphiteOnAccent,
 
-    background             = PrimeBackground,
-    onBackground           = PrimeTextPrimary,
+    background             = GraphiteBackground,
+    onBackground           = TextPrimary,
 
-    surface                = PrimeSurface,
-    onSurface              = PrimeTextPrimary,
-    surfaceVariant         = PrimeSurfaceHigh,
-    onSurfaceVariant       = PrimeTextSecondary,
-    surfaceTint            = PrimeBlue,
+    surface                = GraphiteSurface,
+    onSurface              = TextPrimary,
+    surfaceVariant         = GraphiteSurfaceHigh,
+    onSurfaceVariant       = TextSecondary,
+    surfaceTint            = GraphiteAccent,
 
-    outline                = PrimeOutline,
-    outlineVariant         = PrimeSurfaceHighest,
+    outline                = GraphiteOutline,
+    outlineVariant         = GraphiteSurfaceHighest,
 
-    error                  = PrimeError,
-    onError                = PrimeTextPrimary,
+    error                  = SemanticError,
+    onError                = TextPrimary,
 
-    inverseSurface         = PrimeTextPrimary,
-    inverseOnSurface       = PrimeBackground,
-    scrim                  = PrimeBackground
+    inverseSurface         = TextPrimary,
+    inverseOnSurface       = GraphiteBackground,
+    scrim                  = GraphiteBackground
 )
 
 /** Finds the hosting Activity even when the Context is wrapped. */
@@ -62,7 +62,6 @@ fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
 
-    // One DeviceProfile for the whole app; spacing tokens follow the form factor.
     val profile = rememberDeviceProfile()
     val dimens = when (profile.formFactor) {
         FormFactor.Tv -> TvDimens
@@ -76,7 +75,7 @@ fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
             @Suppress("DEPRECATION")
             run {
                 window.statusBarColor = AppColorScheme.background.toArgb()
-                window.navigationBarColor = AppColorScheme.background.toArgb()
+                window.navigationBarColor = GraphiteRail.toArgb()
             }
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = false

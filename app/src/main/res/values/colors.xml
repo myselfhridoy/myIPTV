@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Same as PrimeBackground in Color.kt -->
-    <color name="window_background">#FF0F171E</color>
+    <!-- Matches GraphiteBackground in Color.kt so cold launch has zero color flash -->
+    <color name="window_background">#FF0A0A0C</color>
 </resources>

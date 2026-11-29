@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,18 +60,6 @@ import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.utils.M3UParser
 import org.json.JSONArray
 
-/**
- * "Network Stream": play any URL with custom headers / User-Agent / DRM.
- *
- * ALL state, draft saving, history, URL-pipe parsing and the hand-off to
- * the VOD player are copied unchanged from the old screen (see the block
- * between "STATE & LOGIC" markers). Only the UI is new:
- *   • URL field first; Cookie / Referer / Origin / User-Agent / DRM sit in a
- *     collapsible "Advanced settings" section (open automatically when the saved
- *     draft already uses any of them)
- *   • full-width Play button instead of a round one at the right edge
- *   • themed fields, selectors, dialogs; TV: URL field auto-focused
- */
 @Composable
 fun StreamScreen(
     mainViewModel: MainViewModel,
@@ -133,7 +120,7 @@ fun StreamScreen(
                 for (i in 0 until array.length()) {
                     StreamHistoryItem.fromJson(array.getString(i))?.let { add(it) }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
             }
         }
     }
@@ -212,7 +199,7 @@ fun StreamScreen(
         var finalCustomUa = customUserAgent
         var finalDrmScheme = drmScheme
         var finalDrmLicense = drmLicenseUrl
-        var extras: PipeExtras
+        val extras: PipeExtras
 
         if (raw.contains("|")) {
             val parsed = M3UParser.parseUrlHeaders(raw)
@@ -286,8 +273,6 @@ fun StreamScreen(
 
     val scheme = MaterialTheme.colorScheme
     val d = AppTheme.dimens
-
-    // ------------------------- Dialogs -------------------------
 
     if (showEmptyUrlErrorDialog) {
         PremiumDialogScaffold(
@@ -377,7 +362,7 @@ fun StreamScreen(
             ) {
                 itemsIndexed(
                     items = DRM_SCHEMES,
-                    key = { index, scheme -> "drm_${index}_$scheme" }
+                    key = { index, drm -> "drm_${index}_$drm" }
                 ) { _, option ->
                     PremiumOptionRow(
                         title = option,
@@ -463,7 +448,6 @@ fun StreamScreen(
 
     // ------------------------- Main UI -------------------------
 
-    // Open "Headers & DRM" right away when the saved draft already uses it.
     var advancedExpanded by remember {
         mutableStateOf(
             cookieValue.isNotBlank() || refererValue.isNotBlank() || originValue.isNotBlank() ||
@@ -477,9 +461,8 @@ fun StreamScreen(
         "Origin".takeIf { originValue.isNotBlank() },
         "UA: $userAgent".takeIf { userAgent != "Default" },
         "DRM: $drmScheme".takeIf { !drmScheme.equals("None", ignoreCase = true) }
-    ).joinToString(" • ").ifEmpty { "Headers, User-Agent & DRM" }
+    ).joinToString("  ·  ").ifEmpty { "Headers, User-Agent & DRM" }
 
-    // TV: Back opens the drawer, so no hamburger button on TV.
     val isTv = LocalDeviceProfile.current.isTv
     val menuLeading: (@Composable () -> Unit)? = if (onMenuClick != null && !isTv) {
         { AppIconButton(Icons.Default.Menu, "Menu", onMenuClick) }
@@ -501,7 +484,6 @@ fun StreamScreen(
                 )
             }
         )
-        HorizontalDivider(color = scheme.outline.copy(alpha = 0.4f))
 
         Box(
             modifier = Modifier
@@ -514,15 +496,14 @@ fun StreamScreen(
                     .widthIn(max = 640.dp)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = d.screenPaddingH + 4.dp)
-                    .padding(top = d.spaceLg, bottom = 24.dp),
+                    .padding(horizontal = d.screenPaddingH)
+                    .padding(top = d.spaceMd, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StreamTextField(
                     label = "Media Stream URL",
                     value = mediaStreamUrl,
                     onValueChange = { mediaStreamUrl = it },
-                    // TV: land on the URL field.
                     modifier = Modifier.initialFocus()
                 )
 
@@ -534,7 +515,7 @@ fun StreamScreen(
                     }
                     if (notes.isNotEmpty()) {
                         Text(
-                            text = "Extra: " + notes.joinToString(" • "),
+                            text = "Detected: " + notes.joinToString("  ·  "),
                             color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -586,10 +567,10 @@ fun StreamScreen(
                     )
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
 
                 AppButton(
-                    text = "Play stream",
+                    text = "Play Stream",
                     onClick = handlePlay,
                     icon = Icons.Default.PlayArrow,
                     modifier = Modifier.fillMaxWidth()

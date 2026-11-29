@@ -27,13 +27,12 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.PlaylistPlay
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -58,34 +58,25 @@ import com.streambd.iptv.ui.components.AppButton
 import com.streambd.iptv.ui.components.AppButtonSize
 import com.streambd.iptv.ui.components.AppButtonStyle
 import com.streambd.iptv.ui.components.AppIconButton
-import com.streambd.iptv.ui.components.CollapsibleSection
-import com.streambd.iptv.ui.components.HeaderEditor
-import com.streambd.iptv.ui.components.entriesToHeaders
-import com.streambd.iptv.ui.components.headersToEntries
-import com.streambd.iptv.ui.components.rememberIsTv
 import com.streambd.iptv.ui.components.AppTextField
 import com.streambd.iptv.ui.components.AppTopBar
+import com.streambd.iptv.ui.components.CollapsibleSection
 import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.FocusSurface
+import com.streambd.iptv.ui.components.HeaderEditor
 import com.streambd.iptv.ui.components.PremiumButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
+import com.streambd.iptv.ui.components.entriesToHeaders
+import com.streambd.iptv.ui.components.headersToEntries
 import com.streambd.iptv.ui.components.initialFocus
+import com.streambd.iptv.ui.components.rememberIsTv
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.LogoPlateTint
 import com.streambd.iptv.ui.viewmodels.PlaylistViewModel
 import com.streambd.iptv.utils.PlaylistSpec
 import java.net.URLEncoder
 
-/**
- * User playlists. Behaviour is unchanged (open / add / edit / delete);
- * UI is rebuilt on shared components.
- *
- * Changes you will notice:
- *  • Back button in the top bar, and "Add" is a top-bar button instead of a
- *    floating button — reachable with a TV remote too.
- *  • Delete asks for confirmation (one wrong OK press used to wipe a playlist).
- *  • Empty state has an "Add playlist" button (auto-focused on TV).
- *  • Wide screens show the playlists in two or more columns.
- */
 @Composable
 fun PlaylistsScreen(
     playlistViewModel: PlaylistViewModel,
@@ -119,20 +110,24 @@ fun PlaylistsScreen(
                 onClick = openAddDialog
             )
         }
-        HorizontalDivider(color = scheme.outline.copy(alpha = 0.4f))
 
         if (playlists.isEmpty()) {
             EmptyState(
                 title = "No playlists added yet",
-                message = "Add an M3U playlist (URL or local path) to get started.",
+                message = "Add an M3U playlist URL or local file to get started.",
                 icon = Icons.Filled.PlaylistPlay,
                 actionLabel = "Add playlist",
                 onAction = openAddDialog
             )
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 340.dp),
-                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = d.spaceMd),
+                columns = GridCells.Adaptive(minSize = 330.dp),
+                contentPadding = PaddingValues(
+                    start = d.screenPaddingH,
+                    end = d.screenPaddingH,
+                    top = d.spaceSm,
+                    bottom = 28.dp
+                ),
                 horizontalArrangement = Arrangement.spacedBy(d.gridGap),
                 verticalArrangement = Arrangement.spacedBy(d.gridGap),
                 modifier = Modifier.fillMaxSize()
@@ -145,7 +140,6 @@ fun PlaylistsScreen(
                         playlist = playlist,
                         modifier = if (index == 0) Modifier.initialFocus() else Modifier,
                         onClick = {
-                            // url may be null for file-based playlists → fall back to filePath
                             val target = playlist.url ?: playlist.filePath ?: ""
                             val encodedUrl = URLEncoder.encode(target, "UTF-8")
                             navController.navigate(
@@ -199,10 +193,6 @@ fun PlaylistsScreen(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// Playlist row — whole row opens the playlist; edit / delete are
-// separate focusable buttons (D-pad: Right moves onto them).
-// ─────────────────────────────────────────────────────────────
 @Composable
 fun PlaylistCard(
     playlist: Playlist,
@@ -212,12 +202,11 @@ fun PlaylistCard(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    // `url` may carry optional headers (url|Name=Value&…) — show only the address.
     val spec = remember(playlist.url) { PlaylistSpec.parse(playlist.url.orEmpty()) }
     val subtitle = when {
         spec.isLocal -> "Local file"
         spec.url.isNotBlank() -> spec.url +
-            if (spec.headers.isNotEmpty()) "  •  ${spec.headers.size} header(s)" else ""
+            if (spec.headers.isNotEmpty()) "  ·  ${spec.headers.size} header(s)" else ""
         else -> playlist.filePath?.takeIf { it.isNotBlank() }
     }
 
@@ -225,28 +214,28 @@ fun PlaylistCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        containerColor = scheme.surface.copy(alpha = 0.55f),
+        containerColor = scheme.surface,
         focusedContainerColor = scheme.surfaceVariant,
-        restingBorderColor = scheme.outline.copy(alpha = 0.55f),
-        focusScale = 1f, // wide row: ring only, no scaling
+        restingBorderColor = GraphiteHairline,
+        focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
-    ) { _ ->
+    ) { focused ->
         Row(
-            modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(scheme.primary.copy(alpha = 0.15f)),
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (focused) Color.White.copy(alpha = 0.14f) else LogoPlateTint),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlaylistPlay,
                     contentDescription = null,
-                    tint = scheme.primary,
+                    tint = Color.White,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -255,9 +244,9 @@ fun PlaylistCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = playlist.title,
-                    color = scheme.onSurface,
+                    color = Color.White,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -288,12 +277,6 @@ fun PlaylistCard(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// Add / Edit dialog
-//   • address: a URL, or a local file chosen with the system picker
-//   • optional "Headers" (User-Agent, Referer, … or any custom header)
-// Everything is saved in the single `url` string, see PlaylistSpec.
-// ─────────────────────────────────────────────────────────────
 @Composable
 fun PlaylistDialog(
     playlist: Playlist? = null,
@@ -315,7 +298,6 @@ fun PlaylistDialog(
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            // Keep access to the file after the app restarts.
             runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -346,7 +328,7 @@ fun PlaylistDialog(
 
     PremiumDialogScaffold(
         title = if (playlist == null) "Add New Playlist" else "Edit Playlist",
-        subtitle = "M3U playlist: a link or a file",
+        subtitle = "M3U playlist: a link or a local file",
         onDismiss = onDismiss,
         contentMaxHeight = 440.dp,
         actions = {
@@ -365,7 +347,6 @@ fun PlaylistDialog(
                 onValueChange = { title = it },
                 label = "Playlist Title",
                 imeAction = ImeAction.Next,
-                // New playlist: open the keyboard straight away (phones).
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
@@ -393,7 +374,6 @@ fun PlaylistDialog(
                     imeAction = ImeAction.Done,
                     modifier = Modifier.fillMaxWidth()
                 )
-                // TV boxes often have no document picker, so it is offered on phones/tablets.
                 if (!isTv) {
                     AppButton(
                         text = "Choose a file instead",
@@ -421,7 +401,6 @@ fun PlaylistDialog(
     }
 }
 
-/** Shown instead of the URL field when the playlist is a local file. */
 @Composable
 private fun LocalFileRow(
     name: String,
@@ -433,14 +412,14 @@ private fun LocalFileRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, scheme.outline, MaterialTheme.shapes.medium)
+            .border(1.dp, GraphiteHairline, MaterialTheme.shapes.medium)
             .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = Icons.Filled.InsertDriveFile,
             contentDescription = null,
-            tint = scheme.primary,
+            tint = Color.White,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.width(10.dp))
@@ -477,7 +456,6 @@ private fun LocalFileRow(
     }
 }
 
-/** File name shown to the user for a picked document (falls back to the last path part). */
 private fun Context.displayNameOf(uri: Uri): String? {
     val fromProvider = try {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)

@@ -3,8 +3,13 @@
 package com.streambd.iptv.ui.screens.main
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,30 +22,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -48,29 +50,36 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.streambd.iptv.BuildConfig
+import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.navigation.AppMenuItem
 import com.streambd.iptv.ui.navigation.MainTab
 import com.streambd.iptv.ui.navigation.MenuSection
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.GraphiteRail
+import com.streambd.iptv.ui.theme.TextTertiary
 
-private val DrawerBg = Color(0xFF0B1218)
+private val RailCollapsedWidth = 72.dp
+private val RailExpandedWidth = 228.dp
 
 /**
- * Shell for TV / D-pad devices: left drawer, no bottom bar.
+ * Modern Collapsible Left Side Rail shell for Android TV & TV boxes
+ * (Netflix / YouTube TV / Apple TV style).
  *
- * Behaviour is kept from the old TvMainScreen:
- *  • Back (drawer closed) → open drawer; Back again within 2 s → exit prompt
- *  • Back (drawer open)   → close drawer
- *  • Focus jumps to the current tab when the drawer finishes opening
- *  • D-pad Right anywhere in the drawer closes it
- *  • Drawer items are NOT focusable while the drawer is closed, so the
- *    D-pad never "falls into" an invisible drawer.
+ * Performance & D-pad architecture:
+ *  • Content stays pinned at a fixed `start = 68.dp` inset — expanding the
+ *    rail NEVER triggers content relayout or grid column recalculation,
+ *    keeping even 1–2 GB RAM TX3 Mini boxes silky-smooth.
+ *  • Pressing D-pad Left from the leftmost card naturally moves focus into
+ *    the rail and expands labels; pressing D-pad Right returns to content.
+ *  • Pressing Back from content jumps focus to the active tab in the rail;
+ *    pressing Back again within 2 s (or while focused via Back) prompts Exit.
  */
 @Composable
 fun TvShell(
@@ -80,281 +89,300 @@ fun TvShell(
     onExitRequested: () -> Unit,
     content: @Composable (openMenu: () -> Unit) -> Unit
 ) {
-    val scope = rememberCoroutineScope()
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scheme = MaterialTheme.colorScheme
+    val reduceMotion = LocalDeviceProfile.current.reduceMotion
+    val focusManager = LocalFocusManager.current
+
+    var railExpanded by remember { mutableStateOf(false) }
+    var openedViaBack by remember { mutableStateOf(false) }
     var lastBackTime by remember { mutableLongStateOf(0L) }
 
+    val anchorFocusRequester = remember { FocusRequester() }
+
+    val focusRail: () -> Unit = {
+        runCatching { anchorFocusRequester.requestFocus() }
+    }
+
+    val leaveRail: () -> Unit = {
+        openedViaBack = false
+        focusManager.moveFocus(FocusDirection.Right)
+    }
+
     BackHandler(enabled = true) {
-        if (drawerState.isOpen) {
-            scope.launch { drawerState.close() }
-        } else {
-            val now = System.currentTimeMillis()
-            if (now - lastBackTime in 1..2000) {
+        val now = System.currentTimeMillis()
+        if (railExpanded) {
+            if (openedViaBack || now - lastBackTime in 1..2000L) {
+                openedViaBack = false
                 lastBackTime = 0L
                 onExitRequested()
             } else {
                 lastBackTime = now
-                scope.launch { drawerState.open() }
-            }
-        }
-    }
-
-    val anchorFocusRequester = remember { FocusRequester() }
-
-    // Focus the current tab once the drawer animation has SETTLED.
-    LaunchedEffect(drawerState.currentValue) {
-        if (drawerState.currentValue == DrawerValue.Open) {
-            delay(60) // one extra frame so layout bounds are final
-            runCatching { anchorFocusRequester.requestFocus() }
-        }
-    }
-
-    val openMenu: () -> Unit = { scope.launch { drawerState.open() } }
-    val closeMenu: () -> Unit = { scope.launch { drawerState.close() } }
-
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            TvDrawerContent(
-                selectedTab = selectedTab,
-                isDrawerOpen = drawerState.isOpen,
-                anchorFocusRequester = anchorFocusRequester,
-                onCloseDrawer = closeMenu,
-                onTabClick = { tab ->
-                    onTabSelected(tab)
-                    closeMenu()
-                },
-                onMenuItemClick = { item ->
-                    closeMenu()
-                    onMenuItem(item)
+                if (!focusManager.moveFocus(FocusDirection.Right)) {
+                    onExitRequested()
                 }
-            )
-        },
-        scrimColor = Color.Black.copy(alpha = 0.55f),
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 20.dp)
-        ) {
-            content(openMenu)
+            }
+        } else {
+            lastBackTime = now
+            openedViaBack = true
+            focusRail()
         }
     }
-}
 
-@Composable
-private fun TvDrawerContent(
-    selectedTab: MainTab,
-    isDrawerOpen: Boolean,
-    anchorFocusRequester: FocusRequester,
-    onCloseDrawer: () -> Unit,
-    onTabClick: (MainTab) -> Unit,
-    onMenuItemClick: (AppMenuItem) -> Unit
-) {
-    val scheme = MaterialTheme.colorScheme
-    val sections = remember { AppMenuItem.TvDrawer.groupBy { it.section } }
+    val targetWidth = if (railExpanded) RailExpandedWidth else RailCollapsedWidth
+    val railWidth = if (reduceMotion) {
+        targetWidth
+    } else {
+        animateDpAsState(
+            targetValue = targetWidth,
+            animationSpec = tween(durationMillis = 150),
+            label = "tvRailWidth"
+        ).value
+    }
 
     Box(
         modifier = Modifier
-            .fillMaxHeight()
-            .width(268.dp)
-            .background(DrawerBg)
-            // Right from anywhere in the drawer closes it.
-            .onKeyEvent { ev ->
-                if (isDrawerOpen &&
-                    ev.type == KeyEventType.KeyUp &&
-                    ev.key == Key.DirectionRight
-                ) {
-                    onCloseDrawer()
-                    true
-                } else false
-            }
+            .fillMaxSize()
+            .background(scheme.background)
     ) {
-        Column(
+        // ── Content pane (fixed start margin → zero relayout when rail expands) ──
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 24.dp)
+                .padding(start = RailCollapsedWidth)
         ) {
-            TvDrawerHeader()
-            Spacer(Modifier.height(20.dp))
-            TvDrawerDivider()
-            Spacer(Modifier.height(12.dp))
+            content(focusRail)
+        }
 
-            TvSectionLabel("Content")
-            MainTab.entries.forEach { tab ->
-                TvDrawerItem(
-                    icon = tab.selectedIcon,
-                    label = tab.title,
-                    selected = tab == selectedTab,
-                    danger = false,
-                    isDrawerOpen = isDrawerOpen,
-                    focusRequester = if (tab == selectedTab) anchorFocusRequester else null,
-                    onClick = { onTabClick(tab) }
-                )
-            }
+        // ── Subtle backdrop dim while rail is expanded ──
+        if (railExpanded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(1f)
+                    .background(Color.Black.copy(alpha = 0.48f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { leaveRail() }
+            )
+        }
 
-            sections.forEach { (section, items) ->
-                Spacer(Modifier.height(16.dp))
-                if (section == MenuSection.Session) {
-                    TvDrawerDivider()
-                    Spacer(Modifier.height(8.dp))
-                } else {
-                    TvSectionLabel(section.name)
+        // ── Collapsible Left Side Rail ──
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .width(railWidth)
+                .zIndex(2f)
+                .background(GraphiteRail)
+                .onFocusChanged { state ->
+                    railExpanded = state.hasFocus
+                    if (!state.hasFocus) openedViaBack = false
                 }
-                items.forEach { item ->
-                    TvDrawerItem(
+                .onKeyEvent { ev ->
+                    if (railExpanded &&
+                        ev.type == KeyEventType.KeyDown &&
+                        ev.key == Key.DirectionRight
+                    ) {
+                        leaveRail()
+                        true
+                    } else false
+                }
+                .focusGroup()
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                // Brand mark
+                TvRailHeader(expanded = railExpanded)
+
+                Spacer(Modifier.height(14.dp))
+
+                // Main content tabs
+                MainTab.entries.forEach { tab ->
+                    TvRailItem(
+                        icon = if (tab == selectedTab) tab.selectedIcon else tab.unselectedIcon,
+                        label = tab.title,
+                        selected = tab == selectedTab,
+                        expanded = railExpanded,
+                        danger = false,
+                        focusRequester = if (tab == selectedTab) anchorFocusRequester else null,
+                        onClick = {
+                            onTabSelected(tab)
+                            leaveRail()
+                        }
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    thickness = 0.5.dp,
+                    color = GraphiteHairline
+                )
+                Spacer(Modifier.height(10.dp))
+
+                // Utility & session items
+                AppMenuItem.TvDrawer.forEach { item ->
+                    if (item.section == MenuSection.Session) {
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    TvRailItem(
                         icon = item.icon,
                         label = item.label,
                         selected = false,
+                        expanded = railExpanded,
                         danger = item.danger,
-                        isDrawerOpen = isDrawerOpen,
                         focusRequester = null,
-                        onClick = { onMenuItemClick(item) }
+                        onClick = { onMenuItem(item) }
+                    )
+                }
+
+                if (railExpanded) {
+                    Spacer(Modifier.height(18.dp))
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        color = TextTertiary,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 20.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = "StreamBD IPTV • v${BuildConfig.VERSION_NAME}",
-                color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(horizontal = 24.dp)
+            // Whisper-thin right edge separator
+            Box(
+                modifier = Modifier
+                    .width(0.5.dp)
+                    .fillMaxHeight()
+                    .background(GraphiteHairline)
             )
         }
     }
 }
 
 @Composable
-private fun TvDrawerHeader() {
-    val scheme = MaterialTheme.colorScheme
+private fun TvRailHeader(expanded: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(scheme.primary.copy(alpha = 0.15f))
-                .border(1.dp, scheme.primary.copy(alpha = 0.35f), CircleShape),
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Filled.LiveTv,
                 contentDescription = null,
-                tint = scheme.primary,
-                modifier = Modifier.size(24.dp)
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
             )
         }
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(
-                text = "StreamBD IPTV",
-                color = scheme.onSurface,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "v${BuildConfig.VERSION_NAME}",
-                color = scheme.primary,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(scheme.primary.copy(alpha = 0.15f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            )
+        if (expanded) {
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = "StreamBD",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "IPTV",
+                    color = TextTertiary,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun TvSectionLabel(text: String) {
-    Text(
-        text = text,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 6.dp)
-    )
-}
-
-@Composable
-private fun TvDrawerDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        thickness = 1.dp,
-        color = Color.White.copy(alpha = 0.06f)
-    )
-}
-
-@Composable
-private fun TvDrawerItem(
+private fun TvRailItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
+    expanded: Boolean,
     danger: Boolean,
-    isDrawerOpen: Boolean,
     focusRequester: FocusRequester?,
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
 
-    FocusSurface(
-        onClick = onClick,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            // Closed drawer must never take focus; open drawer keeps it
-            // inside (Left/Right are cancelled, Right closes it above).
-            .focusProperties {
-                canFocus = isDrawerOpen
-                if (isDrawerOpen) {
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Minimal active indicator bar on the left edge
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(if (selected) 20.dp else 0.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (selected) Color.White else Color.Transparent)
+        )
+        Spacer(Modifier.width(5.dp))
+
+        FocusSurface(
+            onClick = onClick,
+            modifier = Modifier
+                .weight(1f)
+                .focusProperties {
                     left = FocusRequester.Cancel
-                    right = FocusRequester.Cancel
+                },
+            shape = MaterialTheme.shapes.small,
+            containerColor = if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent,
+            focusedContainerColor = Color.White,
+            showRing = false,
+            focusScale = 1f,
+            focusRequester = focusRequester,
+            contentAlignment = Alignment.CenterStart,
+            propagateMinConstraints = true
+        ) { focused ->
+            val contentColor = when {
+                focused && danger -> scheme.error
+                focused -> scheme.onPrimary
+                danger -> scheme.error.copy(alpha = 0.88f)
+                selected -> Color.White
+                else -> scheme.onSurfaceVariant
+            }
+            Row(
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = contentColor,
+                    modifier = Modifier.size(21.dp)
+                )
+                if (expanded) {
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        text = label,
+                        color = contentColor,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-            },
-        shape = MaterialTheme.shapes.medium,
-        containerColor = if (selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-        focusedContainerColor = scheme.surfaceVariant,
-        focusScale = 1.03f,
-        focusRequester = focusRequester,
-        contentAlignment = Alignment.CenterStart,
-        propagateMinConstraints = true
-    ) { focused ->
-        val contentColor = when {
-            danger -> scheme.error
-            focused -> Color.White
-            selected -> scheme.primary
-            else -> scheme.onSurface.copy(alpha = 0.85f)
-        }
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(Modifier.width(14.dp))
-            Text(
-                text = label,
-                color = contentColor,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            }
         }
     }
 }

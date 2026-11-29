@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,11 +18,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.streambd.iptv.ui.theme.GraphiteHairline
 
-/**
- * "Pick one of a list" field (User-Agent, DRM scheme). Tapping it opens the
- * selection dialog owned by the screen — [onClick].
- */
 @Composable
 fun SelectField(
     label: String,
@@ -35,18 +32,18 @@ fun SelectField(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp),
+            .heightIn(min = 54.dp),
         shape = MaterialTheme.shapes.medium,
-        containerColor = scheme.surface.copy(alpha = 0.55f),
+        containerColor = scheme.surface,
         focusedContainerColor = scheme.surfaceVariant,
-        restingBorderColor = scheme.outline,
+        restingBorderColor = GraphiteHairline,
         focusScale = 1f,
         role = Role.DropdownList,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
         Row(
-            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -67,10 +64,10 @@ fun SelectField(
                 )
             }
             Icon(
-                imageVector = Icons.Default.ArrowDropDown,
+                imageVector = Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
                 tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     }

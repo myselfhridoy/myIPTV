@@ -1,8 +1,10 @@
 package com.streambd.iptv.data.models
 
-import kotlinx.serialization.Serializable
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 data class SportzfyApiResponse(
     val ok: Boolean? = null,
@@ -11,6 +13,7 @@ data class SportzfyApiResponse(
     val events: List<SportzfyEvent> = emptyList()
 )
 
+@Immutable
 @Serializable
 data class SportzfyEvent(
     @SerialName("_kind") val kind: String? = null,
@@ -30,6 +33,7 @@ data class SportzfyEvent(
     val priority: Int? = 0
 )
 
+@Immutable
 @Serializable
 data class SportzfyStreamResponse(
     val ok: Boolean? = null,
@@ -39,6 +43,7 @@ data class SportzfyStreamResponse(
     val streams: List<SportzfyStream> = emptyList()
 )
 
+@Immutable
 @Serializable
 data class SportzfyStream(
     val id: String? = null,

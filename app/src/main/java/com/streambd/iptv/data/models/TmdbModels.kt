@@ -1,8 +1,9 @@
 package com.streambd.iptv.data.models
 
-import kotlinx.serialization.SerialName
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 data class TmdbResponse<T>(
     val page: Int,
@@ -11,6 +12,7 @@ data class TmdbResponse<T>(
     val total_results: Int
 )
 
+@Immutable
 @Serializable
 data class TmdbMedia(
     val id: Int,
@@ -39,19 +41,29 @@ data class TmdbMedia(
     val posterUrl: String
         get() = if (poster_path != null) "https://image.tmdb.org/t/p/w500$poster_path" else ""
 
+    /** Lighter poster asset for browse grids and low-RAM TV boxes (~60% smaller). */
+    val posterUrlCompact: String
+        get() = if (poster_path != null) "https://image.tmdb.org/t/p/w342$poster_path" else ""
+
     val backdropUrl: String
         get() = if (backdrop_path != null) "https://image.tmdb.org/t/p/w1280$backdrop_path" else ""
+
+    /** Lighter backdrop for low-RAM TV boxes and compact phone viewports. */
+    val backdropUrlCompact: String
+        get() = if (backdrop_path != null) "https://image.tmdb.org/t/p/w780$backdrop_path" else ""
 
     val isMovie: Boolean
         get() = media_type == "movie" || title != null
 }
 
+@Immutable
 @Serializable
 data class TmdbGenre(
     val id: Int,
     val name: String
 )
 
+@Immutable
 @Serializable
 data class TmdbMovieDetails(
     val id: Int,
@@ -62,6 +74,7 @@ data class TmdbMovieDetails(
     val status: String? = null
 )
 
+@Immutable
 @Serializable
 data class TmdbTvShowDetails(
     val id: Int,
@@ -74,6 +87,7 @@ data class TmdbTvShowDetails(
     val status: String? = null
 )
 
+@Immutable
 @Serializable
 data class TmdbSeason(
     val id: Int,
@@ -81,4 +95,3 @@ data class TmdbSeason(
     val season_number: Int,
     val episode_count: Int
 )
-

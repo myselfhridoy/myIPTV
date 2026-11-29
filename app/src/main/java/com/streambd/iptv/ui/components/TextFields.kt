@@ -27,25 +27,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.streambd.iptv.ui.theme.GraphiteHairline
 
-/**
- * Standard labelled text field (add/edit dialogs, forms).
- *
- *  • Themed colours & corners — no per-screen colour lists.
- *  • [imeAction] Next moves to the next field (default behaviour);
- *    Done runs [onDone] if given, otherwise just hides the keyboard.
- *
- * TV ([tvButtonMode], on by default): with a remote, a focused text field
- * opens the on-screen keyboard and the D-pad then moves INSIDE the keyboard,
- * so focus can never leave the field (you could not go from one field to the
- * next). On TV the field is therefore drawn as a button first:
- *   D-pad  → moves between fields like any other button
- *   OK     → opens the real editor
- *   Next / Done / leaving the editor → back to the button
- *
- * To focus it automatically (e.g. in an "Add" dialog on a phone):
- *     AppTextField(…, modifier = Modifier.initialFocus(tvOnly = false))
- */
 @Composable
 fun AppTextField(
     value: String,
@@ -92,14 +75,11 @@ fun AppTextField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = scheme.onSurface,
             unfocusedTextColor = scheme.onSurface,
-            focusedBorderColor = scheme.primary,
+            focusedBorderColor = Color.White,
             unfocusedBorderColor = scheme.outline,
-            focusedLabelColor = scheme.primary,
+            focusedLabelColor = Color.White,
             unfocusedLabelColor = scheme.onSurfaceVariant,
-            cursorColor = scheme.primary,
-            // Transparent on purpose: a filled container ends at the border, but the
-            // floating label pokes out above it — that showed up as a two-tone box
-            // behind the label. Transparent keeps the label cut-out seamless.
+            cursorColor = Color.White,
             focusedContainerColor = Color.Transparent,
             unfocusedContainerColor = Color.Transparent
         ),
@@ -107,7 +87,6 @@ fun AppTextField(
     )
 }
 
-/** TV: button that turns into the real editor on OK. */
 @Composable
 private fun TvTextField(
     value: String,
@@ -141,7 +120,6 @@ private fun TvTextField(
                     if (state.isFocused) {
                         hadFocus = true
                     } else if (hadFocus) {
-                        // Left the editor (Next / Done / Back) → back to the button.
                         hadFocus = false
                         isEditing = false
                     }
@@ -155,15 +133,15 @@ private fun TvTextField(
             onClick = { isEditing = true },
             modifier = modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
-            containerColor = scheme.surface.copy(alpha = 0.55f),
+            containerColor = scheme.surface,
             focusedContainerColor = scheme.surfaceVariant,
-            restingBorderColor = scheme.outline,
+            restingBorderColor = GraphiteHairline,
             focusScale = 1f,
             contentAlignment = Alignment.CenterStart,
             propagateMinConstraints = true
         ) { _ ->
             Row(
-                modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {

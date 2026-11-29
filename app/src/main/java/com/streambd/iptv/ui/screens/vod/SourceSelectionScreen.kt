@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.HighQuality
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Source
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,17 +52,15 @@ import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.ShimmerBox
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.PrimeGold
+import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.LogoPlateTint
+import com.streambd.iptv.ui.theme.SemanticRating
+import com.streambd.iptv.ui.theme.SemanticSuccess
+import com.streambd.iptv.ui.theme.SemanticWarn
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import kotlinx.coroutines.delay
 
-// Semantic quality colours (not theme colours on purpose).
-private val Quality4k = PrimeGold
-private val QualityFhd = Color(0xFF4CAF50)
-private val QualityCam = Color(0xFFFF5722)
-
-/** Quality rank — used for sorting streams (higher = better). */
 private fun qualityRank(q: String?): Int {
     val s = q?.lowercase() ?: return 0
     return when {
@@ -75,18 +73,6 @@ private fun qualityRank(q: String?): Int {
     }
 }
 
-/**
- * Choose which addon source to play.
- *
- * NOTE: No Lazy containers — same Compose 1.6.x TV focus crash as VodScreen
- * and TmdbDetailsScreen (see the explanation in VodScreen). The list is
- * short (2–10 items), so a Column + verticalScroll is cheap and safe.
- *
- * ALL logic is unchanged: safe pop-back when media disappears, fetching
- * streams for the title / season / episode, de-duplicating and sorting by
- * quality, force refresh, focusing the first source once, hand-off to the
- * VOD player. Only the UI is new.
- */
 @Composable
 fun SourceSelectionScreen(
     mainViewModel: MainViewModel,
@@ -101,10 +87,6 @@ fun SourceSelectionScreen(
     val selectedSeason by mainViewModel.selectedSeason.collectAsState()
     val selectedEpisode by mainViewModel.selectedEpisode.collectAsState()
 
-    // ── Safe pop-back on null media ──
-    // Only pop if media was EVER set and then became null, so an early
-    // composition frame (before the VM has resolved the selected media)
-    // does not accidentally pop this screen off the back stack.
     var everHadMedia by remember { mutableStateOf(false) }
     LaunchedEffect(media) {
         if (media != null) {
@@ -118,7 +100,6 @@ fun SourceSelectionScreen(
 
     val m = media!!
 
-    // Fetch streams on entry, or when media/season/episode changes.
     LaunchedEffect(m.id, selectedSeason, selectedEpisode) {
         val type = if (m.isMovie) "movie" else "tv"
         mainViewModel.fetchVodStreams(
@@ -130,7 +111,6 @@ fun SourceSelectionScreen(
         )
     }
 
-    // Dedupe + sort by quality.
     val streams = remember(streamsRaw) {
         streamsRaw
             .distinctBy { "${it.provider}|${it.quality}|${it.type.orEmpty()}|${it.url}" }
@@ -169,7 +149,6 @@ fun SourceSelectionScreen(
                 )
             }
         )
-        HorizontalDivider(color = scheme.outline.copy(alpha = 0.4f))
 
         when {
             isResolving && streams.isEmpty() -> SourcesSkeleton()
@@ -194,9 +173,6 @@ fun SourceSelectionScreen(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// Loading — shimmer rows shaped like the final list
-// ─────────────────────────────────────────────────────────────
 @Composable
 private fun SourcesSkeleton() {
     val d = AppTheme.dimens
@@ -208,7 +184,7 @@ private fun SourcesSkeleton() {
         Column(
             modifier = Modifier
                 .widthIn(max = 720.dp)
-                .padding(horizontal = d.screenPaddingH + 4.dp, vertical = 12.dp),
+                .padding(horizontal = d.screenPaddingH, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
@@ -221,12 +197,12 @@ private fun SourcesSkeleton() {
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             repeat(5) {
                 ShimmerBox(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(72.dp),
+                        .height(70.dp),
                     shape = MaterialTheme.shapes.medium
                 )
             }
@@ -234,9 +210,6 @@ private fun SourcesSkeleton() {
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// Stream list — non-lazy
-// ─────────────────────────────────────────────────────────────
 @Composable
 private fun StreamList(
     streams: List<StreamSource>,
@@ -247,11 +220,6 @@ private fun StreamList(
     val scheme = MaterialTheme.colorScheme
     val firstFocusRequester = remember { FocusRequester() }
 
-    // ── Focus first card, with retry ──
-    // Retry because the first item may not be attached on the first frame
-    // (source list arrives progressively from the addons). Fires on the
-    // empty→non-empty transition only, so subsequent sources arriving
-    // do NOT steal focus back from the user.
     LaunchedEffect(streams.isNotEmpty()) {
         if (streams.isEmpty()) return@LaunchedEffect
         repeat(4) { attempt ->
@@ -271,7 +239,7 @@ private fun StreamList(
                 .widthIn(max = 720.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = d.screenPaddingH + 4.dp, vertical = 12.dp),
+                .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
@@ -300,7 +268,7 @@ private fun StreamList(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
-                        color = scheme.primary,
+                        color = Color.White,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(24.dp)
                     )
@@ -312,9 +280,6 @@ private fun StreamList(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// One source row — touch, D-pad and TalkBack via FocusSurface
-// ─────────────────────────────────────────────────────────────
 @Composable
 private fun StreamSourceCard(
     stream: StreamSource,
@@ -324,16 +289,14 @@ private fun StreamSourceCard(
     val scheme = MaterialTheme.colorScheme
     val isTv = LocalDeviceProfile.current.isTv
 
-    val qualityColor = remember(stream.quality, scheme.primary) {
+    val qualityColor = remember(stream.quality) {
         when {
             stream.quality.contains("4K", ignoreCase = true) ||
-                stream.quality.contains("2160", ignoreCase = true) -> Quality4k
+                stream.quality.contains("2160", ignoreCase = true) -> SemanticRating
             stream.quality.contains("1080", ignoreCase = true) ||
-                stream.quality.contains("FHD", ignoreCase = true) -> QualityFhd
-            stream.quality.contains("720", ignoreCase = true) ||
-                stream.quality.contains("HD", ignoreCase = true) -> scheme.primary
-            stream.quality.contains("CAM", ignoreCase = true) -> QualityCam
-            else -> scheme.primary
+                stream.quality.contains("FHD", ignoreCase = true) -> SemanticSuccess
+            stream.quality.contains("CAM", ignoreCase = true) -> SemanticWarn
+            else -> Color.White
         }
     }
 
@@ -341,55 +304,54 @@ private fun StreamSourceCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        containerColor = scheme.surface.copy(alpha = 0.55f),
+        containerColor = scheme.surface,
         focusedContainerColor = scheme.surfaceVariant,
-        restingBorderColor = scheme.outline.copy(alpha = 0.55f),
+        restingBorderColor = GraphiteHairline,
         focusScale = if (isTv) 1.02f else 1f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
-    ) { _ ->
+    ) { focused ->
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // ── Provider icon ──
             Box(
                 modifier = Modifier
                     .size(42.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(scheme.primary.copy(alpha = 0.14f)),
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (focused) Color.White.copy(alpha = 0.14f) else LogoPlateTint),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Source,
                     contentDescription = null,
-                    tint = scheme.primary,
-                    modifier = Modifier.size(22.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // ── Provider info ──
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stream.provider.ifBlank { "Unknown Provider" },
-                    color = scheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Quality badge
                     Row(
                         modifier = Modifier
-                            .border(1.dp, qualityColor.copy(alpha = 0.6f), MaterialTheme.shapes.extraSmall)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(qualityColor.copy(alpha = 0.12f))
+                            .border(0.5.dp, qualityColor.copy(alpha = 0.42f), MaterialTheme.shapes.extraSmall)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -397,18 +359,17 @@ private fun StreamSourceCard(
                             imageVector = Icons.Default.HighQuality,
                             contentDescription = null,
                             tint = qualityColor,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = stream.quality,
                             color = qualityColor,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold
                         )
                     }
 
-                    // Type badge
                     if (!stream.type.isNullOrEmpty()) {
                         Text(
                             text = stream.type.uppercase(),
@@ -422,8 +383,8 @@ private fun StreamSourceCard(
             Icon(
                 imageVector = Icons.Default.PlayArrow,
                 contentDescription = "Play",
-                tint = scheme.primary,
-                modifier = Modifier.size(30.dp)
+                tint = if (focused) Color.White else scheme.onSurfaceVariant,
+                modifier = Modifier.size(26.dp)
             )
         }
     }

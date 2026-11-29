@@ -2,6 +2,7 @@ package com.streambd.iptv.ui.screens.live
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,8 +30,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.components.EqualizerBars
 import com.streambd.iptv.ui.components.FocusSurface
+import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.LiveBadge
 import com.streambd.iptv.ui.components.RemoteImage
+import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.LogoTileBase
+import com.streambd.iptv.ui.theme.SemanticLive
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 
 @Composable
@@ -56,7 +61,6 @@ fun PortraitListPane(
     }
 
     Column(modifier = modifier.background(scheme.background)) {
-        // ── Now playing ──
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -71,9 +75,9 @@ fun PortraitListPane(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = current?.title ?: fallbackTitle,
-                    color = scheme.onSurface,
+                    color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -89,14 +93,14 @@ fun PortraitListPane(
                 }
             }
         }
-        HorizontalDivider(color = scheme.outline.copy(alpha = 0.4f))
+        HorizontalDivider(thickness = 0.5.dp, color = GraphiteHairline)
 
         Text(
-            text = "$heading  •  ${entries.size}",
+            text = "$heading  ·  ${entries.size}",
             color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
         )
 
         LazyColumn(
@@ -126,9 +130,9 @@ private fun ListRow(entry: PlayerListEntry, isCurrent: Boolean, onClick: () -> U
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        containerColor = if (isCurrent) scheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+        containerColor = if (isCurrent) Color.White.copy(alpha = 0.08f) else Color.Transparent,
         focusedContainerColor = scheme.surfaceVariant,
-        restingBorderColor = if (isCurrent) scheme.primary.copy(alpha = 0.6f) else Color.Transparent,
+        restingBorderColor = if (isCurrent) Color.White.copy(alpha = 0.22f) else Color.Transparent,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
@@ -137,29 +141,30 @@ private fun ListRow(entry: PlayerListEntry, isCurrent: Boolean, onClick: () -> U
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .size(width = 64.dp, height = 40.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .background(Color.White.copy(alpha = 0.16f)),
-                verticalAlignment = Alignment.CenterVertically
+                    .background(LogoTileBase),
+                contentAlignment = Alignment.Center
             ) {
                 RemoteImage(
                     url = entry.imageUrl,
                     label = entry.title,
                     describe = false,
+                    sizeHint = ImageSizeHint.Icon,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(4.dp)
+                        .padding(5.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = entry.title,
-                    color = if (isCurrent) scheme.primary else scheme.onSurface,
+                    color = if (isCurrent) Color.White else scheme.onSurface,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -174,14 +179,13 @@ private fun ListRow(entry: PlayerListEntry, isCurrent: Boolean, onClick: () -> U
                 }
             }
 
-            // ── Playing: animated equalizer + "Playing". Live: dot-tag. ──
             if (isCurrent) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     EqualizerBars(
-                        color = scheme.primary,
+                        color = Color.White,
                         barCount = 3,
                         barWidth = 2.5.dp,
                         maxHeight = 12.dp,
@@ -189,15 +193,15 @@ private fun ListRow(entry: PlayerListEntry, isCurrent: Boolean, onClick: () -> U
                     )
                     Text(
                         text = "Playing",
-                        color = scheme.primary,
+                        color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             } else if (entry.live) {
                 Text(
                     text = "LIVE",
-                    color = Color(0xFFE53935),
+                    color = SemanticLive,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )

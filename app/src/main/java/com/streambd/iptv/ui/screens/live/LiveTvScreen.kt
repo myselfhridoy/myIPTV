@@ -43,15 +43,6 @@ import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import kotlinx.coroutines.delay
 
-/**
- * Live TV home: category grid + (while searching) matching channels.
- *
- * ViewModel calls, navigation and search behaviour are unchanged; only the
- * UI is rebuilt on the shared components:
- *   SearchableTopBar · CategoryTile · ChannelCard · skeleton / EmptyState
- *
- * TV: the first category gets focus automatically.
- */
 @Composable
 fun LiveTvScreen(
     viewModel: MainViewModel,
@@ -74,7 +65,6 @@ fun LiveTvScreen(
     var isSearchActive by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
 
-    // Debounce only the filter input; blank clears immediately.
     LaunchedEffect(searchQuery) {
         if (searchQuery.isBlank()) {
             debouncedQuery = ""
@@ -99,7 +89,6 @@ fun LiveTvScreen(
             .toList()
     }
 
-    // Searching needs every category's channels loaded.
     LaunchedEffect(isSearchActive) {
         if (isSearchActive) viewModel.loadAllCategoriesForSearch()
     }
@@ -113,13 +102,10 @@ fun LiveTvScreen(
         }
     }
 
-    // Categories are wide tiles; channels reuse the same grid.
-    // 140dp guarantees TWO columns on every phone (a 360dp screen has 336dp
-    // of usable width); tablets and TVs get more, wider columns.
     val cellMinWidth = when {
-        isTv -> 220.dp
-        device.isTablet -> 180.dp
-        else -> 140.dp
+        isTv -> 228.dp
+        device.isTablet -> 184.dp
+        else -> 150.dp
     }
 
     Column(
@@ -134,15 +120,13 @@ fun LiveTvScreen(
             query = searchQuery,
             onQueryChange = { searchQuery = it },
             searchPlaceholder = "Search channels & categories…",
-            // TV: Back opens the drawer, so no menu button and no search button.
             navigationIcon = if (onMenuClick != null && !isTv) Icons.Default.Menu else null,
             navigationDescription = "Menu",
             onNavigationClick = { onMenuClick?.invoke() },
-            showSearchButton = !isTv,
+            showSearchButton = true,
             onSearchFieldFocusChanged = { isSearchFocused = it }
         )
 
-        // ── Search hints + progress ──
         AnimatedVisibility(visible = isSearchActive, enter = fadeIn(), exit = fadeOut()) {
             Column(
                 modifier = Modifier
@@ -159,8 +143,8 @@ fun LiveTvScreen(
                 }
                 loadProgress?.let { (done, total) ->
                     Text(
-                        text = "Loading channels… $done/$total",
-                        color = scheme.primary,
+                        text = "Indexing channels… $done/$total",
+                        color = scheme.onSurface,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -180,7 +164,12 @@ fun LiveTvScreen(
 
             else -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = cellMinWidth),
-                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = d.spaceMd),
+                contentPadding = PaddingValues(
+                    start = d.screenPaddingH,
+                    end = d.screenPaddingH,
+                    top = d.spaceSm,
+                    bottom = 28.dp
+                ),
                 horizontalArrangement = Arrangement.spacedBy(d.gridGap),
                 verticalArrangement = Arrangement.spacedBy(d.gridGap),
                 modifier = Modifier.fillMaxSize()
@@ -198,7 +187,6 @@ fun LiveTvScreen(
                     CategoryTile(
                         name = category.name,
                         logoUrl = category.logo,
-                        // TV: first tile takes focus automatically (when not searching).
                         modifier = if (index == 0 && debouncedQuery.isBlank())
                             Modifier.initialFocus()
                         else Modifier,
@@ -243,6 +231,7 @@ private fun GridSectionTitle(text: String) {
         text = text,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
     )
 }

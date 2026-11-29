@@ -14,24 +14,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 
 /**
- * Tiny animated "now playing" indicator — 3 vertical bars that pulse at
- * staggered speeds, like Spotify's / Apple Music's equaliser.
+ * Compact "now playing" indicator — 3 vertical bars.
  *
- * Only composed when a row IS currently playing, so at most 1–2 instances
- * exist at a time. Each bar has a slightly longer cycle than the previous
- * one, so they never sync up and the effect looks natural.
- *
- * The animation uses [rememberInfiniteTransition] — it auto-stops when the
- * composable leaves composition, so nothing runs in the background.
+ * On capable phones/TVs the bars pulse out of phase; on low-RAM TV boxes
+ * (`reduceMotion = true`) they render as crisp static staggered bars with
+ * zero per-frame redraws.
  */
 @Composable
 fun EqualizerBars(
@@ -42,6 +38,30 @@ fun EqualizerBars(
     maxHeight: Dp = 14.dp,
     minHeight: Dp = 4.dp
 ) {
+    val reduceMotion = LocalDeviceProfile.current.reduceMotion
+
+    if (reduceMotion) {
+        val staticFractions = floatArrayOf(0.55f, 1.0f, 0.72f)
+        Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            for (i in 0 until barCount) {
+                val f = staticFractions[i % staticFractions.size]
+                val h = minHeight + (maxHeight - minHeight) * f
+                Box(
+                    modifier = Modifier
+                        .width(barWidth)
+                        .height(h)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(color)
+                )
+            }
+        }
+        return
+    }
+
     val transition = rememberInfiniteTransition(label = "eq")
 
     val heights = (0 until barCount).map { i ->
@@ -49,7 +69,6 @@ fun EqualizerBars(
             initialValue = minHeight.value,
             targetValue = maxHeight.value,
             animationSpec = infiniteRepeatable(
-                // Longer cycle per bar → out-of-phase pulsing
                 animation = tween(
                     durationMillis = 380 + i * 130,
                     easing = FastOutSlowInEasing

@@ -60,26 +60,17 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.PrimeGold
-import com.streambd.iptv.ui.theme.PrimeLive
+import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.LogoTileBase
+import com.streambd.iptv.ui.theme.SemanticLive
+import com.streambd.iptv.ui.theme.SemanticRating
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /** Fixed height of the whole timeline row. Never changes => nothing can jump. */
 private val TimelineRowHeight = 48.dp
 
-/**
- * Fallback only: on a live screen, media shorter than this is treated as LIVE
- * when ExoPlayer has not (yet) flagged the item as live. The real signal is
- * [PlayerProgress.isLiveStream].
- */
 private const val LIVE_WINDOW_MAX_MS = 10 * 60 * 1000L
-
-/**
- * If playback is within this distance of the live edge we show "LIVE".
- * MediaResolver deliberately plays ~20s behind the edge (target offset),
- * so this must be larger than that.
- */
 private const val LIVE_EDGE_TOLERANCE_MS = 30 * 1000L
 
 @Composable
@@ -96,23 +87,24 @@ fun PlayerIconButton(
 ) {
     val tv = LocalDeviceProfile.current.isTv
     val buttonSize = if (size != Dp.Unspecified) size else if (tv) 44.dp else 40.dp
-    val glyphSize = if (iconSize != Dp.Unspecified) iconSize else if (tv) 24.dp else 22.dp
+    val glyphSize = if (iconSize != Dp.Unspecified) iconSize else if (tv) 23.dp else 22.dp
     val showGlass = glass ?: tv
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier.size(buttonSize),
         shape = CircleShape,
-        containerColor = if (showGlass) Color.Black.copy(alpha = 0.45f) else Color.Transparent,
+        containerColor = if (showGlass) Color(0x730A0A0C) else Color.Transparent,
         focusedContainerColor = Color.White,
-        focusScale = if (AppTheme.dimens.focusScale > 1f) 1.12f else 1f,
+        restingBorderColor = if (showGlass) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+        focusScale = if (AppTheme.dimens.focusScale > 1f) 1.08f else 1f,
         showRing = false,
         focusRequester = focusRequester
     ) { focused ->
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (focused) Color.Black else tint,
+            tint = if (focused) Color(0xFF0A0A0C) else tint,
             modifier = Modifier.size(glyphSize)
         )
     }
@@ -126,10 +118,10 @@ fun PlayerScrim(modifier: Modifier = Modifier) {
             .background(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0f to Color.Black.copy(alpha = 0.75f),
-                        0.3f to Color.Black.copy(alpha = 0.3f),
-                        0.7f to Color.Black.copy(alpha = 0.3f),
-                        1f to Color.Black.copy(alpha = 0.8f)
+                        0f to Color.Black.copy(alpha = 0.72f),
+                        0.26f to Color.Black.copy(alpha = 0.08f),
+                        0.72f to Color.Black.copy(alpha = 0.08f),
+                        1f to Color.Black.copy(alpha = 0.82f)
                     )
                 )
             )
@@ -150,32 +142,32 @@ fun PlaybackErrorPanel(
     if (compact) {
         Row(
             modifier = modifier
-                .widthIn(max = 300.dp)
-                .background(Color.Black.copy(alpha = 0.82f), MaterialTheme.shapes.medium)
-                .border(1.dp, scheme.outline.copy(alpha = 0.6f), MaterialTheme.shapes.medium)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .widthIn(max = 310.dp)
+                .background(Color(0xE6121216), MaterialTheme.shapes.medium)
+                .border(1.dp, GraphiteHairline, MaterialTheme.shapes.medium)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Default.ErrorOutline,
                 contentDescription = null,
                 tint = scheme.error,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Playback error",
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (message.isNotBlank()) {
                     Text(
                         text = message,
-                        color = Color.White.copy(alpha = 0.75f),
+                        color = Color.White.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -196,8 +188,8 @@ fun PlaybackErrorPanel(
     Column(
         modifier = modifier
             .widthIn(max = 420.dp)
-            .background(Color.Black.copy(alpha = 0.82f), MaterialTheme.shapes.large)
-            .border(1.dp, scheme.outline.copy(alpha = 0.6f), MaterialTheme.shapes.large)
+            .background(Color(0xEB121216), MaterialTheme.shapes.large)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), MaterialTheme.shapes.large)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -205,19 +197,19 @@ fun PlaybackErrorPanel(
             imageVector = Icons.Default.ErrorOutline,
             contentDescription = null,
             tint = scheme.error,
-            modifier = Modifier.size(44.dp)
+            modifier = Modifier.size(40.dp)
         )
         Spacer(Modifier.height(10.dp))
         Text(
             text = "Playback Error",
             color = Color.White,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = message,
-            color = Color.White.copy(alpha = 0.88f),
+            color = Color.White.copy(alpha = 0.85f),
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center
         )
@@ -225,7 +217,7 @@ fun PlaybackErrorPanel(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = hint,
-                color = PrimeGold,
+                color = SemanticRating,
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center
             )
@@ -234,14 +226,14 @@ fun PlaybackErrorPanel(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = cause,
-                color = Color.LightGray,
+                color = Color.White.copy(alpha = 0.6f),
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         AppButton(
             text = "Retry",
             onClick = onRetry,
@@ -260,18 +252,28 @@ fun ChannelInfoCard(
 ) {
     Row(
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.72f), MaterialTheme.shapes.medium)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), MaterialTheme.shapes.medium)
-            .padding(12.dp),
+            .background(Color(0xDE101014), MaterialTheme.shapes.large)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), MaterialTheme.shapes.large)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (!logoUrl.isNullOrEmpty()) {
-            RemoteImage(
-                url = logoUrl,
-                label = name,
-                describe = false,
-                modifier = Modifier.size(56.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(LogoTileBase)
+                    .padding(6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                RemoteImage(
+                    url = logoUrl,
+                    label = name,
+                    describe = false,
+                    sizeHint = ImageSizeHint.Icon,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             Spacer(Modifier.width(14.dp))
         }
         Column {
@@ -286,7 +288,7 @@ fun ChannelInfoCard(
             if (group.isNotEmpty()) {
                 Text(
                     text = group,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = Color.White.copy(alpha = 0.68f),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -300,7 +302,8 @@ fun ChannelInfoCard(
 fun ChannelNumberBadge(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.92f), MaterialTheme.shapes.medium)
+            .background(Color(0xE8101014), MaterialTheme.shapes.medium)
+            .border(1.dp, Color.White.copy(alpha = 0.25f), MaterialTheme.shapes.medium)
             .padding(horizontal = 24.dp, vertical = 10.dp)
     ) {
         Text(
@@ -313,7 +316,7 @@ fun ChannelNumberBadge(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Custom Canvas Seek Bar for perfect vertical and horizontal alignment.
+ * Custom Canvas Seek Bar for crisp alignment and minimal graphite aesthetics.
  */
 @Composable
 fun PlayerSeekBar(
@@ -326,9 +329,8 @@ fun PlayerSeekBar(
     showTooltip: Boolean = false,
     tooltipText: String? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val thumbRadius = 5.dp
+    val thumbRadius = 5.5.dp
     val thumbRadiusPx = with(density) { thumbRadius.toPx() }
 
     BoxWithConstraints(
@@ -369,22 +371,22 @@ fun PlayerSeekBar(
                 )
         ) {
             val centerY = size.height / 2f
-            val trackHeightPx = 4.dp.toPx()
+            val trackHeightPx = 3.5.dp.toPx()
 
-            // 1. Background Track (Dark Grey)
+            // 1. Background Track
             drawLine(
-                color = Color.Gray.copy(alpha = 0.3f),
+                color = Color.White.copy(alpha = 0.22f),
                 start = Offset(thumbRadiusPx, centerY),
                 end = Offset(size.width - thumbRadiusPx, centerY),
                 strokeWidth = trackHeightPx,
                 cap = StrokeCap.Round
             )
 
-            // 2. Buffer Track (Light Grey)
+            // 2. Buffer Track
             if (bufferFraction > 0f) {
                 val bufferX = thumbRadiusPx + (size.width - 2 * thumbRadiusPx) * bufferFraction.coerceIn(0f, 1f)
                 drawLine(
-                    color = Color.White.copy(alpha = 0.4f),
+                    color = Color.White.copy(alpha = 0.44f),
                     start = Offset(thumbRadiusPx, centerY),
                     end = Offset(bufferX, centerY),
                     strokeWidth = trackHeightPx,
@@ -392,12 +394,12 @@ fun PlayerSeekBar(
                 )
             }
 
-            // 3. Active Track (Blue) & Thumb (Solid Circle)
+            // 3. Active Track & Thumb (crisp white)
             val progressX = thumbRadiusPx + (size.width - 2 * thumbRadiusPx) * fraction.coerceIn(0f, 1f)
 
             if (fraction > 0f) {
                 drawLine(
-                    color = scheme.primary,
+                    color = Color.White,
                     start = Offset(thumbRadiusPx, centerY),
                     end = Offset(progressX, centerY),
                     strokeWidth = trackHeightPx,
@@ -412,11 +414,11 @@ fun PlayerSeekBar(
             )
         }
 
-        // 4. Tooltip
+        // 4. Seek Tooltip
         if (showTooltip && tooltipText != null && seekable && barWidthPx > 0) {
             val trackWidth = barWidthPx - 2 * thumbRadiusPx
             val thumbCenterX = thumbRadiusPx + fraction.coerceIn(0f, 1f) * trackWidth
-            val tooltipWidthPx = with(density) { 56.dp.toPx() }
+            val tooltipWidthPx = with(density) { 58.dp.toPx() }
             val xOffset = (thumbCenterX - tooltipWidthPx / 2)
                 .coerceIn(0f, (barWidthPx - tooltipWidthPx).coerceAtLeast(0f))
 
@@ -428,8 +430,9 @@ fun PlayerSeekBar(
                             y = (-46).dp.roundToPx()
                         )
                     }
-                    .width(56.dp)
-                    .background(Color.Black.copy(alpha = 0.9f), RoundedCornerShape(6.dp))
+                    .width(58.dp)
+                    .background(Color(0xEB101014), RoundedCornerShape(8.dp))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
                     .padding(vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -437,7 +440,7 @@ fun PlayerSeekBar(
                     text = tooltipText,
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center
                 )
             }
@@ -453,16 +456,12 @@ fun PlayerTimeline(
     modifier: Modifier = Modifier,
     commitOnRelease: Boolean = false,
     showLiveLabel: Boolean = false,
-    /** Allow seeking inside a live DVR/time-shift window when duration is known. */
     allowLiveSeek: Boolean = true
 ) {
     val duration = progress.duration
     val position = progress.position
     val hasDuration = duration > 0L
 
-    // "Is this a live stream?" -> only decides the LIVE badge, NOT whether time is shown.
-    // Primary signal: ExoPlayer's own flag. The rest are fallbacks for streams
-    // that are not (yet) flagged as live.
     val isLive = showLiveLabel && (
         progress.isLiveStream ||
             progress.isLive ||
@@ -471,11 +470,9 @@ fun PlayerTimeline(
             duration < LIVE_WINDOW_MAX_MS
         )
 
-    // Time is shown whenever we know anything useful.
     val timeKnown = hasDuration || position > 0L || isLive
     val canSeek = seekable && hasDuration && (allowLiveSeek || !isLive)
 
-    // How far behind the live edge we are (only meaningful when duration is known).
     val behindLiveMs =
         if (isLive && hasDuration) (duration - position).coerceAtLeast(0L) else 0L
     val atLiveEdge = isLive && (!hasDuration || behindLiveMs < LIVE_EDGE_TOLERANCE_MS)
@@ -488,16 +485,17 @@ fun PlayerTimeline(
     val rawBufferFraction =
         if (hasDuration) (progress.buffered.toFloat() / duration).coerceIn(0f, 1f) else 0f
 
-    val animate = !dragging
+    val reduceMotion = LocalDeviceProfile.current.reduceMotion
+    val animate = !dragging && !reduceMotion
 
     val playbackFraction by animateFloatAsState(
         targetValue = if (dragging) dragFraction else rawPlaybackFraction,
-        animationSpec = if (animate) tween(300, easing = FastOutSlowInEasing) else snap(),
+        animationSpec = if (animate) tween(250, easing = FastOutSlowInEasing) else snap(),
         label = "playbackFraction"
     )
     val bufferFraction by animateFloatAsState(
         targetValue = rawBufferFraction,
-        animationSpec = tween(300, easing = FastOutSlowInEasing),
+        animationSpec = if (!reduceMotion) tween(250, easing = FastOutSlowInEasing) else snap(),
         label = "bufferFraction"
     )
 
@@ -507,7 +505,6 @@ fun PlayerTimeline(
         modifier = modifier.height(TimelineRowHeight),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left Box: LIVE label (only when no duration is known) or elapsed time
         Box(
             modifier = Modifier
                 .width(64.dp)
@@ -557,7 +554,6 @@ fun PlayerTimeline(
                 .padding(horizontal = 12.dp)
         )
 
-        // Right Box: duration / LIVE edge / time behind live / elapsed fallback
         Box(
             modifier = Modifier
                 .width(64.dp)
@@ -565,7 +561,6 @@ fun PlayerTimeline(
             contentAlignment = Alignment.Center
         ) {
             when {
-                // Live with a known window: show LIVE at the edge, "-mm:ss" when behind
                 isLive && hasDuration -> {
                     if (atLiveEdge) {
                         LiveLabel()
@@ -578,7 +573,6 @@ fun PlayerTimeline(
                         )
                     }
                 }
-                // Live with unknown duration: show elapsed watch time instead of "--:--"
                 isLive -> {
                     Text(
                         text = if (position > 0L) formatPlayerTime(position) else "--:--",
@@ -587,7 +581,6 @@ fun PlayerTimeline(
                         maxLines = 1
                     )
                 }
-                // Normal VOD
                 else -> {
                     Text(
                         text = formatPlayerTime(duration),
@@ -606,14 +599,14 @@ private fun LiveLabel() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(7.dp)
                 .clip(CircleShape)
-                .background(PrimeLive)
+                .background(SemanticLive)
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             text = "LIVE",
-            color = PrimeLive,
+            color = Color.White,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -646,13 +639,6 @@ fun rememberLoadingElapsed(active: Boolean): Int {
     return seconds
 }
 
-/**
- * Loading ring + optional subtitle + optional Retry.
- * 
- * FIXED for Portrait Mode: Uses Box with fillMaxSize and Alignment.Center 
- * so the ring stays exactly in the center of the video area, and the 
- * subtitle/retry are offset below it without breaking the layout.
- */
 @Composable
 fun PlayerLoadingIndicator(
     visible: Boolean,
@@ -676,14 +662,18 @@ fun PlayerLoadingIndicator(
     AnimatedVisibility(
         visible = show,
         modifier = modifier.fillMaxSize(),
-        enter = fadeIn(tween(150)),
-        exit = fadeOut(tween(200))
+        enter = fadeIn(tween(140)),
+        exit = fadeOut(tween(180))
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            CircularProgressIndicator(
+                color = Color.White,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(38.dp)
+            )
 
             Column(
                 modifier = Modifier
@@ -699,10 +689,10 @@ fun PlayerLoadingIndicator(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .background(
-                                Color.Black.copy(alpha = 0.65f),
+                                Color(0xCC0A0A0C),
                                 MaterialTheme.shapes.small
                             )
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
                 if (onRetry != null) {

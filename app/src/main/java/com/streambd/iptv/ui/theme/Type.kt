@@ -14,17 +14,15 @@ val JostFontFamily = FontFamily(
     Font(R.font.jost_bold, FontWeight.Bold)
 )
 
-/** UI text (labels, body, small titles) uses the system sans: it stays
- *  readable at small sizes, supports Bengali natively, and does not look
- *  like a "display" font in lists and cards. */
+/** System sans for body, cards & lists — stays razor-sharp at small sizes and renders Bengali natively. */
 private val UiFontFamily = FontFamily.Default
 
-private fun heading(weight: FontWeight, size: Int, line: Int) = TextStyle(
+private fun heading(weight: FontWeight, size: Int, line: Int, tracking: Double = -0.3) = TextStyle(
     fontFamily = JostFontFamily,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = line.sp,
-    letterSpacing = 0.sp
+    letterSpacing = tracking.sp
 )
 
 private fun ui(weight: FontWeight, size: Int, line: Int, spacing: Double = 0.0) = TextStyle(
@@ -36,22 +34,22 @@ private fun ui(weight: FontWeight, size: Int, line: Int, spacing: Double = 0.0) 
 )
 
 val Typography = Typography(
-    // Jost — big headings only
-    displayLarge   = heading(FontWeight.Bold, 57, 64),
-    displayMedium  = heading(FontWeight.Bold, 45, 52),
-    displaySmall   = heading(FontWeight.Bold, 36, 44),
-    headlineLarge  = heading(FontWeight.Bold, 32, 40),
-    headlineMedium = heading(FontWeight.Bold, 28, 36),
-    headlineSmall  = heading(FontWeight.Bold, 24, 32),
-    titleLarge     = heading(FontWeight.Bold, 20, 26),
+    // Jost — bold, slightly tight tracking for editorial media headers
+    displayLarge   = heading(FontWeight.Bold, 52, 58, -0.6),
+    displayMedium  = heading(FontWeight.Bold, 42, 48, -0.5),
+    displaySmall   = heading(FontWeight.Bold, 34, 40, -0.4),
+    headlineLarge  = heading(FontWeight.Bold, 30, 36, -0.4),
+    headlineMedium = heading(FontWeight.Bold, 26, 32, -0.3),
+    headlineSmall  = heading(FontWeight.Bold, 22, 28, -0.2),
+    titleLarge     = heading(FontWeight.Bold, 19, 25, -0.15),
 
-    // System sans — everything people read in lists, cards, dialogs
-    titleMedium    = ui(FontWeight.Medium, 16, 22, 0.1),
-    titleSmall     = ui(FontWeight.Medium, 14, 20, 0.1),
-    bodyLarge      = ui(FontWeight.Normal, 15, 22),
-    bodyMedium     = ui(FontWeight.Normal, 14, 20),
-    bodySmall      = ui(FontWeight.Normal, 12, 16),
-    labelLarge     = ui(FontWeight.Medium, 14, 20, 0.1),
-    labelMedium    = ui(FontWeight.Medium, 12, 16, 0.2),
-    labelSmall     = ui(FontWeight.Medium, 11, 14, 0.2)
+    // System sans — crisp readability across mobile & 10-foot TV distances
+    titleMedium    = ui(FontWeight.SemiBold, 16, 22, 0.0),
+    titleSmall     = ui(FontWeight.SemiBold, 14, 20, 0.05),
+    bodyLarge      = ui(FontWeight.Normal, 15, 22, 0.0),
+    bodyMedium     = ui(FontWeight.Normal, 14, 20, 0.0),
+    bodySmall      = ui(FontWeight.Normal, 12, 17, 0.05),
+    labelLarge     = ui(FontWeight.SemiBold, 14, 20, 0.05),
+    labelMedium    = ui(FontWeight.Medium, 12, 16, 0.15),
+    labelSmall     = ui(FontWeight.Medium, 11, 14, 0.25)
 )

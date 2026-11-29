@@ -36,21 +36,19 @@ import com.streambd.iptv.data.models.StreamSource
 import com.streambd.iptv.ui.components.EqualizerBars
 import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.LiveBadge
-import com.streambd.iptv.ui.theme.PrimeGold
+import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.LogoPlateTint
+import com.streambd.iptv.ui.theme.SemanticRating
+import com.streambd.iptv.ui.theme.SemanticSuccess
+import com.streambd.iptv.ui.theme.SemanticWarn
 
-// Semantic quality colours — matches SourceSelectionScreen.
-private val Quality4k = PrimeGold
-private val QualityFhd = Color(0xFF4CAF50)
-private val QualityCam = Color(0xFFFF5722)
-
-private fun qualityColorFor(quality: String, fallback: Color): Color {
+private fun qualityColorFor(quality: String): Color {
     val q = quality.lowercase()
     return when {
-        q.contains("4k") || q.contains("2160") -> Quality4k
-        q.contains("1080") || q.contains("fhd") -> QualityFhd
-        q.contains("720") || q.contains("hd") -> fallback
-        q.contains("cam") -> QualityCam
-        else -> fallback
+        q.contains("4k") || q.contains("2160") -> SemanticRating
+        q.contains("1080") || q.contains("fhd") -> SemanticSuccess
+        q.contains("cam") -> SemanticWarn
+        else -> Color.White
     }
 }
 
@@ -80,7 +78,6 @@ fun PortraitSourcePane(
     }
 
     Column(modifier = modifier.background(scheme.background)) {
-        // ── Now playing ──
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -91,9 +88,9 @@ fun PortraitSourcePane(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = mediaTitle ?: "Now Playing",
-                    color = scheme.onSurface,
+                    color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -108,14 +105,14 @@ fun PortraitSourcePane(
                 }
             }
         }
-        HorizontalDivider(color = scheme.outline.copy(alpha = 0.4f))
+        HorizontalDivider(thickness = 0.5.dp, color = GraphiteHairline)
 
         Text(
-            text = "Sources  •  ${streams.size}",
+            text = "Sources  ·  ${streams.size}",
             color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
         )
 
         if (streams.isEmpty()) {
@@ -167,15 +164,15 @@ private fun SourceRow(
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val qualityColor = qualityColorFor(source.quality, scheme.primary)
+    val qualityColor = qualityColorFor(source.quality)
 
     FocusSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        containerColor = if (isCurrent) scheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+        containerColor = if (isCurrent) Color.White.copy(alpha = 0.08f) else Color.Transparent,
         focusedContainerColor = scheme.surfaceVariant,
-        restingBorderColor = if (isCurrent) scheme.primary.copy(alpha = 0.6f) else Color.Transparent,
+        restingBorderColor = if (isCurrent) Color.White.copy(alpha = 0.22f) else Color.Transparent,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
@@ -184,30 +181,28 @@ private fun SourceRow(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // ── Provider icon ──
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .background(scheme.primary.copy(alpha = 0.15f)),
+                    .background(LogoPlateTint),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Source,
                     contentDescription = null,
-                    tint = scheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
 
-            // ── Provider + quality ──
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = source.provider.ifBlank { "Unknown" },
-                    color = if (isCurrent) scheme.primary else scheme.onSurface,
+                    color = if (isCurrent) Color.White else scheme.onSurface,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -216,11 +211,11 @@ private fun SourceRow(
                         text = source.quality,
                         color = qualityColor,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     if (!source.type.isNullOrEmpty()) {
                         Text(
-                            text = " • ${source.type.uppercase()}",
+                            text = "  ·  ${source.type.uppercase()}",
                             color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -228,14 +223,13 @@ private fun SourceRow(
                 }
             }
 
-            // ── Playing badge — now with an animated equalizer ──
             if (isCurrent) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     EqualizerBars(
-                        color = scheme.primary,
+                        color = Color.White,
                         barCount = 3,
                         barWidth = 2.5.dp,
                         maxHeight = 12.dp,
@@ -243,9 +237,9 @@ private fun SourceRow(
                     )
                     Text(
                         text = "Playing",
-                        color = scheme.primary,
+                        color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -259,7 +253,7 @@ fun PortraitStreamInfoPane(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val qualityColor = qualityColorFor(stream.quality, scheme.primary)
+    val qualityColor = qualityColorFor(stream.quality)
 
     Column(
         modifier = modifier
@@ -271,9 +265,9 @@ fun PortraitStreamInfoPane(
             Spacer(Modifier.width(10.dp))
             Text(
                 text = "Stream",
-                color = scheme.onSurface,
+                color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -290,7 +284,7 @@ fun PortraitStreamInfoPane(
                 text = stream.quality,
                 color = qualityColor,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         }
         Spacer(Modifier.height(8.dp))

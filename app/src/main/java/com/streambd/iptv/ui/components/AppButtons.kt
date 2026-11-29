@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.GraphiteHairline
 
 enum class AppButtonStyle { Primary, Secondary, Text }
 
@@ -27,8 +28,10 @@ enum class AppButtonStyle { Primary, Secondary, Text }
 enum class AppButtonSize { Regular, Compact }
 
 /**
- * Standard button. When focused (D-pad) it turns white with dark text —
- * the same strong focus cue Prime Video uses on TV.
+ * Monochrome Apple TV / Google TV style action button.
+ *  • Primary   — crisp soft-white fill with obsidian ink
+ *  • Secondary — dark graphite surface with subtle hairline; inverts to crisp white on TV focus
+ *  • Text      — minimal ghost button
  */
 @Composable
 fun AppButton(
@@ -47,7 +50,7 @@ fun AppButton(
 
     val container = when (style) {
         AppButtonStyle.Primary -> scheme.primary
-        AppButtonStyle.Secondary -> scheme.secondaryContainer
+        AppButtonStyle.Secondary -> scheme.surfaceVariant
         AppButtonStyle.Text -> Color.Transparent
     }
     val focusedContainer = when (style) {
@@ -56,30 +59,31 @@ fun AppButton(
     }
     val restContent = when (style) {
         AppButtonStyle.Primary -> scheme.onPrimary
-        AppButtonStyle.Secondary -> scheme.onSecondaryContainer
-        AppButtonStyle.Text -> scheme.primary
+        AppButtonStyle.Secondary -> scheme.onSurface
+        AppButtonStyle.Text -> scheme.onSurface
     }
-    val focusedContent = if (style == AppButtonStyle.Text) scheme.onSurface else scheme.background
+    val focusedContent = if (style == AppButtonStyle.Text) Color.White else scheme.onPrimary
+    val restingBorder = if (style == AppButtonStyle.Secondary) GraphiteHairline else Color.Transparent
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = if (compact) 40.dp else d.minTouchTarget),
         enabled = enabled,
+        shape = MaterialTheme.shapes.small,
         containerColor = container,
         focusedContainerColor = focusedContainer,
+        restingBorderColor = restingBorder,
         focusRequester = focusRequester
     ) { focused ->
         val color = if (focused) focusedContent else restContent
         Row(
             modifier = Modifier.padding(
-                // Text buttons have no fill, so a big inset would push them away from
-                // the fields above/below them — keep them closer to the edge.
                 horizontal = when {
-                    style == AppButtonStyle.Text -> if (compact) 8.dp else d.spaceMd
+                    style == AppButtonStyle.Text -> if (compact) 10.dp else d.spaceMd
                     compact -> d.spaceLg
                     else -> d.spaceXl
                 },
-                vertical = if (compact) 6.dp else d.spaceSm
+                vertical = if (compact) 7.dp else d.spaceSm
             ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(d.spaceSm)
@@ -89,14 +93,14 @@ fun AppButton(
                     imageVector = icon,
                     contentDescription = null,
                     tint = color,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Text(
                 text = text,
                 color = color,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -105,8 +109,8 @@ fun AppButton(
 }
 
 /**
- * Round icon button. [contentDescription] is REQUIRED — an icon-only
- * control without it is invisible to TalkBack.
+ * Minimal circular icon button. On TV focus, inverts cleanly to a white disc
+ * with obsidian icon so the active control is instantly legible from 10 feet.
  */
 @Composable
 fun AppIconButton(
@@ -119,22 +123,25 @@ fun AppIconButton(
     focusRequester: FocusRequester? = null
 ) {
     val d = AppTheme.dimens
+    val scheme = MaterialTheme.colorScheme
+
     FocusSurface(
         onClick = onClick,
         modifier = modifier.size(d.minTouchTarget),
         enabled = enabled,
         shape = CircleShape,
         containerColor = Color.Transparent,
-        focusedContainerColor = Color.White.copy(alpha = 0.18f),
-        focusScale = if (d.focusScale > 1f) 1.08f else 1f,
+        focusedContainerColor = Color.White,
+        showRing = false,
+        focusScale = if (d.focusScale > 1f) 1.06f else 1f,
         role = Role.Button,
         focusRequester = focusRequester
-    ) { _ ->
+    ) { focused ->
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(24.dp)
+            tint = if (focused) scheme.onPrimary else tint,
+            modifier = Modifier.size(22.dp)
         )
     }
 }

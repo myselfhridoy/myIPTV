@@ -12,8 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
-import kotlinx.coroutines.delay
 import com.streambd.iptv.R
+import kotlinx.coroutines.delay
 
 @Composable
 fun SplashScreen(onTimeout: () -> Unit) {
@@ -26,8 +26,9 @@ fun SplashScreen(onTimeout: () -> Unit) {
         R.drawable.splash_portrait
     }
 
+    // Crisp 650ms launch instead of a sluggish 2-second artificial wait.
     LaunchedEffect(Unit) {
-        delay(2000)
+        delay(650)
         onTimeout()
     }
 
@@ -44,4 +45,3 @@ fun SplashScreen(onTimeout: () -> Unit) {
         )
     }
 }
-

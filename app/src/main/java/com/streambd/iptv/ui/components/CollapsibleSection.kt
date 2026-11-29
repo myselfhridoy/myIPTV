@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,11 +22,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.streambd.iptv.ui.theme.GraphiteHairline
 
-/**
- * Collapsible block. The header always shows a one-line [summary] so users
- * can see what is configured without opening it.
- */
 @Composable
 fun CollapsibleSection(
     title: String,
@@ -44,15 +41,15 @@ fun CollapsibleSection(
                 .fillMaxWidth()
                 .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
             shape = MaterialTheme.shapes.medium,
-            containerColor = scheme.surface.copy(alpha = 0.55f),
+            containerColor = scheme.surface,
             focusedContainerColor = scheme.surfaceVariant,
-            restingBorderColor = scheme.outline.copy(alpha = 0.55f),
+            restingBorderColor = GraphiteHairline,
             focusScale = 1f,
             contentAlignment = Alignment.CenterStart,
             propagateMinConstraints = true
         ) { _ ->
             Row(
-                modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -60,7 +57,7 @@ fun CollapsibleSection(
                         text = title,
                         color = scheme.onSurface,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     if (!summary.isNullOrBlank()) {
                         Text(
@@ -73,11 +70,11 @@ fun CollapsibleSection(
                     }
                 }
                 Icon(
-                    imageVector = if (expanded) Icons.Default.ArrowDropUp
-                    else Icons.Default.ArrowDropDown,
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp
+                    else Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
                     tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }

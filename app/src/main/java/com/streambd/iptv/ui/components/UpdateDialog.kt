@@ -9,16 +9,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.utils.GitHubRelease
 
-/**
- * Update prompt, built on [PremiumDialogScaffold].
- *
- * Signature unchanged, so `MainActivity` needs no edit.
- * NEW: on TV, "Update Now" receives focus automatically.
- */
 @Composable
 fun UpdateDialog(
     release: GitHubRelease,
@@ -50,16 +45,16 @@ fun UpdateDialog(
         ) {
             Text(
                 text = release.name.ifBlank { "StreamBD IPTV ${release.tag_name}" },
-                color = scheme.primary,
+                color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(12.dp))
             Text(
                 text = "What's new",
-                color = scheme.onSurfaceVariant,
+                color = scheme.onSurface,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(6.dp))
             Text(

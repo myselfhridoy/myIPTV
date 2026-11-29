@@ -5,10 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
 
-/** Title for a content row, with an optional "See all" style action. */
+/** Clean editorial title for a content row, with optional action link. */
 @Composable
 fun SectionHeader(
     title: String,
@@ -56,17 +56,16 @@ fun SectionHeader(
             AppButton(
                 text = actionText,
                 onClick = onActionClick,
-                style = AppButtonStyle.Text
+                style = AppButtonStyle.Text,
+                size = AppButtonSize.Compact
             )
         }
     }
 }
 
 /**
- * Top bar for inner screens. Pass [onBack] to show a back button, or [leading]
- * for any other leading control (e.g. a menu button) —
- * (give it [backFocusRequester] if the screen wants to drive focus).
- * Insets are not handled yet — that arrives with the edge-to-edge step.
+ * Seamless borderless header that merges into the obsidian canvas instead of
+ * drawing a heavy grey toolbar strip with a divider line.
  */
 @Composable
 fun AppTopBar(
@@ -74,18 +73,24 @@ fun AppTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     backFocusRequester: FocusRequester? = null,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = MaterialTheme.colorScheme.background,
     subtitle: String? = null,
     leading: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val d = AppTheme.dimens
+    val hasLeading = leading != null || onBack != null
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(containerColor)
-            .heightIn(min = 64.dp)
-            .padding(horizontal = d.spaceSm, vertical = d.spaceXs),
+            .heightIn(min = 58.dp)
+            .padding(
+                start = if (hasLeading) d.spaceSm else d.screenPaddingH,
+                end = d.spaceSm,
+                top = d.spaceSm,
+                bottom = d.spaceXs
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(d.spaceXs)
     ) {
@@ -98,14 +103,12 @@ fun AppTopBar(
                 onClick = onBack,
                 focusRequester = backFocusRequester
             )
-        } else {
-            Spacer(Modifier.width(d.spaceSm))
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 color = MaterialTheme.colorScheme.onBackground,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -122,5 +125,8 @@ fun AppTopBar(
             }
         }
         actions()
+        if (!hasLeading) {
+            Spacer(Modifier.width(d.spaceXs))
+        }
     }
 }

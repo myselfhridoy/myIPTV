@@ -1,6 +1,5 @@
 package com.streambd.iptv.ui.screens.live
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -42,18 +41,8 @@ import com.streambd.iptv.ui.components.PlayerIconButton
 import com.streambd.iptv.ui.components.PlayerProgress
 import com.streambd.iptv.ui.components.PlayerScrim
 import com.streambd.iptv.ui.components.PlayerTimeline
+import com.streambd.iptv.ui.theme.SemanticRating
 
-/**
- * Controls drawn over the live player. Pure UI: everything the user can do
- * is a callback, and all player state comes in as plain values.
- *
- * Looks:
- *  • TV                  — unchanged (big buttons on dark discs)
- *  • phone / tablet      — lighter: small plain icons, a soft disc only on Play
- *  • compact (portrait)  — NO back button / title (the system Back works and the
- *                          list below names the channel); only a few actions on
- *                          the right, centre controls, timeline.
- */
 @Composable
 internal fun LivePlayerOverlay(
     channelName: String,
@@ -80,19 +69,12 @@ internal fun LivePlayerOverlay(
     onSeekTo: (Long) -> Unit,
     onToggleMute: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Portrait player: the video area is small. */
     compact: Boolean = false,
-    /** Phones with the portrait player: show a fullscreen / exit-fullscreen button. */
     showFullscreenButton: Boolean = false,
     isFullscreen: Boolean = false,
     onToggleFullscreen: () -> Unit = {}
 ) {
-    val scheme = MaterialTheme.colorScheme
     val tv = LocalDeviceProfile.current.isTv
-
-    // Cutout insets only matter in fullscreen. In the portrait layout the system
-    // already places the video below the status bar, and applying them again made
-    // the controls jump around (extra top/left offset appearing and disappearing).
     val insetsModifier = if (compact) Modifier else Modifier.windowInsetsPadding(WindowInsets.displayCutout)
 
     Box(modifier = modifier) {
@@ -117,8 +99,8 @@ internal fun LivePlayerOverlay(
                     .then(if (compact) Modifier else Modifier.fillMaxWidth())
                     .then(insetsModifier)
                     .padding(
-                        horizontal = if (tv) 16.dp else if (compact) 6.dp else 12.dp,
-                        vertical = if (tv) 12.dp else if (compact) 4.dp else 8.dp
+                        horizontal = if (tv) 18.dp else if (compact) 6.dp else 14.dp,
+                        vertical = if (tv) 14.dp else if (compact) 4.dp else 10.dp
                     ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -134,7 +116,7 @@ internal fun LivePlayerOverlay(
                         color = Color.White,
                         style = if (tv) MaterialTheme.typography.titleMedium
                         else MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -148,13 +130,12 @@ internal fun LivePlayerOverlay(
                             icon = Icons.Default.PowerSettingsNew,
                             contentDescription = "Turn Off TV Mode",
                             onClick = onTurnOffTvMode,
-                            tint = scheme.primary
+                            tint = SemanticRating
                         )
                     }
                     if (hasSources) {
                         PlayerIconButton(Icons.Default.Dns, "Sources", onOpenSources)
                     }
-                    // Lock and aspect ratio only make sense in fullscreen.
                     if (!compact) {
                         PlayerIconButton(Icons.Default.Lock, "Lock", onLock)
                         PlayerIconButton(Icons.Default.AspectRatio, "Aspect Ratio", onCycleAspect)
@@ -183,8 +164,8 @@ internal fun LivePlayerOverlay(
                     icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = "Play/Pause",
                     onClick = onTogglePlay,
-                    size = if (tv) 68.dp else if (compact) 46.dp else 56.dp,
-                    iconSize = if (tv) 38.dp else if (compact) 26.dp else 32.dp,
+                    size = if (tv) 66.dp else if (compact) 46.dp else 56.dp,
+                    iconSize = if (tv) 36.dp else if (compact) 26.dp else 32.dp,
                     focusRequester = playPauseFocusRequester,
                     glass = true
                 )
@@ -198,8 +179,6 @@ internal fun LivePlayerOverlay(
             }
 
             // ── Bottom bar ──
-            // `progress` is read inside PlayerTimeline, so only the timeline
-            // recomposes while the position ticks.
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

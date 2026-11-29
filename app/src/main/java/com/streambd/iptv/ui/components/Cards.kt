@@ -1,12 +1,18 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -31,24 +38,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
+import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.PrimeGold
-import com.streambd.iptv.ui.theme.PrimeLive
+import com.streambd.iptv.ui.theme.FocusRingWhite
+import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.LogoPlateTint
+import com.streambd.iptv.ui.theme.LogoTileBase
+import com.streambd.iptv.ui.theme.LogoTileFocused
+import com.streambd.iptv.ui.theme.SemanticLive
+import com.streambd.iptv.ui.theme.SemanticRating
+import com.streambd.iptv.ui.theme.TextSecondary
 
 /**
- * Flat base colour for a logo tile (used as the FocusSurface container,
- * so focus animation still works).
+ * Target decode bounds for Coil so low-RAM TV boxes never decode full
+ * multi-megabyte bitmaps into tiny tiles.
  */
-private val LogoTileColor = Color(0xFFEDF1F5)
+enum class ImageSizeHint {
+    Auto,
+    Icon,      // team crests, category emblems
+    Logo,      // 16:9 channel logos
+    Poster,    // 2:3 movie/TV posters
+    Backdrop   // hero / details widescreen backdrops
+}
 
 /**
- * Radial "spotlight" gradient painted BEHIND the logo.
- * Gives solid-white logos (Sony, Star, etc.) a soft contour against the
- * otherwise flat grey tile — the same trick used by Prime Video on TV.
- * Skipped while the card is focused (surface is already white).
+ * Subtle neutral-matte center sheen behind transparent channel logos.
+ * Dark-room friendly (never glaring white), yet lifts dark monochrome marks
+ * enough to remain clearly legible against graphite surfaces.
  */
-private val LogoTileBrush = Brush.radialGradient(
-    colors = listOf(Color.White, Color(0xFFD9E2EC)),
+private val ChannelSheenBrush = Brush.radialGradient(
+    colors = listOf(LogoPlateTint, Color.Transparent),
     center = Offset.Unspecified
 )
 
@@ -65,6 +85,8 @@ fun ChannelCard(
     onFocused: (() -> Unit)? = null
 ) {
     val d = AppTheme.dimens
+    val reduceMotion = LocalDeviceProfile.current.reduceMotion
+
     Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
         FocusSurface(
             onClick = onClick,
@@ -72,37 +94,34 @@ fun ChannelCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f),
-            containerColor = LogoTileColor,
-            focusedContainerColor = Color.White,
-            restingBorderColor = Color.Black.copy(alpha = 0.08f),
-            ringColor = MaterialTheme.colorScheme.primary,
+            shape = MaterialTheme.shapes.medium,
+            containerColor = LogoTileBase,
+            focusedContainerColor = LogoTileFocused,
+            restingBorderColor = GraphiteHairline,
+            ringColor = FocusRingWhite,
             focusRequester = focusRequester,
             onFocused = onFocused
-        ) { focused ->
-            // Radial gradient behind the logo — subtle 3D pop.
-            // While focused the surface turns solid white; the gradient
-            // would just add noise there, so we skip it.
-            if (!focused) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(LogoTileBrush)
-                )
-            }
+        ) { _ ->
             RemoteImage(
                 url = logoUrl,
                 label = name,
                 contentScale = ContentScale.Fit,
                 describe = !showTitle,
+                sizeHint = ImageSizeHint.Logo,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(d.spaceMd)
+                    .then(
+                        if (!reduceMotion) {
+                            Modifier.drawBehind { drawRect(ChannelSheenBrush) }
+                        } else Modifier
+                    )
+                    .padding(horizontal = d.spaceMd, vertical = d.spaceSm + 2.dp)
             )
             if (isLive) {
                 LiveBadge(
                     Modifier
                         .align(Alignment.TopStart)
-                        .padding(d.spaceXs)
+                        .padding(d.spaceSm)
                 )
             }
         }
@@ -114,7 +133,7 @@ fun ChannelCard(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = d.spaceXs + 2.dp, start = 2.dp, end = 2.dp)
+                modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp)
             )
         }
     }
@@ -138,7 +157,11 @@ fun PosterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f),
+            shape = MaterialTheme.shapes.medium,
             containerColor = MaterialTheme.colorScheme.surface,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            restingBorderColor = GraphiteHairline,
+            ringColor = FocusRingWhite,
             focusRequester = focusRequester,
             onFocused = onFocused
         ) { _ ->
@@ -147,6 +170,8 @@ fun PosterCard(
                 label = title,
                 contentScale = ContentScale.Crop,
                 describe = false,
+                sizeHint = ImageSizeHint.Poster,
+                allowRgb565 = true,
                 modifier = Modifier.fillMaxSize()
             )
             if (!rating.isNullOrBlank()) {
@@ -154,7 +179,7 @@ fun PosterCard(
                     text = rating,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(d.spaceXs)
+                        .padding(6.dp)
                 )
             }
         }
@@ -165,7 +190,7 @@ fun PosterCard(
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = d.spaceXs + 2.dp, start = 2.dp, end = 2.dp)
+            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp)
         )
         if (!subtitle.isNullOrBlank()) {
             Text(
@@ -182,28 +207,40 @@ fun PosterCard(
 
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier) {
-    Text(
-        text = "LIVE",
-        color = Color.White,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
+    Row(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(PrimeLive)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    )
+            .clip(RoundedCornerShape(6.dp))
+            .background(SemanticLive)
+            .padding(horizontal = 7.dp, vertical = 2.5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = "LIVE",
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold
+        )
+    }
 }
 
 @Composable
 fun RatingBadge(text: String, modifier: Modifier = Modifier) {
     Text(
         text = "★ $text",
-        color = PrimeGold,
+        color = SemanticRating,
         style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color.Black.copy(alpha = 0.65f))
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xCC0A0A0C))
+            .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
@@ -214,27 +251,41 @@ fun RemoteImage(
     label: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
-    describe: Boolean = true
+    describe: Boolean = true,
+    sizeHint: ImageSizeHint = ImageSizeHint.Auto,
+    allowRgb565: Boolean = false
 ) {
     val context = LocalContext.current
+    val device = LocalDeviceProfile.current
     var failed by remember(url) { mutableStateOf(false) }
 
     if (url.isNullOrBlank() || failed) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Text(
                 text = initialsOf(label),
-                color = Color(0xFF3A4A5C),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                color = TextSecondary,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 maxLines = 1
             )
         }
     } else {
-        val request = remember(url, context) {
+        val lowEnd = device.isLowEndDevice
+        val request = remember(url, context, sizeHint, allowRgb565, lowEnd) {
             ImageRequest.Builder(context)
                 .data(url)
-                .crossfade(true)
+                .precision(Precision.INEXACT)
+                .allowRgb565(allowRgb565)
+                .apply {
+                    when (sizeHint) {
+                        ImageSizeHint.Icon -> size(128, 128)
+                        ImageSizeHint.Logo -> if (lowEnd) size(240, 136) else size(320, 180)
+                        ImageSizeHint.Poster -> if (lowEnd) size(240, 360) else size(340, 510)
+                        ImageSizeHint.Backdrop -> if (lowEnd) size(720, 405) else size(1080, 608)
+                        ImageSizeHint.Auto -> {}
+                    }
+                }
                 .build()
         }
         AsyncImage(

@@ -13,7 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +29,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -40,17 +40,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.GraphiteHairline
 
-/**
- * THE search input — every screen uses this one, so shape, colours and
- * behaviour are identical everywhere.
- *
- *  • Opens focused (keyboard on phones, a target for the remote on TV).
- *  • The keyboard's SEARCH key closes the keyboard, keeps the results and
- *    moves focus to the content below (the results), so the D-pad / user
- *    is free to pick one. A screen can replace this with [onSearch].
- *  • The close button is a real focusable button.
- */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AppSearchField(
@@ -93,7 +84,7 @@ fun AppSearchField(
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = null,
-                tint = scheme.primary
+                tint = scheme.onSurfaceVariant
             )
         },
         trailingIcon = {
@@ -105,14 +96,13 @@ fun AppSearchField(
             )
         },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = scheme.primary,
-            unfocusedBorderColor = scheme.outline,
+            focusedBorderColor = Color.White,
+            unfocusedBorderColor = GraphiteHairline,
             focusedTextColor = scheme.onSurface,
             unfocusedTextColor = scheme.onSurface,
-            cursorColor = scheme.primary,
-            // Darker than the header band → reads as an inset field.
-            focusedContainerColor = scheme.background,
-            unfocusedContainerColor = scheme.background
+            cursorColor = Color.White,
+            focusedContainerColor = scheme.surface,
+            unfocusedContainerColor = scheme.surface
         ),
         shape = MaterialTheme.shapes.medium,
         singleLine = true,
@@ -133,11 +123,6 @@ fun AppSearchField(
     )
 }
 
-/**
- * Header in "search mode": optional [leading] control (e.g. a back button)
- * + [AppSearchField]. Same band as [AppTopBar] / [SearchableTopBar], so the
- * header does not change look when search opens.
- */
 @Composable
 fun SearchHeader(
     query: String,
@@ -153,20 +138,23 @@ fun SearchHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(horizontal = d.spaceSm, vertical = d.spaceXs),
+                .heightIn(min = 58.dp)
+                .padding(
+                    start = if (leading != null) d.spaceSm else d.screenPaddingH,
+                    end = d.screenPaddingH,
+                    top = d.spaceSm,
+                    bottom = d.spaceSm
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leading != null) {
                 leading()
                 Spacer(Modifier.width(d.spaceXs))
-            } else {
-                Spacer(Modifier.width(d.spaceMd))
             }
             AppSearchField(
                 query = query,
@@ -177,19 +165,10 @@ fun SearchHeader(
                 onFocusChanged = onFocusChanged,
                 onSearch = onSearch
             )
-            Spacer(Modifier.width(d.spaceSm))
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
     }
 }
 
-/**
- * Top bar with an optional leading button (menu / back), a title and a
- * search button that swaps the title for the search field ([SearchHeader]).
- *
- *  • [showSearchButton] = false  → no search button
- *  • [keepNavigationWhileSearching] → keep the back button visible in search
- */
 @Composable
 fun SearchableTopBar(
     title: String,
@@ -236,47 +215,44 @@ fun SearchableTopBar(
         return
     }
 
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(scheme.surface)
+            .background(scheme.background)
+            .heightIn(min = 58.dp)
+            .padding(
+                start = if (navigationIcon != null) d.spaceSm else d.screenPaddingH,
+                end = d.spaceSm,
+                top = d.spaceSm,
+                bottom = d.spaceXs
+            ),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(horizontal = d.spaceSm, vertical = d.spaceXs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (navigationIcon != null) {
-                AppIconButton(
-                    icon = navigationIcon,
-                    contentDescription = navigationDescription,
-                    onClick = onNavigationClick
-                )
-                Spacer(Modifier.width(d.spaceXs))
-            } else {
-                Spacer(Modifier.width(d.spaceMd))
-            }
-            Text(
-                text = title,
-                color = scheme.onSurface,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() }
+        if (navigationIcon != null) {
+            AppIconButton(
+                icon = navigationIcon,
+                contentDescription = navigationDescription,
+                onClick = onNavigationClick
             )
-            if (showSearchButton) {
-                AppIconButton(
-                    icon = Icons.Default.Search,
-                    contentDescription = "Search",
-                    onClick = { onSearchActiveChange(true) }
-                )
-            }
+            Spacer(Modifier.width(d.spaceXs))
         }
-        HorizontalDivider(color = scheme.outline.copy(alpha = 0.4f))
+        Text(
+            text = title,
+            color = scheme.onBackground,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() }
+        )
+        if (showSearchButton) {
+            AppIconButton(
+                icon = Icons.Default.Search,
+                contentDescription = "Search",
+                onClick = { onSearchActiveChange(true) }
+            )
+        }
     }
 }

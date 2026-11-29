@@ -18,13 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,25 +40,35 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.GraphiteHairline
 
-// ── Shimmer ──────────────────────────────────────────────────
+// ── Skeleton / Shimmer ───────────────────────────────────────
 
-/** Animated loading sweep. Animation state is read only while drawing,
- *  so it never triggers recomposition. */
+/**
+ * Loading sweep painted strictly in the draw phase (zero recomposition).
+ * On low-RAM TV boxes (`reduceMotion`), renders a calm static graphite tile
+ * to avoid spawning multiple infinite GPU animations during list startup.
+ */
 fun Modifier.shimmer(): Modifier = composed {
+    val reduceMotion = LocalDeviceProfile.current.reduceMotion
+    val base = MaterialTheme.colorScheme.surface
+    if (reduceMotion) {
+        return@composed background(base)
+    }
+
+    val highlight = MaterialTheme.colorScheme.surfaceVariant
     val transition = rememberInfiniteTransition(label = "shimmer")
     val progress by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            animation = tween(durationMillis = 1300, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "shimmerProgress"
     )
-    val base = MaterialTheme.colorScheme.surface
-    val highlight = MaterialTheme.colorScheme.surfaceVariant
 
     drawBehind {
         val w = size.width.coerceAtLeast(1f)
@@ -78,19 +86,21 @@ fun Modifier.shimmer(): Modifier = composed {
 @Composable
 fun ShimmerBox(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.small
+    shape: Shape = MaterialTheme.shapes.medium
 ) {
-    Box(modifier = modifier
-        .clip(shape)
-        .shimmer())
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .shimmer()
+    )
 }
 
 @Composable
 fun ChannelCardSkeleton(modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         ShimmerBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-        Spacer(Modifier.height(AppTheme.dimens.spaceSm))
-        ShimmerBox(Modifier.fillMaxWidth(0.7f).height(12.dp), RoundedCornerShape(4.dp))
+        Spacer(Modifier.height(8.dp))
+        ShimmerBox(Modifier.fillMaxWidth(0.65f).height(12.dp), RoundedCornerShape(4.dp))
     }
 }
 
@@ -98,24 +108,13 @@ fun ChannelCardSkeleton(modifier: Modifier = Modifier) {
 fun PosterCardSkeleton(modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         ShimmerBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f))
-        Spacer(Modifier.height(AppTheme.dimens.spaceSm))
-        ShimmerBox(Modifier.fillMaxWidth(0.8f).height(12.dp), RoundedCornerShape(4.dp))
+        Spacer(Modifier.height(8.dp))
+        ShimmerBox(Modifier.fillMaxWidth(0.75f).height(12.dp), RoundedCornerShape(4.dp))
     }
 }
 
-// ── Full-area states ─────────────────────────────────────────
+// ── Empty & Error states (clean editorial, zero glowing halos) ──
 
-/**
- * Empty list / no results. If an [actionLabel] is given the button is
- * auto-focused on TV, so D-pad never starts on an empty screen.
- *
- * PREMIUM LOOK:
- *  • Icon sits inside a radial gradient "halo" (120dp) + circular badge
- *    (72dp) — feels like a proper empty state rather than a floating
- *    grey icon.
- *  • The halo + badge both use the primary brand colour, tying the
- *    screen back to the app's visual identity.
- */
 @Composable
 fun EmptyState(
     title: String,
@@ -127,6 +126,7 @@ fun EmptyState(
 ) {
     val d = AppTheme.dimens
     val scheme = MaterialTheme.colorScheme
+    val iconShape = RoundedCornerShape(14.dp)
 
     Column(
         modifier = modifier
@@ -135,48 +135,32 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // ── Halo + badge ──
         Box(
             modifier = Modifier
-                .size(120.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            scheme.primary.copy(alpha = 0.18f),
-                            scheme.primary.copy(alpha = 0.02f),
-                            androidx.compose.ui.graphics.Color.Transparent
-                        )
-                    ),
-                    CircleShape
-                ),
+                .size(56.dp)
+                .clip(iconShape)
+                .background(scheme.surface)
+                .border(1.dp, GraphiteHairline, iconShape),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .background(scheme.primary.copy(alpha = 0.12f), CircleShape)
-                    .border(1.5.dp, scheme.primary.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = scheme.primary.copy(alpha = 0.92f),
-                    modifier = Modifier.size(36.dp)
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(26.dp)
+            )
         }
 
         Spacer(Modifier.height(d.spaceLg))
         Text(
             text = title,
             color = scheme.onBackground,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center
         )
         if (!message.isNullOrBlank()) {
-            Spacer(Modifier.height(d.spaceXs))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = message,
                 color = scheme.onSurfaceVariant,
@@ -189,14 +173,13 @@ fun EmptyState(
             AppButton(
                 text = actionLabel,
                 onClick = onAction,
-                style = AppButtonStyle.Secondary,
+                style = AppButtonStyle.Primary,
                 modifier = Modifier.initialFocus()
             )
         }
     }
 }
 
-/** Failure with a Retry button (auto-focused on TV). */
 @Composable
 fun ErrorState(
     message: String,
@@ -207,6 +190,7 @@ fun ErrorState(
 ) {
     val d = AppTheme.dimens
     val scheme = MaterialTheme.colorScheme
+    val iconShape = RoundedCornerShape(14.dp)
 
     Column(
         modifier = modifier
@@ -215,47 +199,31 @@ fun ErrorState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // ── Red-tinted halo + badge for errors ──
         Box(
             modifier = Modifier
-                .size(120.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            scheme.error.copy(alpha = 0.18f),
-                            scheme.error.copy(alpha = 0.02f),
-                            androidx.compose.ui.graphics.Color.Transparent
-                        )
-                    ),
-                    CircleShape
-                ),
+                .size(56.dp)
+                .clip(iconShape)
+                .background(scheme.error.copy(alpha = 0.10f))
+                .border(1.dp, scheme.error.copy(alpha = 0.28f), iconShape),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .background(scheme.error.copy(alpha = 0.12f), CircleShape)
-                    .border(1.5.dp, scheme.error.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.ErrorOutline,
-                    contentDescription = null,
-                    tint = scheme.error.copy(alpha = 0.92f),
-                    modifier = Modifier.size(36.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.ErrorOutline,
+                contentDescription = null,
+                tint = scheme.error,
+                modifier = Modifier.size(26.dp)
+            )
         }
 
         Spacer(Modifier.height(d.spaceLg))
         Text(
             text = title,
             color = scheme.onBackground,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(d.spaceXs))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = message,
             color = scheme.onSurfaceVariant,

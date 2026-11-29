@@ -56,14 +56,6 @@ import com.streambd.iptv.ui.viewmodels.LiveEventsViewModel
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import kotlinx.coroutines.launch
 
-/**
- * Live Events: sport tabs, status chips and match cards.
- *
- * Behaviour is unchanged — same filters, same pull-to-refresh, same
- * stream → player hand-off (now one shared function instead of two
- * copies). The UI is rebuilt on shared components; wide screens show
- * the match cards in several columns.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveEventsScreen(
@@ -82,8 +74,8 @@ fun LiveEventsScreen(
     val d = AppTheme.dimens
     val scheme = MaterialTheme.colorScheme
 
-    val tileSize = when { isTv -> 64.dp; isCompact -> 48.dp; else -> 52.dp }
-    val tileIconSize = when { isTv -> 30.dp; isCompact -> 22.dp; else -> 24.dp }
+    val tileSize = when { isTv -> 44.dp; isCompact -> 38.dp; else -> 40.dp }
+    val tileIconSize = when { isTv -> 20.dp; isCompact -> 16.dp; else -> 18.dp }
 
     var selectedCategory by remember { mutableStateOf("All") }
     var selectedStatus by remember { mutableStateOf(EventStatus.All) }
@@ -92,7 +84,6 @@ fun LiveEventsScreen(
     var isSearchFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
-    // Event + its sources while the "Select Stream" dialog is open.
     var streamPicker by remember {
         mutableStateOf<Pair<SportzfyEvent, List<SportzfyStream>>?>(null)
     }
@@ -137,15 +128,11 @@ fun LiveEventsScreen(
         }
     }
 
-    // Same hand-off as before: build the Channel, give it to the player screen.
     val play: (SportzfyEvent, SportzfyStream, List<SportzfyStream>) -> Unit =
         { event, stream, all ->
             val channel = buildEventChannel(event, stream, all)
-            // The player's prev/next buttons must not wander into the LAST channel
-            // list that happened to be loaded: an event is a playlist of one …
             mainViewModel.setCurrentPlaylist(listOf(channel))
             mainViewModel.selectChannel(channel)
-            // … and the portrait player's list shows the other live events.
             mainViewModel.setPlayerListContext(
                 buildEventPlayerContext(events, event.id, eventsViewModel, mainViewModel)
             )
@@ -169,7 +156,6 @@ fun LiveEventsScreen(
             .nestedScroll(pullToRefreshState.nestedScrollConnection)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-
             SearchableTopBar(
                 title = "Live Events",
                 searchActive = isSearchActive,
@@ -177,20 +163,19 @@ fun LiveEventsScreen(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 searchPlaceholder = "Search teams or leagues…",
-                // TV: Back opens the drawer, so no hamburger.
                 navigationIcon = if (onMenuClick != null && !isTv) Icons.Default.Menu else null,
                 navigationDescription = "Menu",
                 onNavigationClick = { onMenuClick?.invoke() },
                 onSearchFieldFocusChanged = { isSearchFocused = it }
             )
 
-            // ── Sport tabs ──
+            // ── Sport pills ──
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .restoreFocus(),
-                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(d.spaceMd)
+                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 itemsIndexed(items = categories, key = { _, cat -> cat }) { _, cat ->
                     SportTab(
@@ -211,7 +196,7 @@ fun LiveEventsScreen(
                     .fillMaxWidth()
                     .restoreFocus(),
                 contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(d.spaceSm)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 EventStatus.entries.forEach { status ->
                     item(key = "chip_${status.name}") {
@@ -234,17 +219,17 @@ fun LiveEventsScreen(
                 filteredEvents.isEmpty() -> EmptyState(
                     title = if (selectedStatus == EventStatus.All) "No events right now"
                     else "No ${selectedStatus.label} events",
-                    message = "Try a different filter"
+                    message = "Try a different filter or pull to refresh"
                 )
 
                 else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 340.dp),
+                    columns = GridCells.Adaptive(minSize = 330.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = d.screenPaddingH,
                         end = d.screenPaddingH,
-                        top = 0.dp,
-                        bottom = 24.dp
+                        top = 4.dp,
+                        bottom = 28.dp
                     ),
                     horizontalArrangement = Arrangement.spacedBy(d.gridGap + 2.dp),
                     verticalArrangement = Arrangement.spacedBy(d.gridGap + 2.dp)
@@ -257,7 +242,6 @@ fun LiveEventsScreen(
                             event = event,
                             isTv = isTv,
                             isCompact = isCompact,
-                            // TV: first match takes focus automatically.
                             modifier = if (index == 0 && !isSearchActive) Modifier.initialFocus()
                             else Modifier,
                             onClick = { openEvent(event) }
@@ -313,12 +297,11 @@ fun LiveEventsScreen(
     }
 }
 
-/** Loading placeholder shaped like the match-card grid. */
 @Composable
 private fun EventsSkeleton() {
     val d = AppTheme.dimens
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 340.dp),
+        columns = GridCells.Adaptive(minSize = 330.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = d.spaceSm),
         horizontalArrangement = Arrangement.spacedBy(d.gridGap + 2.dp),
@@ -329,8 +312,8 @@ private fun EventsSkeleton() {
             ShimmerBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(128.dp),
-                shape = MaterialTheme.shapes.medium
+                    .height(136.dp),
+                shape = MaterialTheme.shapes.large
             )
         }
     }

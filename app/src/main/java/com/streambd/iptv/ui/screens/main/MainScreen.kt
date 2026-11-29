@@ -1,5 +1,6 @@
 package com.streambd.iptv.ui.screens.main
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -7,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -25,19 +27,12 @@ import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.utils.AnalyticsLogger
 import com.streambd.iptv.utils.PlayerPreferences
-import android.widget.Toast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * App home. Owns the state (selected tab, dialogs) and the menu actions,
- * then hands the layout to the right shell for this device:
- *
- *   NavigationStyle.BottomBar → MobileShell (phone)
- *   NavigationStyle.Rail      → MobileShell (tablet, side rail)
- *   NavigationStyle.Drawer    → TvShell     (TV / D-pad)
- *
- * Public signature is unchanged, so AppNavigation needs no edit.
+ * App home. Owns tab state, dialogs and menu actions, and preserves per-tab
+ * scroll/filter state across tab switches via [rememberSaveableStateHolder].
  */
 @Composable
 fun MainScreen(
@@ -50,8 +45,8 @@ fun MainScreen(
     val device = LocalDeviceProfile.current
     val actions = rememberAppActions()
     val scope = rememberCoroutineScope()
+    val tabStateHolder = rememberSaveableStateHolder()
 
-    // Saved as an Int (same as before) so restored state stays compatible.
     var selectedIndex by rememberSaveable { mutableStateOf(0) }
     val selectedTab = MainTab.fromIndex(selectedIndex)
 
@@ -63,7 +58,6 @@ fun MainScreen(
     val isTvModeEnabled by mainViewModel.isTvModeEnabled.collectAsState()
     var portraitPlayer by remember { mutableStateOf(PlayerPreferences.isPortraitPlayerEnabled(context)) }
 
-    // Safe TV mode toggle off — grace window for the async write.
     val turnOffTvMode: () -> Unit = {
         scope.launch {
             mainViewModel.toggleTvMode(false)
@@ -153,19 +147,20 @@ fun MainScreen(
 
     // ── Layout for this device ───────────────────────────────
     val tabContent: @Composable (openMenu: () -> Unit) -> Unit = { openMenu ->
-        MainTabContent(
-            tab = selectedTab,
-            mainViewModel = mainViewModel,
-            tmdbViewModel = tmdbViewModel,
-            navController = navController,
-            onMenuClick = openMenu
-        )
+        tabStateHolder.SaveableStateProvider(selectedTab.key) {
+            MainTabContent(
+                tab = selectedTab,
+                mainViewModel = mainViewModel,
+                tmdbViewModel = tmdbViewModel,
+                navController = navController,
+                onMenuClick = openMenu
+            )
+        }
     }
 
     when (device.navigationStyle) {
         NavigationStyle.Drawer -> TvShell(
             selectedTab = selectedTab,
-            // TV: one analytics event per drawer tap (as before).
             onTabSelected = { tab ->
                 logFeature(tab.key)
                 selectedIndex = tab.ordinal
@@ -180,7 +175,6 @@ fun MainScreen(
 
         NavigationStyle.BottomBar, NavigationStyle.Rail -> MobileShell(
             selectedTab = selectedTab,
-            // Phone/tablet: log only when the tab actually changes (as before).
             onTabSelected = { tab ->
                 if (tab != selectedTab) logFeature(tab.key)
                 selectedIndex = tab.ordinal
@@ -197,7 +191,6 @@ fun MainScreen(
     }
 }
 
-/** The four tab screens — one definition for every layout. */
 @Composable
 private fun MainTabContent(
     tab: MainTab,
