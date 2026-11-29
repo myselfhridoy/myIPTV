@@ -960,15 +960,16 @@ fun PlayerTimeline(
     liveStream: Boolean = false,
     commitOnRelease: Boolean = false
 ) {
-    val rawPos = progress.positionMs
-    val rawDur = progress.durationMs
-    val rawBuf = progress.bufferedMs
+    val rawPos = progress.position
+    val rawDur = progress.duration
+    val rawBuf = progress.buffered
     val tv = LocalDeviceProfile.current.isTv
 
     var previewMs by remember { mutableStateOf<Long?>(null) }
 
-    val hasTimeshift = liveStream && seekable && rawDur > 30_000L
-    val isLive = liveStream || !seekable || rawDur <= 0L
+    val isLiveHint = liveStream || progress.isLiveStream
+    val hasTimeshift = isLiveHint && seekable && rawDur > 30_000L
+    val isLive = isLiveHint || !seekable || rawDur <= 0L
 
     val windowStart = if (hasTimeshift) (rawDur - LIVE_WINDOW_MAX_MS).coerceAtLeast(0L) else 0L
     val displayPos = ((previewMs ?: rawPos) - windowStart).coerceAtLeast(0L)
@@ -1001,12 +1002,17 @@ fun PlayerTimeline(
                     positionMs = displayPos,
                     durationMs = displayDur,
                     bufferedMs = displayBuf,
-                    onSeekTo = { offsetMs -> onSeekTo(windowStart + offsetMs) },
+                    onSeekTo = { offsetMs ->
+                        val target = windowStart + offsetMs
+                        progress.overridePosition(target)
+                        onSeekTo(target)
+                    },
                     enabled = true,
                     activeColor = activeTrackColor,
                     commitOnRelease = commitOnRelease,
                     showThumb = true,
                     onScrubPreviewMs = { offset ->
+                        progress.holdPosition = offset != null
                         previewMs = offset?.let { windowStart + it }
                     },
                     modifier = Modifier.weight(1f)
@@ -1028,12 +1034,18 @@ fun PlayerTimeline(
                 positionMs = rawPos,
                 durationMs = rawDur,
                 bufferedMs = rawBuf,
-                onSeekTo = onSeekTo,
+                onSeekTo = { target ->
+                    progress.overridePosition(target)
+                    onSeekTo(target)
+                },
                 enabled = true,
                 activeColor = activeTrackColor,
                 commitOnRelease = commitOnRelease,
                 showThumb = true,
-                onScrubPreviewMs = { previewMs = it },
+                onScrubPreviewMs = { target ->
+                    progress.holdPosition = target != null
+                    previewMs = target
+                },
                 modifier = Modifier.weight(1f)
             )
         }

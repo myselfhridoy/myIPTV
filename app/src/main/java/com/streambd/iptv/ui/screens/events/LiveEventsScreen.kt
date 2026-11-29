@@ -6,49 +6,45 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sports
-import androidx.compose.material.icons.filled.SportsBasketball
-import androidx.compose.material.icons.filled.SportsCricket
-import androidx.compose.material.icons.filled.SportsHockey
-import androidx.compose.material.icons.filled.SportsMma
-import androidx.compose.material.icons.filled.SportsMotorsports
-import androidx.compose.material.icons.filled.SportsRugby
-import androidx.compose.material.icons.filled.SportsSoccer
-import androidx.compose.material.icons.filled.SportsTennis
-import androidx.compose.material.icons.filled.SportsVolleyball
-import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.streambd.iptv.data.models.SportzfyEvent
+import com.streambd.iptv.data.models.SportzfyStream
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.components.CategoryChip
 import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
@@ -59,29 +55,20 @@ import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.components.restoreFocus
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.GlassDockBackground
 import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.viewmodels.LiveEventsViewModel
 import com.streambd.iptv.ui.viewmodels.MainViewModel
-import com.streambd.iptv.ui.viewmodels.PlayerListContext
-import com.streambd.iptv.ui.viewmodels.PlayerListEntry
+import kotlinx.coroutines.launch
 
-private val FixedCategories = listOf("All", "Cricket", "Football")
-
-private fun sportIcon(name: String): ImageVector = when {
-    name.equals("All", true) -> Icons.Default.Tv
-    name.contains("cricket", true) -> Icons.Default.SportsCricket
-    name.contains("football", true) || name.contains("soccer", true) -> Icons.Default.SportsSoccer
-    name.contains("basketball", true) -> Icons.Default.SportsBasketball
-    name.contains("tennis", true) -> Icons.Default.SportsTennis
-    name.contains("ufc", true) || name.contains("mma", true) ||
-        name.contains("boxing", true) || name.contains("wwe", true) -> Icons.Default.SportsMma
-    name.contains("hockey", true) -> Icons.Default.SportsHockey
-    name.contains("motor", true) || name.contains("f1", true) -> Icons.Default.SportsMotorsports
-    name.contains("rugby", true) -> Icons.Default.SportsRugby
-    name.contains("volley", true) -> Icons.Default.SportsVolleyball
-    else -> Icons.Default.Sports
-}
-
+/**
+ * Pure Liquid Glass Live Events screen:
+ *  • Floating edge-to-edge top bar with circular glass menu + glass search pill
+ *  • Liquid Glass sport filter pills & status chips
+ *  • Featured Match Spotlight Hero card for the top live/upcoming fixture
+ *  • Adaptive match-card grid gliding cleanly beneath the floating glass dock
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveEventsScreen(
     eventsViewModel: LiveEventsViewModel,
@@ -91,60 +78,65 @@ fun LiveEventsScreen(
 ) {
     val events by eventsViewModel.events.collectAsState()
     val isLoading by eventsViewModel.isLoading.collectAsState()
-    val error by eventsViewModel.error.collectAsState()
-    val selectedEvent by eventsViewModel.selectedEvent.collectAsState()
-    val streams by eventsViewModel.streams.collectAsState()
-    val isLoadingStreams by eventsViewModel.isLoadingStreams.collectAsState()
-    val streamsError by eventsViewModel.streamsError.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
 
-    val context = LocalContext.current
     val device = LocalDeviceProfile.current
     val isTv = device.isTv
+    val isCompact = device.screenWidthDp < 400
     val d = AppTheme.dimens
+
+    var selectedCategory by remember { mutableStateOf("All") }
+    var selectedStatus by remember { mutableStateOf(EventStatus.All) }
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearchActive by remember { mutableStateOf(false) }
+    var isSearchFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
-    var selectedCategory by rememberSaveable { mutableStateOf("All") }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var isSearchActive by rememberSaveable { mutableStateOf(false) }
-    var isSearchFocused by remember { mutableStateOf(false) }
+    var streamPicker by remember {
+        mutableStateOf<Pair<SportzfyEvent, List<SportzfyStream>>?>(null)
+    }
 
-    LaunchedEffect(Unit) { eventsViewModel.ensureLoaded() }
+    val sportsCount = remember(events) {
+        val counts = mutableMapOf<String, Int>()
+        counts["All"] = events.size
+        events.forEach { e ->
+            val s = e.sport ?: "Other"
+            counts[s] = (counts[s] ?: 0) + 1
+        }
+        counts
+    }
 
     val categories = remember(events) {
-        val extras = events.mapNotNull { it.category?.trim()?.takeIf { c -> c.isNotEmpty() } }
-            .distinct()
-            .filter { c -> FixedCategories.none { it.equals(c, ignoreCase = true) } }
-            .sorted()
-        FixedCategories + extras
+        val preferred = listOf("All", "Cricket", "Football", "Motorsports", "Wrestling", "WWE")
+        val extras = sportsCount.keys.filter { it !in preferred }.sorted()
+        (preferred + extras).filter { it == "All" || sportsCount.containsKey(it) }
     }
 
-    val counts = remember(events, categories) {
-        categories.associateWith { cat ->
-            if (cat == "All") events.size
-            else events.count { it.category.equals(cat, ignoreCase = true) }
-        }
+    val statusCounts = remember(events) {
+        EventStatus.entries.associateWith { it.apply(events).size }
     }
 
-    val visibleEvents = remember(events, selectedCategory, searchQuery) {
-        events.filter { ev ->
-            val catOk = selectedCategory == "All" ||
-                ev.category.equals(selectedCategory, ignoreCase = true)
-            val qOk = searchQuery.isBlank() ||
-                ev.displayTitle.contains(searchQuery, ignoreCase = true) ||
-                ev.displaySubtitle.contains(searchQuery, ignoreCase = true) ||
-                (ev.category?.contains(searchQuery, ignoreCase = true) == true)
-            catOk && qOk
-        }
+    val filteredEvents = remember(events, selectedCategory, selectedStatus, searchQuery) {
+        filterEvents(events, selectedCategory, selectedStatus, searchQuery)
     }
 
-    // Highlight top live/featured match as a full-bleed Liquid Glass spotlight hero
-    val featuredEvent = remember(visibleEvents, searchQuery) {
-        if (searchQuery.isNotBlank() || visibleEvents.isEmpty()) null
-        else visibleEvents.firstOrNull { it.isLiveNow } ?: visibleEvents.first()
+    val showFeaturedHero = !isSearchActive && searchQuery.isBlank() &&
+        selectedStatus != EventStatus.Recent && filteredEvents.isNotEmpty()
+    val featuredEvent = remember(filteredEvents, showFeaturedHero) {
+        if (!showFeaturedHero) null
+        else filteredEvents.firstOrNull { it.is_live == 1 } ?: filteredEvents.firstOrNull()
     }
-    val gridEvents = remember(visibleEvents, featuredEvent) {
-        if (featuredEvent == null) visibleEvents
-        else visibleEvents.filterNot { it === featuredEvent }
+    val remainingEvents = remember(filteredEvents, featuredEvent) {
+        if (featuredEvent == null) filteredEvents
+        else filteredEvents.filterNot { it === featuredEvent }
+    }
+
+    val pullToRefreshState = rememberPullToRefreshState()
+    LaunchedEffect(pullToRefreshState.isRefreshing) {
+        if (pullToRefreshState.isRefreshing) eventsViewModel.fetchEvents()
+    }
+    LaunchedEffect(isLoading) {
+        if (!isLoading) pullToRefreshState.endRefresh()
     }
 
     BackHandler(enabled = isSearchActive) {
@@ -156,11 +148,33 @@ fun LiveEventsScreen(
         }
     }
 
+    val play: (SportzfyEvent, SportzfyStream, List<SportzfyStream>) -> Unit =
+        { event, stream, all ->
+            val channel = buildEventChannel(event, stream, all)
+            mainViewModel.setCurrentPlaylist(listOf(channel))
+            mainViewModel.selectChannel(channel)
+            mainViewModel.setPlayerListContext(
+                buildEventPlayerContext(events, event.id, eventsViewModel, mainViewModel)
+            )
+            navController.navigate(Routes.LIVE_PLAYER) { launchSingleTop = true }
+        }
+
+    val openEvent: (SportzfyEvent) -> Unit = { event ->
+        coroutineScope.launch {
+            val streams = eventsViewModel.getStreamsForEvent(event.id ?: "")
+            if (streams.isNotEmpty()) {
+                if (streams.size == 1) play(event, streams.first(), streams)
+                else streamPicker = event to streams
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianBackground)
-            .ambientStudioGlow(tint = Color(0x16FFFFFF))
+            .ambientStudioGlow(tint = Color(0x18FFFFFF))
+            .nestedScroll(pullToRefreshState.nestedScrollConnection)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             SearchableTopBar(
@@ -169,236 +183,146 @@ fun LiveEventsScreen(
                 onSearchActiveChange = { isSearchActive = it },
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
-                searchPlaceholder = "Search matches, teams…",
+                searchPlaceholder = "Search teams or leagues…",
                 navigationIcon = if (onMenuClick != null && !isTv) Icons.Default.Menu else null,
                 navigationDescription = "Menu",
                 onNavigationClick = { onMenuClick?.invoke() },
                 onSearchFieldFocusChanged = { isSearchFocused = it }
             )
 
+            // ── Sport filter pills ──
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .restoreFocus(),
                 contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (isTv) 12.dp else 8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                itemsIndexed(
-                    items = categories,
-                    key = { _, name -> "cat_$name" }
-                ) { _, cat ->
+                itemsIndexed(items = categories, key = { _, cat -> cat }) { _, cat ->
                     SportTab(
                         name = cat,
-                        count = counts[cat] ?: 0,
-                        icon = sportIcon(cat),
+                        count = sportsCount[cat] ?: 0,
+                        icon = if (cat == "All") Icons.Default.GridView else sportIcon(cat),
                         selected = selectedCategory == cat,
-                        tileSize = if (isTv) 52.dp else 44.dp,
-                        iconSize = if (isTv) 22.dp else 18.dp,
                         onClick = { selectedCategory = cat }
                     )
                 }
             }
 
-            when {
-                isLoading && events.isEmpty() -> EventsSkeleton()
-
-                error != null && events.isEmpty() -> EmptyState(
-                    title = "Couldn't load live events",
-                    message = error,
-                    actionLabel = "Retry",
-                    onAction = { eventsViewModel.loadEvents(force = true) }
-                )
-
-                visibleEvents.isEmpty() -> EmptyState(
-                    title = if (searchQuery.isNotBlank()) "No matches for \"$searchQuery\""
-                    else "No live events right now",
-                    message = if (selectedCategory != "All") "Try another sport category."
-                    else "Check back soon.",
-                    icon = if (searchQuery.isNotBlank()) Icons.Default.Search else Icons.Default.Tv,
-                    actionLabel = if (searchQuery.isBlank() && selectedCategory == "All") "Refresh" else null,
-                    onAction = if (searchQuery.isBlank() && selectedCategory == "All") {
-                        { eventsViewModel.loadEvents(force = true) }
-                    } else null
-                )
-
-                else -> {
-                    val minCell = when {
-                        isTv -> 320.dp
-                        device.isTablet -> 300.dp
-                        else -> 280.dp
-                    }
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = minCell),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = d.screenPaddingH,
-                            end = d.screenPaddingH,
-                            top = d.spaceSm,
-                            bottom = d.bottomBarClearance
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(d.gridGap),
-                        verticalArrangement = Arrangement.spacedBy(d.gridGap)
-                    ) {
-                        if (featuredEvent != null) {
-                            item(
-                                key = "featured_hero_${featuredEvent.id ?: featuredEvent.displayTitle}",
-                                span = { GridItemSpan(maxLineSpan) }
-                            ) {
-                                FeaturedMatchHero(
-                                    event = featuredEvent,
-                                    modifier = Modifier.initialFocus(),
-                                    onClick = { eventsViewModel.openEvent(featuredEvent) }
-                                )
-                            }
-                        }
-
-                        if (gridEvents.isNotEmpty() && featuredEvent != null) {
-                            item(
-                                key = "hdr_more_matches",
-                                span = { GridItemSpan(maxLineSpan) }
-                            ) {
-                                Text(
-                                    text = "All Matches",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(top = 6.dp)
-                                )
-                            }
-                        }
-
-                        itemsIndexed(
-                            items = gridEvents,
-                            key = { idx, ev -> "${ev.id ?: idx}_${ev.displayTitle}" }
-                        ) { idx, ev ->
-                            MatchCard(
-                                event = ev,
-                                modifier = if (idx == 0 && featuredEvent == null)
-                                    Modifier.initialFocus()
-                                else Modifier,
-                                onClick = { eventsViewModel.openEvent(ev) }
-                            )
-                        }
+            // ── Status filter pills ──
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .restoreFocus(),
+                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EventStatus.entries.forEach { status ->
+                    item(key = "chip_${status.name}") {
+                        CategoryChip(
+                            label = "${status.label} (${statusCounts[status] ?: 0})",
+                            selected = selectedStatus == status,
+                            icon = status.icon,
+                            onClick = { selectedStatus = status }
+                        )
                     }
                 }
             }
+
+            Spacer(Modifier.height(6.dp))
+
+            when {
+                isLoading -> EventsSkeleton()
+
+                filteredEvents.isEmpty() -> EmptyState(
+                    title = if (selectedStatus == EventStatus.All) "No events right now"
+                    else "No ${selectedStatus.label} events",
+                    message = "Pull down to refresh or try a different filter."
+                )
+
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 340.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = d.screenPaddingH,
+                        end = d.screenPaddingH,
+                        top = 4.dp,
+                        bottom = d.bottomBarClearance
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(d.gridGap),
+                    verticalArrangement = Arrangement.spacedBy(d.gridGap)
+                ) {
+                    if (featuredEvent != null) {
+                        item(
+                            key = "featured_${featuredEvent.id ?: featuredEvent.hashCode()}",
+                            span = { GridItemSpan(maxLineSpan) }
+                        ) {
+                            FeaturedMatchHero(
+                                event = featuredEvent,
+                                isTv = isTv,
+                                modifier = if (!isSearchActive) Modifier.initialFocus() else Modifier,
+                                onClick = { openEvent(featuredEvent) }
+                            )
+                        }
+                    }
+
+                    gridItemsIndexed(
+                        items = remainingEvents,
+                        key = { index, event -> "ev_${index}_${event.id ?: event.hashCode()}" }
+                    ) { index, event ->
+                        MatchCard(
+                            event = event,
+                            isTv = isTv,
+                            isCompact = isCompact,
+                            modifier = if (featuredEvent == null && index == 0 && !isSearchActive)
+                                Modifier.initialFocus() else Modifier,
+                            onClick = { openEvent(event) }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (pullToRefreshState.isRefreshing) {
+            PullToRefreshContainer(
+                state = pullToRefreshState,
+                modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = GlassDockBackground,
+                contentColor = Color.White
+            )
         }
     }
 
-    selectedEvent?.let { ev ->
-        val openStreamAt: (Int) -> Unit = { startIndex ->
-            val channels = streams.map { s -> eventsViewModel.toChannel(ev, s) }
-            val chosen = channels.getOrNull(startIndex)
-            if (chosen != null) {
-                val entries = streams.mapIndexed { i, s ->
-                    val label = s.name?.takeIf { it.isNotBlank() } ?: "Link ${i + 1}"
-                    val meta = listOfNotNull(
-                        s.quality?.takeIf { it.isNotBlank() },
-                        s.language?.takeIf { it.isNotBlank() }
-                    ).joinToString("  ·  ").ifBlank { null }
-                    PlayerListEntry(
-                        key = "stream_$i",
-                        title = label,
-                        subtitle = meta,
-                        logoUrl = ev.eventLogo ?: ev.team1Logo
-                    )
-                }
-                val startKey = entries[startIndex].key
-
-                fun buildContext(currentKey: String): PlayerListContext = PlayerListContext(
-                    heading = "Streams",
-                    entries = entries,
-                    currentKey = currentKey,
-                    onSelect = { entry ->
-                        val i = entries.indexOfFirst { it.key == entry.key }
-                        if (i >= 0) {
-                            mainViewModel.setPlayerListContext(buildContext(entry.key))
-                            mainViewModel.selectChannel(channels[i])
-                        }
-                    }
-                )
-
-                mainViewModel.setCurrentPlaylist(channels)
-                mainViewModel.setPlayerListContext(buildContext(startKey))
-                mainViewModel.selectChannel(chosen)
-                eventsViewModel.dismissStreams()
-                navController.navigate(Routes.LIVE_PLAYER) {
-                    launchSingleTop = true
-                }
-            }
-        }
-
-        val subtitle = ev.displaySubtitle.ifBlank { ev.category ?: "" }.ifBlank { null }
+    // ── Multi-source Liquid Glass picker ──
+    streamPicker?.let { (event, streams) ->
         PremiumDialogScaffold(
-            title = ev.displayTitle,
-            subtitle = subtitle,
-            onDismiss = { eventsViewModel.dismissStreams() }
+            title = "Select Stream",
+            subtitle = "${streams.size} source${if (streams.size > 1) "s" else ""}",
+            onDismiss = { streamPicker = null },
+            scrollContent = false
         ) {
-            when {
-                isLoadingStreams -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        repeat(3) {
-                            ShimmerBox(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(52.dp),
-                                shape = MaterialTheme.shapes.medium
-                            )
-                        }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                itemsIndexed(
+                    items = streams,
+                    key = { index, stream ->
+                        "s_${index}_${stream.label ?: ""}|${stream.stream_url ?: ""}"
                     }
-                }
-
-                streamsError != null -> {
-                    EmptyState(
-                        title = "Couldn't load streams",
-                        message = streamsError,
-                        actionLabel = "Retry",
-                        onAction = { eventsViewModel.openEvent(ev) }
-                    )
-                }
-
-                streams.isEmpty() -> {
-                    EmptyState(
-                        title = "No streams available",
-                        message = "Streams usually appear shortly before the match starts."
-                    )
-                }
-
-                else -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        streams.forEachIndexed { idx, stream ->
-                            val label = stream.name?.takeIf { it.isNotBlank() } ?: "Link ${idx + 1}"
-                            val meta = listOfNotNull(
-                                stream.quality?.takeIf { it.isNotBlank() },
-                                stream.language?.takeIf { it.isNotBlank() }
-                            ).joinToString("  ·  ").ifBlank { null }
-
-                            PremiumOptionRow(
-                                title = label,
-                                subtitle = meta,
-                                selected = false,
-                                modifier = if (idx == 0) Modifier.initialFocus() else Modifier,
-                                onClick = {
-                                    com.streambd.iptv.utils.AnalyticsLogger.logEventOpened(
-                                        context = context,
-                                        eventName = ev.displayTitle,
-                                        streamName = label
-                                    )
-                                    openStreamAt(idx)
-                                }
-                            )
+                ) { index, stream ->
+                    PremiumOptionRow(
+                        title = stream.label?.takeIf { !it.isNullOrBlank() } ?: "Source ${index + 1}",
+                        selected = false,
+                        modifier = if (index == 0) Modifier.initialFocus() else Modifier,
+                        onClick = {
+                            streamPicker = null
+                            play(event, stream, streams)
                         }
-                    }
+                    )
                 }
             }
         }
@@ -408,24 +332,28 @@ fun LiveEventsScreen(
 @Composable
 private fun EventsSkeleton() {
     val d = AppTheme.dimens
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = d.screenPaddingH, vertical = d.spaceSm),
-        verticalArrangement = Arrangement.spacedBy(d.gridGap)
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 340.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = d.spaceSm),
+        horizontalArrangement = Arrangement.spacedBy(d.gridGap),
+        verticalArrangement = Arrangement.spacedBy(d.gridGap),
+        userScrollEnabled = false
     ) {
-        ShimmerBox(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(190.dp),
-            shape = MaterialTheme.shapes.large
-        )
-        repeat(3) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             ShimmerBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(116.dp),
-                shape = MaterialTheme.shapes.medium
+                    .height(178.dp),
+                shape = RoundedCornerShape(24.dp)
+            )
+        }
+        items(4) {
+            ShimmerBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(126.dp),
+                shape = MaterialTheme.shapes.large
             )
         }
     }
