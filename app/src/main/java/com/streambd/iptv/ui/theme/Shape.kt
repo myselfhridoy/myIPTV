@@ -4,15 +4,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
-/**
- * Sculpted, modern radii (Apple TV / Google TV style):
- * crisp micro-badges (4dp), clean chips/buttons (8dp), cards (12dp),
- * dialogs & match cards (16dp), floating pills (24dp).
- */
+/** Sculpted Liquid Glass corner hierarchy. */
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small      = RoundedCornerShape(8.dp),
-    medium     = RoundedCornerShape(12.dp),
-    large      = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    extraSmall = RoundedCornerShape(8.dp),    // micro badges, LIVE & quality pills
+    small      = RoundedCornerShape(12.dp),   // rail items, inputs, compact tiles
+    medium     = RoundedCornerShape(16.dp),   // channel cards, posters, match cards
+    large      = RoundedCornerShape(22.dp),   // hero cards, spotlight banners, sheets
+    extraLarge = RoundedCornerShape(28.dp)    // floating dock, glass modals
 )

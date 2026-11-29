@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,9 +39,11 @@ import com.streambd.iptv.ui.components.CategoryTile
 import com.streambd.iptv.ui.components.ChannelCard
 import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.SearchableTopBar
+import com.streambd.iptv.ui.components.ambientStudioGlow
 import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import kotlinx.coroutines.delay
 
@@ -103,121 +107,125 @@ fun LiveTvScreen(
     }
 
     val cellMinWidth = when {
-        isTv -> 228.dp
-        device.isTablet -> 184.dp
-        else -> 150.dp
+        isTv -> 196.dp
+        device.isTablet -> 168.dp
+        else -> 148.dp
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(scheme.background)
+            .background(ObsidianBackground)
+            .ambientStudioGlow(tint = Color(0x16FFFFFF))
     ) {
-        SearchableTopBar(
-            title = "Live TV",
-            searchActive = isSearchActive,
-            onSearchActiveChange = { isSearchActive = it },
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            searchPlaceholder = "Search channels & categories…",
-            navigationIcon = if (onMenuClick != null && !isTv) Icons.Default.Menu else null,
-            navigationDescription = "Menu",
-            onNavigationClick = { onMenuClick?.invoke() },
-            showSearchButton = true,
-            onSearchFieldFocusChanged = { isSearchFocused = it }
-        )
-
-        AnimatedVisibility(visible = isSearchActive, enter = fadeIn(), exit = fadeOut()) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = d.screenPaddingH)
-                    .padding(bottom = d.spaceSm)
-            ) {
-                if (debouncedQuery.isNotBlank()) {
-                    Text(
-                        text = "${displayedCategories.size} categories, " +
-                            "${matchedChannels.size} channels for \"$debouncedQuery\"",
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                loadProgress?.let { (done, total) ->
-                    Text(
-                        text = "Indexing channels… $done/$total",
-                        color = scheme.onSurface,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
-
-        when {
-            isLoading -> CategoryGridSkeleton(minCellWidth = cellMinWidth)
-
-            displayedCategories.isEmpty() &&
-                matchedChannels.isEmpty() &&
-                debouncedQuery.isNotBlank() -> EmptyState(
-                title = "No results found",
-                message = "Nothing matches \"$debouncedQuery\"",
-                icon = Icons.Default.Search
+        Column(modifier = Modifier.fillMaxSize()) {
+            SearchableTopBar(
+                title = "Live TV",
+                searchActive = isSearchActive,
+                onSearchActiveChange = { isSearchActive = it },
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                searchPlaceholder = "Search channels & categories…",
+                navigationIcon = if (onMenuClick != null && !isTv) Icons.Default.Menu else null,
+                navigationDescription = "Menu",
+                onNavigationClick = { onMenuClick?.invoke() },
+                showSearchButton = true,
+                onSearchFieldFocusChanged = { isSearchFocused = it }
             )
 
-            else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = cellMinWidth),
-                contentPadding = PaddingValues(
-                    start = d.screenPaddingH,
-                    end = d.screenPaddingH,
-                    top = d.spaceSm,
-                    bottom = 28.dp
-                ),
-                horizontalArrangement = Arrangement.spacedBy(d.gridGap),
-                verticalArrangement = Arrangement.spacedBy(d.gridGap),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                if (debouncedQuery.isNotBlank() && displayedCategories.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "hdr_categories") {
-                        GridSectionTitle("Categories")
+            AnimatedVisibility(visible = isSearchActive, enter = fadeIn(), exit = fadeOut()) {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = d.screenPaddingH)
+                        .padding(bottom = d.spaceSm)
+                ) {
+                    if (debouncedQuery.isNotBlank()) {
+                        Text(
+                            text = "${displayedCategories.size} categories  ·  " +
+                                "${matchedChannels.size} channels for \"$debouncedQuery\"",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    loadProgress?.let { (done, total) ->
+                        Text(
+                            text = "Indexing channels… $done/$total",
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
+            }
 
-                itemsIndexed(
-                    items = displayedCategories,
-                    key = { index, category -> "cat_${index}_${category.name}" }
-                ) { index, category ->
-                    CategoryTile(
-                        name = category.name,
-                        logoUrl = category.logo,
-                        modifier = if (index == 0 && debouncedQuery.isBlank())
-                            Modifier.initialFocus()
-                        else Modifier,
-                        onClick = {
-                            viewModel.selectCategory(category)
-                            navController.navigate(Routes.LIVE_CATEGORY_CHANNELS) {
-                                launchSingleTop = true
-                            }
+            when {
+                isLoading -> CategoryGridSkeleton(minCellWidth = cellMinWidth)
+
+                displayedCategories.isEmpty() &&
+                    matchedChannels.isEmpty() &&
+                    debouncedQuery.isNotBlank() -> EmptyState(
+                    title = "No results found",
+                    message = "Nothing matches \"$debouncedQuery\"",
+                    icon = Icons.Default.Search
+                )
+
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = cellMinWidth),
+                    contentPadding = PaddingValues(
+                        start = d.screenPaddingH,
+                        end = d.screenPaddingH,
+                        top = d.spaceSm,
+                        bottom = d.bottomBarClearance
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(d.gridGap),
+                    verticalArrangement = Arrangement.spacedBy(d.gridGap),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (debouncedQuery.isNotBlank() && displayedCategories.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "hdr_categories") {
+                            GridSectionTitle("Categories")
                         }
-                    )
-                }
-
-                if (debouncedQuery.isNotBlank() && matchedChannels.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "hdr_channels") {
-                        GridSectionTitle("Channels")
                     }
+
                     itemsIndexed(
-                        items = matchedChannels,
-                        key = { index, channel -> "ch_${index}_${channel.name}|${channel.url}" }
-                    ) { _, channel ->
-                        ChannelCard(
-                            name = channel.name,
-                            logoUrl = channel.logo,
+                        items = displayedCategories,
+                        key = { index, category -> "cat_${index}_${category.name}" }
+                    ) { index, category ->
+                        CategoryTile(
+                            name = category.name,
+                            logoUrl = category.logo,
+                            channelCount = allChannelsMap[category.name]?.size,
+                            modifier = if (index == 0 && debouncedQuery.isBlank())
+                                Modifier.initialFocus()
+                            else Modifier,
                             onClick = {
-                                viewModel.setCurrentPlaylist(matchedChannels)
-                                viewModel.selectChannel(channel)
-                                navController.navigate(Routes.LIVE_PLAYER) {
+                                viewModel.selectCategory(category)
+                                navController.navigate(Routes.LIVE_CATEGORY_CHANNELS) {
                                     launchSingleTop = true
                                 }
                             }
                         )
+                    }
+
+                    if (debouncedQuery.isNotBlank() && matchedChannels.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "hdr_channels") {
+                            GridSectionTitle("Channels")
+                        }
+                        itemsIndexed(
+                            items = matchedChannels,
+                            key = { index, channel -> "ch_${index}_${channel.name}|${channel.url}" }
+                        ) { _, channel ->
+                            ChannelCard(
+                                name = channel.name,
+                                logoUrl = channel.logo,
+                                onClick = {
+                                    viewModel.setCurrentPlaylist(matchedChannels)
+                                    viewModel.selectChannel(channel)
+                                    navController.navigate(Routes.LIVE_PLAYER) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -229,9 +237,9 @@ fun LiveTvScreen(
 private fun GridSectionTitle(text: String) {
     Text(
         text = text,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = Color.White,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
     )
 }

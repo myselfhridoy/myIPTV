@@ -12,11 +12,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,9 +67,10 @@ import androidx.navigation.NavController
 import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppButton
-import com.streambd.iptv.ui.components.AppIconButton
-import com.streambd.iptv.ui.components.AppTopBar
 import com.streambd.iptv.ui.components.EmptyState
+import com.streambd.iptv.ui.components.GlassBadge
+import com.streambd.iptv.ui.components.GlassCircleButton
+import com.streambd.iptv.ui.components.GlassPillButton
 import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.PosterCard
 import com.streambd.iptv.ui.components.PosterCardSkeleton
@@ -77,6 +80,9 @@ import com.streambd.iptv.ui.components.SectionHeader
 import com.streambd.iptv.ui.components.ShimmerBox
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.ObsidianBackground
+import com.streambd.iptv.ui.theme.SemanticRating
+import com.streambd.iptv.ui.theme.TextSecondary
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -92,15 +98,14 @@ private fun TmdbMedia.ratingText(): String? =
     vote_average?.takeIf { it > 0 }?.let { String.format(Locale.US, "%.1f", it) }
 
 /**
- * Top-level VOD ("Media") screen.
+ * Apple TV+ Full-Bleed Liquid Glass VOD ("Media") screen.
  *
- * Hybrid rendering strategy:
- *  • Phones & tablets (`!isTv`) use true `LazyColumn` + `LazyRow` for
- *    silky 60–120fps scrolling with minimal memory footprint.
- *  • Android TV (`isTv`) keeps non-lazy `Column` + `Row` to stay 100% immune
- *    to Compose 1.6.x's `LazyLayoutBeyondBoundsModifierLocal` D-pad crash,
- *    while capping per-row cards on low-end boxes and using `w342` RGB_565
- *    downsampled posters (~75% less RAM on TX3 Mini / 1–2 GB TV boxes).
+ * • Full-bleed edge-to-edge hero art extending behind the transparent status bar
+ *   with floating Liquid Glass menu & search controls overlaid cleanly on top.
+ * • Phones/tablets run true LazyColumn + LazyRow scrolling smoothly under the
+ *   floating glass capsule dock.
+ * • Android TV keeps Compose 1.6.8 crash-proof non-lazy rows with low-end caps
+ *   and compact downsampled RGB_565 posters.
  */
 @Composable
 fun VodScreen(
@@ -133,12 +138,11 @@ fun VodScreen(
     val isMobilePortrait = !isTV && !device.isLandscape
 
     val cardWidth = when {
-        isMobilePortrait -> 118.dp
+        isMobilePortrait -> 122.dp
         isTV && device.screenHeightDp < 600 -> 144.dp
-        else -> 168.dp
+        else -> 166.dp
     }
 
-    // On low-RAM TV boxes using non-lazy rows, cap eager cards per row to 12.
     val tvRowCap = if (isTV && lowEnd) 12 else Int.MAX_VALUE
 
     val mediaRows = remember(
@@ -190,7 +194,7 @@ fun VodScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(ObsidianBackground)
     ) {
         when {
             showInitialSkeleton -> VodSkeleton(isMobilePortrait = isMobilePortrait, cardWidth = cardWidth)
@@ -235,7 +239,7 @@ fun VodScreen(
 }
 
 /* ═══════════════════════════════════════════════════════════════════
- * BROWSE MODE
+ * FULL-BLEED BROWSE MODE
  * ═══════════════════════════════════════════════════════════════════ */
 
 @Composable
@@ -251,51 +255,36 @@ private fun BrowseMode(
     firstCardRequester: FocusRequester,
     onClickItem: (TmdbMedia) -> Unit
 ) {
-    val menuLeading: (@Composable () -> Unit)? = if (onMenuClick != null && !isTv) {
-        { AppIconButton(Icons.Default.Menu, "Menu", onMenuClick) }
-    } else null
-
+    val d = AppTheme.dimens
     val heroItems = remember(mediaRows) {
         mediaRows.firstOrNull()?.list
-            ?.filter { !it.backdrop_path.isNullOrBlank() }
+            ?.filter { !it.backdrop_path.isNullOrBlank() || !it.poster_path.isNullOrBlank() }
             ?.take(5)
             ?: emptyList()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        AppTopBar(
-            title = "Media",
-            modifier = Modifier.focusGroup(),
-            leading = menuLeading,
-            actions = {
-                AppIconButton(
-                    icon = Icons.Default.Search,
-                    contentDescription = "Search",
-                    onClick = onSearchClick
-                )
-            }
-        )
-
+    Box(modifier = Modifier.fillMaxSize()) {
         if (!isTv) {
-            // Phones & tablets: true lazy feed for silky 60–120fps scrolling
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(bottom = 28.dp)
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = d.bottomBarClearance)
             ) {
                 if (heroItems.isNotEmpty()) {
                     item(key = "hero_banner") {
-                        HeroBanner(
+                        FullBleedHeroBanner(
                             items = heroItems,
-                            isCompact = isMobilePortrait,
+                            isMobilePortrait = isMobilePortrait,
                             isTv = false,
                             reduceMotion = reduceMotion,
                             screenHeightDp = screenHeightDp,
                             onFocusedScrollToTop = {},
                             onOpen = onClickItem
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(14.dp))
+                    }
+                } else {
+                    item(key = "top_spacer") {
+                        Spacer(Modifier.statusBarsPadding().height(64.dp))
                     }
                 }
 
@@ -307,24 +296,22 @@ private fun BrowseMode(
                         cardWidth = cardWidth,
                         onClick = onClickItem
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         } else {
-            // TV: crash-proof non-lazy tree with lean downsampled cards
             val scrollState = rememberScrollState()
             val scope = rememberCoroutineScope()
 
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                    .fillMaxSize()
                     .verticalScroll(scrollState)
             ) {
                 if (heroItems.isNotEmpty()) {
-                    HeroBanner(
+                    FullBleedHeroBanner(
                         items = heroItems,
-                        isCompact = false,
+                        isMobilePortrait = false,
                         isTv = true,
                         reduceMotion = reduceMotion,
                         screenHeightDp = screenHeightDp,
@@ -346,63 +333,102 @@ private fun BrowseMode(
                     Spacer(Modifier.height(20.dp))
                 }
 
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(36.dp))
             }
+        }
+
+        // Floating Liquid Glass top controls overlaid seamlessly over the hero
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .focusGroup()
+                .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (onMenuClick != null && !isTv) {
+                GlassCircleButton(
+                    icon = Icons.Default.Menu,
+                    contentDescription = "Menu",
+                    onClick = onMenuClick
+                )
+            } else {
+                Spacer(Modifier.width(1.dp))
+            }
+
+            GlassPillButton(
+                label = "Search",
+                icon = Icons.Default.Search,
+                onClick = onSearchClick
+            )
         }
     }
 }
 
 /**
- * Editorial Cinema Hero Banner:
- * single drawBehind gradient vignette (no stacked gradient overdraw),
- * quiet dash indicators, crisp white primary action button.
+ * Full-bleed Apple TV+ Hero Showcase:
+ * • Mobile Portrait: tall immersive poster showcase (440dp), centered lockup,
+ *   frosted glass metadata badges, pure white Watch Now pill CTA.
+ * • TV / Tablet: widescreen cinema backdrop, left-aligned lockup, overview & More Info pill.
  */
 @Composable
-private fun HeroBanner(
+private fun FullBleedHeroBanner(
     items: List<TmdbMedia>,
-    isCompact: Boolean,
+    isMobilePortrait: Boolean,
     isTv: Boolean,
     reduceMotion: Boolean,
     screenHeightDp: Int,
     onFocusedScrollToTop: () -> Unit,
     onOpen: (TmdbMedia) -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val d = AppTheme.dimens
-    val bg = scheme.background
+    val bg = ObsidianBackground
     var index by remember(items) { mutableStateOf(0) }
 
-    // Skip auto-cycling crossfade on low-end TV boxes to avoid periodic frame drops
     LaunchedEffect(items, reduceMotion) {
         if (items.size > 1 && !reduceMotion) {
             while (true) {
-                delay(8000)
+                delay(7500)
                 index = (index + 1) % items.size
             }
         }
     }
 
     val current = items[index.coerceIn(0, items.lastIndex)]
-    val backdropFor: (TmdbMedia) -> String = { media ->
-        if (reduceMotion || isCompact) media.backdropUrlCompact.ifEmpty { media.backdropUrl }
-        else media.backdropUrl
+    val heroImageFor: (TmdbMedia) -> String = { media ->
+        if (isMobilePortrait) {
+            media.posterUrl.ifEmpty { media.backdropUrlCompact }
+        } else if (reduceMotion) {
+            media.backdropUrlCompact.ifEmpty { media.backdropUrl }
+        } else {
+            media.backdropUrl.ifEmpty { media.posterUrl }
+        }
     }
 
-    val verticalScrim = remember(bg) {
+    val heroHeight = when {
+        isMobilePortrait -> (screenHeightDp * 0.56f).coerceIn(390f, 500f).dp
+        isTv -> (screenHeightDp * 0.48f).coerceIn(250f, 390f).dp
+        else -> (screenHeightDp * 0.48f).coerceIn(280f, 400f).dp
+    }
+
+    val topAndBottomScrim = remember(bg) {
         Brush.verticalGradient(
             colorStops = arrayOf(
-                0f to bg.copy(alpha = 0.12f),
-                0.48f to bg.copy(alpha = 0.35f),
+                0f to bg.copy(alpha = 0.56f),
+                0.22f to Color.Transparent,
+                0.52f to bg.copy(alpha = 0.28f),
                 0.82f to bg.copy(alpha = 0.88f),
                 1f to bg
             )
         )
     }
-    val horizontalScrim = remember(bg) {
+    val leftScrim = remember(bg) {
         Brush.horizontalGradient(
             colorStops = arrayOf(
-                0f to bg.copy(alpha = 0.86f),
-                0.55f to bg.copy(alpha = 0.25f),
+                0f to bg.copy(alpha = 0.88f),
+                0.55f to bg.copy(alpha = 0.24f),
                 1f to Color.Transparent
             )
         )
@@ -411,116 +437,153 @@ private fun HeroBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (isTv) Modifier.height((screenHeightDp * 0.44f).coerceIn(220f, 360f).dp)
-                else Modifier.aspectRatio(if (isCompact) 16f / 11f else 21f / 9f)
-            )
+            .height(heroHeight)
     ) {
+        val hint = if (isMobilePortrait) ImageSizeHint.Poster else ImageSizeHint.Backdrop
         if (reduceMotion) {
             RemoteImage(
-                url = backdropFor(current),
+                url = heroImageFor(current),
                 label = current.displayTitle,
                 contentScale = ContentScale.Crop,
                 describe = false,
-                sizeHint = ImageSizeHint.Backdrop,
+                sizeHint = hint,
                 allowRgb565 = true,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
             Crossfade(
                 targetState = current,
-                animationSpec = tween(500),
-                label = "heroBackdrop"
+                animationSpec = tween(550),
+                label = "heroArtwork"
             ) { media ->
                 RemoteImage(
-                    url = backdropFor(media),
+                    url = heroImageFor(media),
                     label = media.displayTitle,
                     contentScale = ContentScale.Crop,
                     describe = false,
-                    sizeHint = ImageSizeHint.Backdrop,
+                    sizeHint = hint,
                     allowRgb565 = true,
                     modifier = Modifier.fillMaxSize()
                 )
             }
         }
 
-        // Single-pass drawBehind vignette (avoids double composable overdraw)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    drawRect(verticalScrim)
-                    if (!isCompact) drawRect(horizontalScrim)
+                    drawRect(topAndBottomScrim)
+                    if (!isMobilePortrait) drawRect(leftScrim)
                 }
         )
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(if (isCompact) 1f else 0.58f)
-                .padding(horizontal = d.screenPaddingH, vertical = 14.dp)
-        ) {
-            val meta = listOfNotNull(
-                if (current.isMovie) "MOVIE" else "SERIES",
-                current.displayDate.take(4).takeIf { it.length == 4 },
-                current.ratingText()?.let { "★ $it" }
-            ).joinToString("  ·  ")
-
-            Text(
-                text = meta,
-                color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = current.displayTitle,
-                color = Color.White,
-                style = if (isCompact || isTv) MaterialTheme.typography.headlineSmall
-                else MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() }
-            )
-
-            if (!isCompact && !current.overview.isNullOrBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = current.overview,
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+        if (isMobilePortrait) {
+            // Centered Apple TV+ portrait lockup
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlassBadge(text = if (current.isMovie) "MOVIE" else "SERIES")
+                    current.displayDate.take(4).takeIf { it.length == 4 }?.let { year ->
+                        GlassBadge(text = year, tint = TextSecondary)
+                    }
+                    current.ratingText()?.let { r ->
+                        GlassBadge(text = "★ $r", tint = SemanticRating)
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    text = current.displayTitle,
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
+                )
+
+                Spacer(Modifier.height(14.dp))
+
                 AppButton(
-                    text = "More Info",
+                    text = "Watch Now",
                     onClick = { onOpen(current) },
-                    icon = Icons.Default.Info,
-                    modifier = Modifier.onFocusChanged { if (it.isFocused) onFocusedScrollToTop() }
+                    icon = Icons.Default.PlayArrow,
+                    modifier = Modifier.fillMaxWidth(0.72f)
                 )
 
                 if (items.size > 1 && !reduceMotion) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        items.indices.forEach { dotIdx ->
-                            Box(
-                                modifier = Modifier
-                                    .width(if (dotIdx == index) 18.dp else 6.dp)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(
-                                        if (dotIdx == index) Color.White
-                                        else Color.White.copy(alpha = 0.28f)
-                                    )
-                            )
-                        }
+                    Spacer(Modifier.height(14.dp))
+                    HeroDashIndicators(count = items.size, active = index)
+                }
+            }
+        } else {
+            // Left-aligned widescreen cinema lockup for TV & tablets
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth(0.56f)
+                    .padding(horizontal = d.screenPaddingH, vertical = 18.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlassBadge(text = if (current.isMovie) "MOVIE" else "SERIES")
+                    current.displayDate.take(4).takeIf { it.length == 4 }?.let { year ->
+                        GlassBadge(text = year, tint = TextSecondary)
+                    }
+                    current.ratingText()?.let { r ->
+                        GlassBadge(text = "★ $r", tint = SemanticRating)
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    text = current.displayTitle,
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
+                )
+
+                if (!current.overview.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = current.overview,
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    AppButton(
+                        text = "More Info",
+                        onClick = { onOpen(current) },
+                        icon = Icons.Default.Info,
+                        modifier = Modifier.onFocusChanged { if (it.isFocused) onFocusedScrollToTop() }
+                    )
+                    if (items.size > 1 && !reduceMotion) {
+                        HeroDashIndicators(count = items.size, active = index)
                     }
                 }
             }
@@ -528,8 +591,26 @@ private fun HeroBanner(
     }
 }
 
+@Composable
+private fun HeroDashIndicators(count: Int, active: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        for (i in 0 until count) {
+            Box(
+                modifier = Modifier
+                    .width(if (i == active) 20.dp else 6.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (i == active) Color.White
+                        else Color.White.copy(alpha = 0.28f)
+                    )
+            )
+        }
+    }
+}
+
 /* ═══════════════════════════════════════════════════════════════════
- * MEDIA SECTIONS (Lazy on Mobile/Tablet · Lean Non-Lazy on TV)
+ * MEDIA SECTIONS
  * ═══════════════════════════════════════════════════════════════════ */
 
 @Composable
@@ -653,7 +734,12 @@ private fun SearchMode(
                         .fillMaxWidth()
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = d.screenPaddingH, vertical = 8.dp)
+                        .padding(
+                            start = d.screenPaddingH,
+                            end = d.screenPaddingH,
+                            top = 8.dp,
+                            bottom = d.bottomBarClearance
+                        )
                 ) {
                     results.chunked(columns).forEachIndexed { rowIdx, rowItems ->
                         Row(
@@ -679,7 +765,6 @@ private fun SearchMode(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
 
@@ -712,18 +797,12 @@ private fun SearchMode(
 @Composable
 private fun VodSkeleton(isMobilePortrait: Boolean, cardWidth: Dp) {
     val d = AppTheme.dimens
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = if (isMobilePortrait) 16.dp else 20.dp)
-    ) {
-        // Hero placeholder
+    Column(modifier = Modifier.fillMaxSize()) {
         ShimmerBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = d.screenPaddingH)
-                .height(if (isMobilePortrait) 190.dp else 230.dp),
-            shape = MaterialTheme.shapes.large
+                .height(if (isMobilePortrait) 380.dp else 260.dp),
+            shape = RoundedCornerShape(0.dp)
         )
         Spacer(Modifier.height(20.dp))
         repeat(2) {
@@ -744,7 +823,7 @@ private fun SkeletonRow(isMobilePortrait: Boolean, cardWidth: Dp) {
                 .padding(horizontal = d.screenPaddingH, vertical = 6.dp)
                 .width(150.dp)
                 .height(18.dp),
-            shape = RoundedCornerShape(4.dp)
+            shape = RoundedCornerShape(6.dp)
         )
         Row(
             modifier = Modifier

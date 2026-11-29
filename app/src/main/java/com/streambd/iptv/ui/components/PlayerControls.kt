@@ -1,5 +1,10 @@
 package com.streambd.iptv.ui.components
 
+import android.content.Context
+import android.media.AudioManager
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,13 +15,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,12 +36,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BrightnessHigh
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -51,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,127 +82,566 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
-import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.GlassBorderBrush
+import com.streambd.iptv.ui.theme.GlassDockBackground
+import com.streambd.iptv.ui.theme.GlassFillBright
+import com.streambd.iptv.ui.theme.GlassFillSubtle
+import com.streambd.iptv.ui.theme.GlassOverlaySoft
+import com.streambd.iptv.ui.theme.GlassSurfaceSheen
 import com.streambd.iptv.ui.theme.GraphiteHairline
 import com.streambd.iptv.ui.theme.LogoTileBase
 import com.streambd.iptv.ui.theme.SemanticLive
 import com.streambd.iptv.ui.theme.SemanticRating
+import com.streambd.iptv.ui.theme.TextSecondary
+import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.math.roundToInt
 
-/** Fixed height of the whole timeline row. Never changes => nothing can jump. */
-private val TimelineRowHeight = 48.dp
-
+private val TimelineRowHeight = 44.dp
 private const val LIVE_WINDOW_MAX_MS = 10 * 60 * 1000L
 private const val LIVE_EDGE_TOLERANCE_MS = 30 * 1000L
 
+enum class PlayerGestureKind { Brightness, Volume }
+
+/**
+ * Fullscreen mobile vertical-swipe gesture handler:
+ *  • Left half vertical drag  → adjusts window screen brightness (5%–100%)
+ *  • Right half vertical drag → adjusts STREAM_MUSIC media volume (0%–100%)
+ *
+ * No-ops completely when [enabled] is false (portrait, locked, TV, PiP).
+ */
+fun Modifier.playerBrightnessVolumeGestures(
+    enabled: Boolean,
+    activity: ComponentActivity?,
+    context: Context,
+    onGestureUpdate: (kind: PlayerGestureKind?, level: Float) -> Unit
+): Modifier = if (!enabled) this else this.pointerInput(activity, context) {
+    var activeKind: PlayerGestureKind? = null
+    var level = 0.5f
+    var maxVol = 15
+    var lastAppliedVol = -1
+    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+    detectVerticalDragGestures(
+        onDragStart = { startOffset ->
+            val isLeft = startOffset.x < size.width * 0.5f
+            if (isLeft) {
+                activeKind = PlayerGestureKind.Brightness
+                val current = activity?.window?.attributes?.screenBrightness ?: -1f
+                level = if (current in 0f..1f) current else {
+                    runCatching {
+                        Settings.System.getInt(
+                            context.contentResolver,
+                            Settings.System.SCREEN_BRIGHTNESS
+                        ) / 255f
+                    }.getOrDefault(0.5f)
+                }.coerceIn(0.05f, 1f)
+            } else {
+                activeKind = PlayerGestureKind.Volume
+                maxVol = (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15)
+                    .coerceAtLeast(1)
+                val cur = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+                lastAppliedVol = cur
+                level = (cur.toFloat() / maxVol.toFloat()).coerceIn(0f, 1f)
+            }
+            onGestureUpdate(activeKind, level)
+        },
+        onVerticalDrag = { change, dragAmount ->
+            val kind = activeKind ?: return@detectVerticalDragGestures
+            change.consume()
+            val rangePx = (size.height.toFloat() * 0.68f).coerceAtLeast(180f)
+            val delta = -dragAmount / rangePx
+            when (kind) {
+                PlayerGestureKind.Brightness -> {
+                    level = (level + delta).coerceIn(0.05f, 1f)
+                    activity?.window?.let { window ->
+                        val lp = window.attributes
+                        lp.screenBrightness = level
+                        window.attributes = lp
+                    }
+                    onGestureUpdate(kind, level)
+                }
+                PlayerGestureKind.Volume -> {
+                    level = (level + delta).coerceIn(0f, 1f)
+                    val targetVol = (level * maxVol).roundToInt().coerceIn(0, maxVol)
+                    if (targetVol != lastAppliedVol) {
+                        runCatching {
+                            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                        }
+                        lastAppliedVol = targetVol
+                    }
+                    onGestureUpdate(kind, level)
+                }
+            }
+        },
+        onDragEnd = {
+            activeKind = null
+            onGestureUpdate(null, level)
+        },
+        onDragCancel = {
+            activeKind = null
+            onGestureUpdate(null, level)
+        }
+    )
+}
+
+/** Restores system automatic brightness when leaving the player. */
+fun resetPlayerBrightness(activity: ComponentActivity?) {
+    activity?.window?.let { window ->
+        val lp = window.attributes
+        if (lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = lp
+        }
+    }
+}
+
+/**
+ * Circular Liquid Glass transport / action button drawn over video.
+ */
 @Composable
 fun PlayerIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = Dp.Unspecified,
-    iconSize: Dp = Dp.Unspecified,
+    size: Dp = 44.dp,
+    iconSize: Dp = 22.dp,
     tint: Color = Color.White,
     focusRequester: FocusRequester? = null,
-    glass: Boolean? = null
+    glass: Boolean = false
 ) {
     val tv = LocalDeviceProfile.current.isTv
-    val buttonSize = if (size != Dp.Unspecified) size else if (tv) 44.dp else 40.dp
-    val glyphSize = if (iconSize != Dp.Unspecified) iconSize else if (tv) 23.dp else 22.dp
-    val showGlass = glass ?: tv
+    val showGlass = glass || tv
 
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.size(buttonSize),
+        modifier = modifier.size(size),
         shape = CircleShape,
-        containerColor = if (showGlass) Color(0x730A0A0C) else Color.Transparent,
+        containerColor = if (showGlass) GlassOverlaySoft else Color(0x52090A0E),
         focusedContainerColor = Color.White,
-        restingBorderColor = if (showGlass) Color.White.copy(alpha = 0.14f) else Color.Transparent,
-        focusScale = if (AppTheme.dimens.focusScale > 1f) 1.08f else 1f,
+        specularBorder = true,
         showRing = false,
+        focusScale = if (tv) 1.1f else 1f,
         focusRequester = focusRequester
     ) { focused ->
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (focused) Color(0xFF0A0A0C) else tint,
-            modifier = Modifier.size(glyphSize)
+            tint = if (focused) Color(0xFF050507) else tint,
+            modifier = Modifier.size(iconSize)
         )
     }
 }
 
+/**
+ * Labeled Liquid Glass action pill for the cinema player quick-action dock
+ * (e.g., Channels, Sources, Audio & Video, Aspect, Lock, PiP).
+ */
+@Composable
+fun PlayerGlassActionPill(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    focusRequester: FocusRequester? = null
+) {
+    val tv = LocalDeviceProfile.current.isTv
+    val pillShape = RoundedCornerShape(50)
+
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = pillShape,
+        containerColor = if (highlighted) Color.White else GlassOverlaySoft,
+        focusedContainerColor = Color.White,
+        specularBorder = !highlighted,
+        showRing = false,
+        focusScale = if (tv) 1.06f else 1f,
+        focusRequester = focusRequester
+    ) { focused ->
+        val fg = if (focused || highlighted) Color(0xFF050507) else Color.White
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** Single-pass cinema gradient vignette for top/bottom video control contrast. */
 @Composable
 fun PlayerScrim(modifier: Modifier = Modifier) {
+    val topBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xC4050507), Color(0x4D050507), Color.Transparent)
+        )
+    }
+    val bottomBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color(0x66050507), Color(0xDB050507))
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to Color.Black.copy(alpha = 0.72f),
-                        0.26f to Color.Black.copy(alpha = 0.08f),
-                        0.72f to Color.Black.copy(alpha = 0.08f),
-                        1f to Color.Black.copy(alpha = 0.82f)
-                    )
+            .drawBehind {
+                drawRect(
+                    brush = topBrush,
+                    topLeft = Offset.Zero,
+                    size = size.copy(height = size.height * 0.36f)
                 )
-            )
+                drawRect(
+                    brush = bottomBrush,
+                    topLeft = Offset(0f, size.height * 0.45f),
+                    size = size.copy(height = size.height * 0.55f)
+                )
+            }
     )
 }
 
+/**
+ * Floating Apple / Infuse vertical Liquid Glass Brightness & Volume HUD
+ * shown during left/right vertical swipe gestures on fullscreen mobile video.
+ */
+@Composable
+fun PlayerGestureHud(
+    kind: PlayerGestureKind,
+    level: Float,
+    modifier: Modifier = Modifier
+) {
+    val clamped = level.coerceIn(0f, 1f)
+    val percent = (clamped * 100).roundToInt()
+    val icon = when (kind) {
+        PlayerGestureKind.Brightness -> Icons.Default.BrightnessHigh
+        PlayerGestureKind.Volume ->
+            if (clamped <= 0.01f) Icons.AutoMirrored.Filled.VolumeOff
+            else Icons.AutoMirrored.Filled.VolumeUp
+    }
+    val hudShape = RoundedCornerShape(26.dp)
+
+    Column(
+        modifier = modifier
+            .clip(hudShape)
+            .background(GlassDockBackground)
+            .background(GlassSurfaceSheen)
+            .border(0.9.dp, GlassBorderBrush, hudShape)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp)
+        )
+        Box(
+            modifier = Modifier
+                .width(6.dp)
+                .height(92.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(clamped.coerceAtLeast(0.03f))
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White)
+            )
+        }
+        Text(
+            text = "$percent%",
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+/**
+ * Sleek Liquid Glass double-tap / D-pad seek indicator pill (`-10s` / `+10s`).
+ */
+@Composable
+fun PlayerSeekFeedbackPill(
+    text: String,
+    isForward: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(shape)
+            .background(GlassDockBackground)
+            .background(GlassSurfaceSheen)
+            .border(0.9.dp, GlassBorderBrush, shape)
+            .padding(horizontal = 22.dp, vertical = 14.dp)
+    ) {
+        Icon(
+            imageVector = if (isForward) Icons.Default.FastForward else Icons.Default.FastRewind,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(32.dp)
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = text,
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+/**
+ * Slide-in Liquid Glass Fullscreen Channel Switcher Drawer for Live TV.
+ * Works seamlessly with both touch and TV D-pad without pausing playback.
+ */
+@Composable
+fun FullscreenChannelDrawer(
+    heading: String,
+    entries: List<PlayerListEntry>,
+    currentKey: String,
+    onSelect: (PlayerListEntry) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isTv = LocalDeviceProfile.current.isTv
+    val drawerWidth = if (isTv) 360.dp else 304.dp
+    val drawerShape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp)
+
+    val currentIndex = remember(entries, currentKey) {
+        entries.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
+    }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = (currentIndex - 2).coerceAtLeast(0)
+    )
+    val selectedFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(entries.isNotEmpty(), isTv) {
+        if (isTv && entries.isNotEmpty()) {
+            delay(100)
+            runCatching { selectedFocusRequester.requestFocus() }
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // Tap outside drawer to dismiss
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.45f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+        )
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .width(drawerWidth)
+                .fillMaxHeight()
+                .clip(drawerShape)
+                .background(GlassDockBackground)
+                .background(GlassSurfaceSheen)
+                .border(0.95.dp, GlassBorderBrush, drawerShape)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = heading,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${entries.size} channel${if (entries.size == 1) "" else "s"}",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                GlassCircleButton(
+                    icon = Icons.Default.Close,
+                    contentDescription = "Close channels",
+                    onClick = onDismiss,
+                    size = 36.dp,
+                    iconSize = 18.dp
+                )
+            }
+
+            HorizontalDivider(thickness = 0.5.dp, color = GraphiteHairline)
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                itemsIndexed(
+                    items = entries,
+                    key = { index, e -> "drawer_${index}_${e.key}" }
+                ) { index, entry ->
+                    val isCurrent = entry.key == currentKey
+                    FocusSurface(
+                        onClick = { onSelect(entry) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        containerColor = if (isCurrent) GlassFillBright else GlassFillSubtle,
+                        focusedContainerColor = Color.White,
+                        specularBorder = isCurrent,
+                        showRing = false,
+                        focusScale = 1f,
+                        focusRequester = if (index == currentIndex) selectedFocusRequester else null,
+                        contentAlignment = Alignment.CenterStart,
+                        propagateMinConstraints = true
+                    ) { focused ->
+                        val fg = if (focused) Color(0xFF050507) else Color.White
+                        val sub = if (focused) Color(0xB3050507) else TextSecondary
+
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 48.dp, height = 32.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(LogoTileBase)
+                                    .padding(4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                RemoteImage(
+                                    url = entry.imageUrl,
+                                    label = entry.title,
+                                    contentScale = ContentScale.Fit,
+                                    describe = false,
+                                    sizeHint = ImageSizeHint.Icon,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = entry.title,
+                                    color = fg,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isCurrent || focused) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (!entry.subtitle.isNullOrBlank()) {
+                                    Text(
+                                        text = entry.subtitle,
+                                        color = sub,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (isCurrent) {
+                                Spacer(Modifier.width(8.dp))
+                                EqualizerBars(
+                                    color = fg,
+                                    barCount = 3,
+                                    barWidth = 2.5.dp,
+                                    maxHeight = 12.dp,
+                                    minHeight = 3.dp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Liquid Glass cinema error card. */
 @Composable
 fun PlaybackErrorPanel(
     message: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String = "Playback Error",
     hint: String? = null,
     cause: String? = null,
     compact: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
+    val cardShape = RoundedCornerShape(22.dp)
 
     if (compact) {
-        Row(
+        Column(
             modifier = modifier
-                .widthIn(max = 310.dp)
-                .background(Color(0xE6121216), MaterialTheme.shapes.medium)
-                .border(1.dp, GraphiteHairline, MaterialTheme.shapes.medium)
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 320.dp)
+                .clip(cardShape)
+                .background(GlassDockBackground)
+                .background(GlassSurfaceSheen)
+                .border(0.9.dp, GlassBorderBrush, cardShape)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = Icons.Default.ErrorOutline,
-                contentDescription = null,
-                tint = scheme.error,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Playback error",
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.ErrorOutline,
+                    contentDescription = null,
+                    tint = scheme.error,
+                    modifier = Modifier.size(18.dp)
                 )
-                if (message.isNotBlank()) {
-                    Text(
-                        text = message,
-                        color = Color.White.copy(alpha = 0.72f),
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = title,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = message,
+                color = TextSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(10.dp))
             AppButton(
                 text = "Retry",
                 onClick = onRetry,
-                size = AppButtonSize.Compact,
-                modifier = Modifier.initialFocus()
+                icon = Icons.Default.Refresh,
+                size = AppButtonSize.Compact
             )
         }
         return
@@ -187,9 +649,12 @@ fun PlaybackErrorPanel(
 
     Column(
         modifier = modifier
-            .widthIn(max = 420.dp)
-            .background(Color(0xEB121216), MaterialTheme.shapes.large)
-            .border(1.dp, Color.White.copy(alpha = 0.12f), MaterialTheme.shapes.large)
+            .padding(24.dp)
+            .widthIn(max = 460.dp)
+            .clip(cardShape)
+            .background(GlassDockBackground)
+            .background(GlassSurfaceSheen)
+            .border(0.9.dp, GlassBorderBrush, cardShape)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -199,43 +664,42 @@ fun PlaybackErrorPanel(
             tint = scheme.error,
             modifier = Modifier.size(40.dp)
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
-            text = "Playback Error",
+            text = title,
             color = Color.White,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = message,
-            color = Color.White.copy(alpha = 0.85f),
-            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.9f),
+            style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
         )
         if (!hint.isNullOrBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = hint,
                 color = SemanticRating,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center
             )
         }
         if (!cause.isNullOrBlank()) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
-                text = cause,
-                color = Color.White.copy(alpha = 0.6f),
-                style = MaterialTheme.typography.labelSmall,
+                text = "Cause: $cause",
+                color = TextSecondary,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 3
             )
         }
         Spacer(Modifier.height(18.dp))
         AppButton(
-            text = "Retry",
+            text = "Retry Stream",
             onClick = onRetry,
             icon = Icons.Default.Refresh,
             modifier = Modifier.initialFocus()
@@ -243,6 +707,7 @@ fun PlaybackErrorPanel(
     }
 }
 
+/** Frosted Liquid Glass channel zap info card. */
 @Composable
 fun ChannelInfoCard(
     name: String,
@@ -250,46 +715,50 @@ fun ChannelInfoCard(
     logoUrl: String?,
     modifier: Modifier = Modifier
 ) {
+    val cardShape = RoundedCornerShape(20.dp)
+
     Row(
         modifier = modifier
-            .background(Color(0xDE101014), MaterialTheme.shapes.large)
-            .border(1.dp, Color.White.copy(alpha = 0.12f), MaterialTheme.shapes.large)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .clip(cardShape)
+            .background(GlassDockBackground)
+            .background(GlassSurfaceSheen)
+            .border(0.9.dp, GlassBorderBrush, cardShape)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!logoUrl.isNullOrEmpty()) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(LogoTileBase)
-                    .padding(6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                RemoteImage(
-                    url = logoUrl,
-                    label = name,
-                    describe = false,
-                    sizeHint = ImageSizeHint.Icon,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(Modifier.width(14.dp))
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(LogoTileBase)
+                .border(0.7.dp, GlassBorderBrush, RoundedCornerShape(14.dp))
+                .padding(6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            RemoteImage(
+                url = logoUrl,
+                label = name,
+                contentScale = ContentScale.Fit,
+                describe = false,
+                sizeHint = ImageSizeHint.Icon,
+                modifier = Modifier.fillMaxSize()
+            )
         }
+        Spacer(Modifier.width(14.dp))
         Column {
             Text(
                 text = name,
                 color = Color.White,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (group.isNotEmpty()) {
+            if (group.isNotBlank()) {
                 Text(
                     text = group,
-                    color = Color.White.copy(alpha = 0.68f),
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -298,13 +767,18 @@ fun ChannelInfoCard(
     }
 }
 
+/** Liquid Glass TV remote digit input badge. */
 @Composable
 fun ChannelNumberBadge(text: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
-            .background(Color(0xE8101014), MaterialTheme.shapes.medium)
-            .border(1.dp, Color.White.copy(alpha = 0.25f), MaterialTheme.shapes.medium)
-            .padding(horizontal = 24.dp, vertical = 10.dp)
+            .clip(shape)
+            .background(GlassDockBackground)
+            .background(GlassSurfaceSheen)
+            .border(0.9.dp, GlassBorderBrush, shape)
+            .padding(horizontal = 22.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
@@ -315,133 +789,162 @@ fun ChannelNumberBadge(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Custom Canvas Seek Bar for crisp alignment and minimal graphite aesthetics.
- */
+/* ═══════════════════════════════════════════════════════════════════════════
+ * TIMELINE / SEEKBAR
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
 @Composable
 fun PlayerSeekBar(
-    fraction: Float,
-    bufferFraction: Float,
-    seekable: Boolean,
-    onValueChange: (Float) -> Unit,
-    onValueChangeFinished: () -> Unit,
+    positionMs: Long,
+    durationMs: Long,
+    bufferedMs: Long,
+    onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    showTooltip: Boolean = false,
-    tooltipText: String? = null
+    enabled: Boolean = true,
+    activeColor: Color = Color.White,
+    commitOnRelease: Boolean = false,
+    showThumb: Boolean = true,
+    onScrubPreviewMs: ((Long?) -> Unit)? = null
 ) {
-    val density = LocalDensity.current
-    val thumbRadius = 5.5.dp
-    val thumbRadiusPx = with(density) { thumbRadius.toPx() }
+    val safeDuration = durationMs.coerceAtLeast(1L)
+    val reduceMotion = LocalDeviceProfile.current.reduceMotion
+
+    var dragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableStateOf(0f) }
+
+    val rawFraction = if (dragging) dragFraction
+    else (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+
+    val animate = !dragging && !reduceMotion
+    val displayedFraction by animateFloatAsState(
+        targetValue = rawFraction,
+        animationSpec = if (animate) tween(250, easing = FastOutSlowInEasing) else snap(),
+        label = "seekBarFraction"
+    )
+    val bufferedFraction = (bufferedMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
 
     BoxWithConstraints(
-        modifier = modifier.height(TimelineRowHeight),
-        contentAlignment = Alignment.CenterStart
+        modifier = modifier
+            .height(TimelineRowHeight)
+            .then(
+                if (enabled && durationMs > 0L) {
+                    Modifier
+                        .pointerInput(durationMs, commitOnRelease) {
+                            detectTapGestures { offset ->
+                                val f = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                onSeekTo((f * durationMs).toLong())
+                            }
+                        }
+                        .pointerInput(durationMs, commitOnRelease) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { offset ->
+                                    dragging = true
+                                    dragFraction = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    onScrubPreviewMs?.invoke((dragFraction * durationMs).toLong())
+                                },
+                                onDragEnd = {
+                                    if (commitOnRelease) onSeekTo((dragFraction * durationMs).toLong())
+                                    dragging = false
+                                    onScrubPreviewMs?.invoke(null)
+                                },
+                                onDragCancel = {
+                                    dragging = false
+                                    onScrubPreviewMs?.invoke(null)
+                                },
+                                onHorizontalDrag = { change, _ ->
+                                    change.consume()
+                                    dragFraction =
+                                        (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    val target = (dragFraction * durationMs).toLong()
+                                    onScrubPreviewMs?.invoke(target)
+                                    if (!commitOnRelease) onSeekTo(target)
+                                }
+                            )
+                        }
+                } else Modifier
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        val barWidthPx = constraints.maxWidth
+        val trackHeight = if (dragging) 5.dp else 3.5.dp
+        val thumbRadius = if (dragging) 9.dp else 6.5.dp
+        val density = LocalDensity.current
+        val trackWidthPx = with(density) { maxWidth.toPx() }
 
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(TimelineRowHeight)
-                .then(
-                    if (seekable) {
-                        Modifier
-                            .pointerInput(Unit) {
-                                detectTapGestures { offset ->
-                                    val f = ((offset.x - thumbRadiusPx) / (size.width - 2 * thumbRadiusPx)).coerceIn(0f, 1f)
-                                    onValueChange(f)
-                                    onValueChangeFinished()
-                                }
-                            }
-                            .pointerInput(Unit) {
-                                detectHorizontalDragGestures(
-                                    onDragStart = { offset ->
-                                        val f = ((offset.x - thumbRadiusPx) / (size.width - 2 * thumbRadiusPx)).coerceIn(0f, 1f)
-                                        onValueChange(f)
-                                    },
-                                    onDragEnd = { onValueChangeFinished() },
-                                    onDragCancel = { onValueChangeFinished() }
-                                ) { change, _ ->
-                                    change.consume()
-                                    val f = ((change.position.x - thumbRadiusPx) / (size.width - 2 * thumbRadiusPx)).coerceIn(0f, 1f)
-                                    onValueChange(f)
-                                }
-                            }
-                    } else Modifier
-                )
+                .height(26.dp)
         ) {
-            val centerY = size.height / 2f
-            val trackHeightPx = 3.5.dp.toPx()
+            val y = size.height / 2f
+            val strokePx = trackHeight.toPx()
 
-            // 1. Background Track
             drawLine(
                 color = Color.White.copy(alpha = 0.22f),
-                start = Offset(thumbRadiusPx, centerY),
-                end = Offset(size.width - thumbRadiusPx, centerY),
-                strokeWidth = trackHeightPx,
+                start = Offset(0f, y),
+                end = Offset(size.width, y),
+                strokeWidth = strokePx,
                 cap = StrokeCap.Round
             )
-
-            // 2. Buffer Track
-            if (bufferFraction > 0f) {
-                val bufferX = thumbRadiusPx + (size.width - 2 * thumbRadiusPx) * bufferFraction.coerceIn(0f, 1f)
+            if (bufferedFraction > 0f) {
                 drawLine(
                     color = Color.White.copy(alpha = 0.44f),
-                    start = Offset(thumbRadiusPx, centerY),
-                    end = Offset(bufferX, centerY),
-                    strokeWidth = trackHeightPx,
+                    start = Offset(0f, y),
+                    end = Offset(size.width * bufferedFraction, y),
+                    strokeWidth = strokePx,
                     cap = StrokeCap.Round
                 )
             }
-
-            // 3. Active Track & Thumb (crisp white)
-            val progressX = thumbRadiusPx + (size.width - 2 * thumbRadiusPx) * fraction.coerceIn(0f, 1f)
-
-            if (fraction > 0f) {
+            val filledX = size.width * displayedFraction
+            if (displayedFraction > 0f) {
                 drawLine(
-                    color = Color.White,
-                    start = Offset(thumbRadiusPx, centerY),
-                    end = Offset(progressX, centerY),
-                    strokeWidth = trackHeightPx,
+                    color = activeColor,
+                    start = Offset(0f, y),
+                    end = Offset(filledX, y),
+                    strokeWidth = strokePx,
                     cap = StrokeCap.Round
                 )
             }
-
-            drawCircle(
-                color = Color.White,
-                radius = thumbRadiusPx,
-                center = Offset(progressX, centerY)
-            )
+            if (showThumb && enabled) {
+                if (dragging) {
+                    drawCircle(
+                        color = activeColor.copy(alpha = 0.26f),
+                        radius = thumbRadius.toPx() * 1.85f,
+                        center = Offset(filledX, y)
+                    )
+                }
+                drawCircle(
+                    color = activeColor,
+                    radius = thumbRadius.toPx(),
+                    center = Offset(filledX, y)
+                )
+            }
         }
 
-        // 4. Seek Tooltip
-        if (showTooltip && tooltipText != null && seekable && barWidthPx > 0) {
-            val trackWidth = barWidthPx - 2 * thumbRadiusPx
-            val thumbCenterX = thumbRadiusPx + fraction.coerceIn(0f, 1f) * trackWidth
-            val tooltipWidthPx = with(density) { 58.dp.toPx() }
-            val xOffset = (thumbCenterX - tooltipWidthPx / 2)
-                .coerceIn(0f, (barWidthPx - tooltipWidthPx).coerceAtLeast(0f))
-
+        if (dragging && durationMs > 0L) {
+            val previewMs = (dragFraction * durationMs).toLong()
+            val bubbleHalfPx = with(density) { 36.dp.toPx() }
+            val centerX = (trackWidthPx * dragFraction)
+                .coerceIn(bubbleHalfPx, (trackWidthPx - bubbleHalfPx).coerceAtLeast(bubbleHalfPx))
+            val bubbleShape = RoundedCornerShape(10.dp)
             Box(
                 modifier = Modifier
+                    .align(Alignment.TopStart)
                     .offset {
                         IntOffset(
-                            x = xOffset.toInt(),
-                            y = (-46).dp.roundToPx()
+                            x = (centerX - bubbleHalfPx).toInt(),
+                            y = (-34.dp.toPx()).toInt()
                         )
                     }
-                    .width(58.dp)
-                    .background(Color(0xEB101014), RoundedCornerShape(8.dp))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
-                    .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center
+                    .clip(bubbleShape)
+                    .background(GlassDockBackground)
+                    .border(0.8.dp, GlassBorderBrush, bubbleShape)
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = tooltipText,
+                    text = formatPlayerTime(previewMs),
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -454,186 +957,187 @@ fun PlayerTimeline(
     seekable: Boolean,
     onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    commitOnRelease: Boolean = false,
-    showLiveLabel: Boolean = false,
-    allowLiveSeek: Boolean = true
+    liveStream: Boolean = false,
+    commitOnRelease: Boolean = false
 ) {
-    val duration = progress.duration
-    val position = progress.position
-    val hasDuration = duration > 0L
+    val rawPos = progress.positionMs
+    val rawDur = progress.durationMs
+    val rawBuf = progress.bufferedMs
+    val tv = LocalDeviceProfile.current.isTv
 
-    val isLive = showLiveLabel && (
-        progress.isLiveStream ||
-            progress.isLive ||
-            !seekable ||
-            !hasDuration ||
-            duration < LIVE_WINDOW_MAX_MS
-        )
+    var previewMs by remember { mutableStateOf<Long?>(null) }
 
-    val timeKnown = hasDuration || position > 0L || isLive
-    val canSeek = seekable && hasDuration && (allowLiveSeek || !isLive)
+    val hasTimeshift = liveStream && seekable && rawDur > 30_000L
+    val isLive = liveStream || !seekable || rawDur <= 0L
 
-    val behindLiveMs =
-        if (isLive && hasDuration) (duration - position).coerceAtLeast(0L) else 0L
-    val atLiveEdge = isLive && (!hasDuration || behindLiveMs < LIVE_EDGE_TOLERANCE_MS)
+    val windowStart = if (hasTimeshift) (rawDur - LIVE_WINDOW_MAX_MS).coerceAtLeast(0L) else 0L
+    val displayPos = ((previewMs ?: rawPos) - windowStart).coerceAtLeast(0L)
+    val displayDur = if (hasTimeshift) (rawDur - windowStart).coerceAtLeast(1L) else rawDur
+    val displayBuf = (rawBuf - windowStart).coerceAtLeast(0L)
 
-    var dragging by remember { mutableStateOf(false) }
-    var dragFraction by remember { mutableStateOf(0f) }
+    val behindMs = (rawDur - (previewMs ?: rawPos)).coerceAtLeast(0L)
+    val atLiveEdge = behindMs <= LIVE_EDGE_TOLERANCE_MS
 
-    val rawPlaybackFraction =
-        if (hasDuration) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val rawBufferFraction =
-        if (hasDuration) (progress.buffered.toFloat() / duration).coerceIn(0f, 1f) else 0f
-
-    val reduceMotion = LocalDeviceProfile.current.reduceMotion
-    val animate = !dragging && !reduceMotion
-
-    val playbackFraction by animateFloatAsState(
-        targetValue = if (dragging) dragFraction else rawPlaybackFraction,
-        animationSpec = if (animate) tween(250, easing = FastOutSlowInEasing) else snap(),
-        label = "playbackFraction"
-    )
-    val bufferFraction by animateFloatAsState(
-        targetValue = rawBufferFraction,
-        animationSpec = if (!reduceMotion) tween(250, easing = FastOutSlowInEasing) else snap(),
-        label = "bufferFraction"
-    )
-
-    val shownPosition = if (dragging) (dragFraction * duration).toLong() else position
+    val activeTrackColor = if (isLive) SemanticLive else Color.White
 
     Row(
         modifier = modifier.height(TimelineRowHeight),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .width(64.dp)
-                .alpha(if (timeKnown) 1f else 0f),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isLive && !hasDuration) {
-                LiveLabel()
-            } else {
-                Text(
-                    text = formatPlayerTime(shownPosition),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1
-                )
-            }
+        if (!isLive) {
+            Text(
+                text = formatPlayerTime(previewMs ?: rawPos),
+                color = Color.White,
+                style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            Spacer(Modifier.width(10.dp))
         }
 
-        PlayerSeekBar(
-            fraction = playbackFraction,
-            bufferFraction = bufferFraction,
-            seekable = canSeek,
-            onValueChange = { value ->
-                if (commitOnRelease) {
-                    dragging = true
-                    progress.holdPosition = true
-                    dragFraction = value
-                } else {
-                    onSeekTo((value * duration).toLong())
-                }
-            },
-            onValueChangeFinished = {
-                if (commitOnRelease && dragging) {
-                    if (hasDuration) {
-                        val target = (dragFraction * duration).toLong()
-                        onSeekTo(target)
-                        progress.overridePosition(target)
-                    }
-                    dragging = false
-                    progress.holdPosition = false
-                }
-            },
-            showTooltip = dragging && hasDuration,
-            tooltipText = if (dragging && hasDuration) formatPlayerTime(shownPosition) else null,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp)
-        )
+        if (isLive) {
+            if (hasTimeshift) {
+                PlayerSeekBar(
+                    positionMs = displayPos,
+                    durationMs = displayDur,
+                    bufferedMs = displayBuf,
+                    onSeekTo = { offsetMs -> onSeekTo(windowStart + offsetMs) },
+                    enabled = true,
+                    activeColor = activeTrackColor,
+                    commitOnRelease = commitOnRelease,
+                    showThumb = true,
+                    onScrubPreviewMs = { offset ->
+                        previewMs = offset?.let { windowStart + it }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                PlayerSeekBar(
+                    positionMs = 1L,
+                    durationMs = 1L,
+                    bufferedMs = 1L,
+                    onSeekTo = {},
+                    enabled = false,
+                    activeColor = activeTrackColor,
+                    showThumb = false,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        } else {
+            PlayerSeekBar(
+                positionMs = rawPos,
+                durationMs = rawDur,
+                bufferedMs = rawBuf,
+                onSeekTo = onSeekTo,
+                enabled = true,
+                activeColor = activeTrackColor,
+                commitOnRelease = commitOnRelease,
+                showThumb = true,
+                onScrubPreviewMs = { previewMs = it },
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-        Box(
-            modifier = Modifier
-                .width(64.dp)
-                .alpha(if (timeKnown) 1f else 0f),
-            contentAlignment = Alignment.Center
-        ) {
-            when {
-                isLive && hasDuration -> {
-                    if (atLiveEdge) {
-                        LiveLabel()
-                    } else {
+        Spacer(Modifier.width(10.dp))
+
+        if (isLive) {
+            if (hasTimeshift && !atLiveEdge) {
+                Text(
+                    text = "-${formatPlayerTime(behindMs)}",
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                Spacer(Modifier.width(8.dp))
+                FocusSurface(
+                    onClick = { onSeekTo(rawDur) },
+                    shape = RoundedCornerShape(50),
+                    containerColor = GlassOverlaySoft,
+                    focusedContainerColor = Color.White,
+                    specularBorder = true,
+                    focusScale = 1.05f
+                ) { focused ->
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(SemanticLive)
+                        )
+                        Spacer(Modifier.width(5.dp))
                         Text(
-                            text = "-" + formatPlayerTime(behindLiveMs),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
+                            text = "LIVE",
+                            color = if (focused) Color(0xFF050507) else Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
-                isLive -> {
-                    Text(
-                        text = if (position > 0L) formatPlayerTime(position) else "--:--",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1
+            } else {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(SemanticLive.copy(alpha = 0.22f))
+                        .border(0.6.dp, SemanticLive.copy(alpha = 0.6f), RoundedCornerShape(50))
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(SemanticLive)
                     )
-                }
-                else -> {
+                    Spacer(Modifier.width(5.dp))
                     Text(
-                        text = formatPlayerTime(duration),
+                        text = "LIVE",
                         color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
+        } else {
+            Text(
+                text = formatPlayerTime(rawDur),
+                color = TextSecondary,
+                style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                maxLines = 1
+            )
         }
-    }
-}
-
-@Composable
-private fun LiveLabel() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(SemanticLive)
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = "LIVE",
-            color = Color.White,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1
-        )
     }
 }
 
 fun formatPlayerTime(ms: Long): String {
-    if (ms <= 0) return "00:00"
-    val totalSeconds = ms / 1000
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) String.format("%d:%02d:%02d", hours, minutes, seconds)
-    else String.format("%02d:%02d", minutes, seconds)
+    if (ms <= 0L) return "0:00"
+    val totalSec = ms / 1000L
+    val hours = totalSec / 3600L
+    val mins = (totalSec % 3600L) / 60L
+    val secs = totalSec % 60L
+    return if (hours > 0L) String.format("%d:%02d:%02d", hours, mins, secs)
+    else String.format("%d:%02d", mins, secs)
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+ * LOADING INDICATOR
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
 @Composable
-fun rememberLoadingElapsed(active: Boolean): Int {
+fun rememberLoadingElapsed(loading: Boolean): Int {
     var seconds by remember { mutableStateOf(0) }
-    LaunchedEffect(active) {
-        seconds = 0
-        if (active) {
-            while (isActive) {
-                delay(1000)
-                seconds++
-            }
+    LaunchedEffect(loading) {
+        if (!loading) {
+            seconds = 0
+            return@LaunchedEffect
+        }
+        val start = System.currentTimeMillis()
+        while (isActive) {
+            delay(1000)
+            seconds = ((System.currentTimeMillis() - start) / 1000L).toInt()
         }
     }
     return seconds
@@ -647,63 +1151,76 @@ fun PlayerLoadingIndicator(
     onRetry: (() -> Unit)? = null,
     forceHide: Boolean = false
 ) {
-    var show by remember { mutableStateOf(false) }
+    val tv = LocalDeviceProfile.current.isTv
+    var shown by remember { mutableStateOf(visible && !forceHide) }
+    var shownAt by remember { mutableStateOf(if (visible && !forceHide) System.currentTimeMillis() else 0L) }
+
     LaunchedEffect(visible, forceHide) {
         if (forceHide) {
-            show = false
-        } else if (visible) {
-            delay(200)
-            show = true
-        } else {
-            delay(150)
-            show = false
+            shown = false
+            return@LaunchedEffect
+        }
+        if (visible) {
+            if (!shown) {
+                delay(200)
+                shown = true
+                shownAt = System.currentTimeMillis()
+            }
+        } else if (shown) {
+            val remaining = 350L - (System.currentTimeMillis() - shownAt)
+            if (remaining > 0) delay(remaining)
+            shown = false
         }
     }
-    AnimatedVisibility(
-        visible = show,
-        modifier = modifier.fillMaxSize(),
-        enter = fadeIn(tween(140)),
-        exit = fadeOut(tween(180))
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(
-                color = Color.White,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(38.dp)
-            )
 
-            Column(
+    val capsuleShape = RoundedCornerShape(50)
+
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(tween(150)),
+        exit = fadeOut(tween(180)),
+        modifier = modifier
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Row(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .clip(capsuleShape)
+                    .background(GlassDockBackground)
+                    .background(GlassSurfaceSheen)
+                    .border(0.9.dp, GlassBorderBrush, capsuleShape)
+                    .padding(
+                        horizontal = if (subtitle != null) 18.dp else 14.dp,
+                        vertical = 12.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.2f),
+                    strokeWidth = if (tv) 3.dp else 2.5.dp,
+                    modifier = Modifier.size(if (tv) 30.dp else 24.dp)
+                )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         color = Color.White,
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .background(
-                                Color(0xCC0A0A0C),
-                                MaterialTheme.shapes.small
-                            )
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium
                     )
                 }
-                if (onRetry != null) {
-                    Spacer(Modifier.height(10.dp))
-                    AppButton(
-                        text = "Retry",
-                        onClick = onRetry,
-                        size = AppButtonSize.Compact,
-                        modifier = Modifier.initialFocus()
-                    )
-                }
+            }
+            if (onRetry != null) {
+                Spacer(Modifier.height(14.dp))
+                AppButton(
+                    text = "Retry",
+                    onClick = onRetry,
+                    icon = Icons.Default.Refresh,
+                    size = AppButtonSize.Compact
+                )
             }
         }
     }

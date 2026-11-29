@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -61,25 +62,27 @@ import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.navigation.AppMenuItem
 import com.streambd.iptv.ui.navigation.MainTab
 import com.streambd.iptv.ui.navigation.MenuSection
+import com.streambd.iptv.ui.theme.GlassBorderBrush
+import com.streambd.iptv.ui.theme.GlassDockBackground
+import com.streambd.iptv.ui.theme.GlassFillBright
+import com.streambd.iptv.ui.theme.GlassFillMedium
+import com.streambd.iptv.ui.theme.GlassSurfaceSheen
 import com.streambd.iptv.ui.theme.GraphiteHairline
-import com.streambd.iptv.ui.theme.GraphiteRail
+import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.theme.TextTertiary
 
 private val RailCollapsedWidth = 72.dp
-private val RailExpandedWidth = 228.dp
+private val RailExpandedWidth = 232.dp
+private val RailOuterMargin = 12.dp
+private val ContentStartInset = RailCollapsedWidth + RailOuterMargin
+private val TvRailShape = RoundedCornerShape(24.dp)
 
 /**
- * Modern Collapsible Left Side Rail shell for Android TV & TV boxes
- * (Netflix / YouTube TV / Apple TV style).
+ * Floating Liquid Glass Collapsible Left Navigation Rail for Android TV
+ * (Apple TV / tvOS / Netflix style).
  *
- * Performance & D-pad architecture:
- *  • Content stays pinned at a fixed `start = 68.dp` inset — expanding the
- *    rail NEVER triggers content relayout or grid column recalculation,
- *    keeping even 1–2 GB RAM TX3 Mini boxes silky-smooth.
- *  • Pressing D-pad Left from the leftmost card naturally moves focus into
- *    the rail and expands labels; pressing D-pad Right returns to content.
- *  • Pressing Back from content jumps focus to the active tab in the rail;
- *    pressing Back again within 2 s (or while focused via Back) prompts Exit.
+ * Zero-relayout architecture: content stays pinned at `ContentStartInset`,
+ * so expanding the rail overlays smoothly with zero grid reflow on weak TV boxes.
  */
 @Composable
 fun TvShell(
@@ -89,7 +92,6 @@ fun TvShell(
     onExitRequested: () -> Unit,
     content: @Composable (openMenu: () -> Unit) -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val reduceMotion = LocalDeviceProfile.current.reduceMotion
     val focusManager = LocalFocusManager.current
 
@@ -135,31 +137,29 @@ fun TvShell(
         animateDpAsState(
             targetValue = targetWidth,
             animationSpec = tween(durationMillis = 150),
-            label = "tvRailWidth"
+            label = "tvGlassRailWidth"
         ).value
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(scheme.background)
+            .background(ObsidianBackground)
     ) {
-        // ── Content pane (fixed start margin → zero relayout when rail expands) ──
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = RailCollapsedWidth)
+                .padding(start = ContentStartInset)
         ) {
             content(focusRail)
         }
 
-        // ── Subtle backdrop dim while rail is expanded ──
         if (railExpanded) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(1f)
-                    .background(Color.Black.copy(alpha = 0.48f))
+                    .background(Color.Black.copy(alpha = 0.56f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -167,14 +167,18 @@ fun TvShell(
             )
         }
 
-        // ── Collapsible Left Side Rail ──
-        Row(
+        // Floating Liquid Glass Collapsible Rail
+        Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()
+                .padding(start = RailOuterMargin, top = 14.dp, bottom = 14.dp)
                 .width(railWidth)
                 .zIndex(2f)
-                .background(GraphiteRail)
+                .clip(TvRailShape)
+                .background(GlassDockBackground)
+                .then(if (!reduceMotion) Modifier.background(GlassSurfaceSheen) else Modifier)
+                .border(0.9.dp, GlassBorderBrush, TvRailShape)
                 .onFocusChanged { state ->
                     railExpanded = state.hasFocus
                     if (!state.hasFocus) openedViaBack = false
@@ -192,18 +196,15 @@ fun TvShell(
         ) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
+                    .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = 20.dp),
+                    .padding(vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                // Brand mark
                 TvRailHeader(expanded = railExpanded)
 
                 Spacer(Modifier.height(14.dp))
 
-                // Main content tabs
                 MainTab.entries.forEach { tab ->
                     TvRailItem(
                         icon = if (tab == selectedTab) tab.selectedIcon else tab.unselectedIcon,
@@ -227,7 +228,6 @@ fun TvShell(
                 )
                 Spacer(Modifier.height(10.dp))
 
-                // Utility & session items
                 AppMenuItem.TvDrawer.forEach { item ->
                     if (item.section == MenuSection.Session) {
                         Spacer(Modifier.height(8.dp))
@@ -254,14 +254,6 @@ fun TvShell(
                     )
                 }
             }
-
-            // Whisper-thin right edge separator
-            Box(
-                modifier = Modifier
-                    .width(0.5.dp)
-                    .fillMaxHeight()
-                    .background(GraphiteHairline)
-            )
         }
     }
 }
@@ -271,14 +263,15 @@ private fun TvRailHeader(expanded: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.White.copy(alpha = 0.10f)),
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(GlassFillMedium)
+                .border(0.75.dp, GlassBorderBrush, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -321,6 +314,7 @@ private fun TvRailItem(
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val pillShape = RoundedCornerShape(14.dp)
 
     Row(
         modifier = Modifier
@@ -328,7 +322,6 @@ private fun TvRailItem(
             .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Minimal active indicator bar on the left edge
         Box(
             modifier = Modifier
                 .width(3.dp)
@@ -345,9 +338,10 @@ private fun TvRailItem(
                 .focusProperties {
                     left = FocusRequester.Cancel
                 },
-            shape = MaterialTheme.shapes.small,
-            containerColor = if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent,
+            shape = pillShape,
+            containerColor = if (selected) GlassFillBright else Color.Transparent,
             focusedContainerColor = Color.White,
+            specularBorder = selected,
             showRing = false,
             focusScale = 1f,
             focusRequester = focusRequester,

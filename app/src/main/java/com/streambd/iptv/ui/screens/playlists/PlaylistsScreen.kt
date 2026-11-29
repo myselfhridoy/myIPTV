@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,16 +64,22 @@ import com.streambd.iptv.ui.components.AppTopBar
 import com.streambd.iptv.ui.components.CollapsibleSection
 import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.FocusSurface
+import com.streambd.iptv.ui.components.GlassCircleButton
 import com.streambd.iptv.ui.components.HeaderEditor
 import com.streambd.iptv.ui.components.PremiumButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
+import com.streambd.iptv.ui.components.ambientStudioGlow
 import com.streambd.iptv.ui.components.entriesToHeaders
 import com.streambd.iptv.ui.components.headersToEntries
 import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.components.rememberIsTv
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.GraphiteHairline
-import com.streambd.iptv.ui.theme.LogoPlateTint
+import com.streambd.iptv.ui.theme.GlassBorderBrush
+import com.streambd.iptv.ui.theme.GlassFillMedium
+import com.streambd.iptv.ui.theme.GlassFillSubtle
+import com.streambd.iptv.ui.theme.LogoTileBase
+import com.streambd.iptv.ui.theme.LogoTileFocused
+import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.viewmodels.PlaylistViewModel
 import com.streambd.iptv.utils.PlaylistSpec
 import java.net.URLEncoder
@@ -88,70 +95,74 @@ fun PlaylistsScreen(
     var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
 
     val d = AppTheme.dimens
-    val scheme = MaterialTheme.colorScheme
 
     val openAddDialog = {
         playlistToEdit = null
         showDialog = true
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(scheme.background)
+            .background(ObsidianBackground)
+            .ambientStudioGlow(tint = Color(0x16FFFFFF))
     ) {
-        AppTopBar(
-            title = "Playlists",
-            onBack = { navController.popBackStack() }
-        ) {
-            AppIconButton(
-                icon = Icons.Filled.Add,
-                contentDescription = "Add playlist",
-                onClick = openAddDialog
-            )
-        }
-
-        if (playlists.isEmpty()) {
-            EmptyState(
-                title = "No playlists added yet",
-                message = "Add an M3U playlist URL or local file to get started.",
-                icon = Icons.Filled.PlaylistPlay,
-                actionLabel = "Add playlist",
-                onAction = openAddDialog
-            )
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 330.dp),
-                contentPadding = PaddingValues(
-                    start = d.screenPaddingH,
-                    end = d.screenPaddingH,
-                    top = d.spaceSm,
-                    bottom = 28.dp
-                ),
-                horizontalArrangement = Arrangement.spacedBy(d.gridGap),
-                verticalArrangement = Arrangement.spacedBy(d.gridGap),
-                modifier = Modifier.fillMaxSize()
+        Column(modifier = Modifier.fillMaxSize()) {
+            AppTopBar(
+                title = "Playlists",
+                onBack = { navController.popBackStack() }
             ) {
-                itemsIndexed(
-                    items = playlists,
-                    key = { index, playlist -> "pl_${index}_${playlist.id}" }
-                ) { index, playlist ->
-                    PlaylistCard(
-                        playlist = playlist,
-                        modifier = if (index == 0) Modifier.initialFocus() else Modifier,
-                        onClick = {
-                            val target = playlist.url ?: playlist.filePath ?: ""
-                            val encodedUrl = URLEncoder.encode(target, "UTF-8")
-                            navController.navigate(
-                                "playlist_channels/${playlist.title}/$encodedUrl"
-                            )
-                        },
-                        onEdit = {
-                            playlistToEdit = playlist
-                            showDialog = true
-                        },
-                        onDelete = { playlistToDelete = playlist }
-                    )
+                GlassCircleButton(
+                    icon = Icons.Filled.Add,
+                    contentDescription = "Add playlist",
+                    onClick = openAddDialog
+                )
+            }
+
+            if (playlists.isEmpty()) {
+                EmptyState(
+                    title = "No playlists added yet",
+                    message = "Add an M3U playlist URL or local file to get started.",
+                    icon = Icons.Filled.PlaylistPlay,
+                    actionLabel = "Add playlist",
+                    onAction = openAddDialog
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 330.dp),
+                    contentPadding = PaddingValues(
+                        start = d.screenPaddingH,
+                        end = d.screenPaddingH,
+                        top = d.spaceSm,
+                        bottom = 32.dp
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(d.gridGap),
+                    verticalArrangement = Arrangement.spacedBy(d.gridGap),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding()
+                ) {
+                    itemsIndexed(
+                        items = playlists,
+                        key = { index, playlist -> "pl_${index}_${playlist.id}" }
+                    ) { index, playlist ->
+                        PlaylistCard(
+                            playlist = playlist,
+                            modifier = if (index == 0) Modifier.initialFocus() else Modifier,
+                            onClick = {
+                                val target = playlist.url ?: playlist.filePath ?: ""
+                                val encodedUrl = URLEncoder.encode(target, "UTF-8")
+                                navController.navigate(
+                                    "playlist_channels/${playlist.title}/$encodedUrl"
+                                )
+                            },
+                            onEdit = {
+                                playlistToEdit = playlist
+                                showDialog = true
+                            },
+                            onDelete = { playlistToDelete = playlist }
+                        )
+                    }
                 }
             }
         }
@@ -214,22 +225,24 @@ fun PlaylistCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        containerColor = scheme.surface,
-        focusedContainerColor = scheme.surfaceVariant,
-        restingBorderColor = GraphiteHairline,
+        containerColor = LogoTileBase,
+        focusedContainerColor = LogoTileFocused,
+        specularBorder = true,
+        glassSheen = true,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { focused ->
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (focused) Color.White.copy(alpha = 0.14f) else LogoPlateTint),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(if (focused) GlassFillMedium else GlassFillSubtle)
+                    .border(0.75.dp, GlassBorderBrush, RoundedCornerShape(13.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -339,7 +352,7 @@ fun PlaylistDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             AppTextField(
@@ -378,7 +391,7 @@ fun PlaylistDialog(
                     AppButton(
                         text = "Choose a file instead",
                         onClick = openPicker,
-                        style = AppButtonStyle.Text,
+                        style = AppButtonStyle.Secondary,
                         size = AppButtonSize.Compact,
                         icon = Icons.Default.FolderOpen
                     )
@@ -412,7 +425,7 @@ private fun LocalFileRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, GraphiteHairline, MaterialTheme.shapes.medium)
+            .border(0.85.dp, GlassBorderBrush, MaterialTheme.shapes.medium)
             .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -426,7 +439,7 @@ private fun LocalFileRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,
-                color = scheme.onSurface,
+                color = Color.White,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,

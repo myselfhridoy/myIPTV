@@ -3,6 +3,7 @@ package com.streambd.iptv.ui.components
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,12 +23,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.GlassFillSubtle
+import com.streambd.iptv.ui.theme.GlassOverlayDark
 
 @Composable
 fun AppTextField(
@@ -35,139 +37,104 @@ fun AppTextField(
     onValueChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
+    placeholder: String? = null,
     singleLine: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
-    imeAction: ImeAction = ImeAction.Next,
+    imeAction: ImeAction = ImeAction.Default,
     onDone: (() -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
-    tvButtonMode: Boolean = true
-) {
-    if (tvButtonMode && rememberIsTv()) {
-        TvTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = label,
-            modifier = modifier,
-            keyboardType = keyboardType,
-            imeAction = imeAction,
-            onDone = onDone,
-            trailingIcon = trailingIcon
-        )
-        return
-    }
-
-    val scheme = MaterialTheme.colorScheme
-    val focusManager = LocalFocusManager.current
-
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = singleLine,
-        trailingIcon = trailingIcon,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-        keyboardActions = KeyboardActions(
-            onDone = {
-                if (onDone != null) onDone() else focusManager.clearFocus()
-            }
-        ),
-        shape = MaterialTheme.shapes.medium,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = scheme.onSurface,
-            unfocusedTextColor = scheme.onSurface,
-            focusedBorderColor = Color.White,
-            unfocusedBorderColor = scheme.outline,
-            focusedLabelColor = Color.White,
-            unfocusedLabelColor = scheme.onSurfaceVariant,
-            cursorColor = Color.White,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent
-        ),
-        modifier = modifier
-    )
-}
-
-@Composable
-private fun TvTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    modifier: Modifier,
-    keyboardType: KeyboardType,
-    imeAction: ImeAction,
-    onDone: (() -> Unit)?,
-    trailingIcon: (@Composable () -> Unit)?
+    tvTwoStep: Boolean = true
 ) {
     val scheme = MaterialTheme.colorScheme
-    var isEditing by remember { mutableStateOf(false) }
-    val editFocusRequester = remember { FocusRequester() }
+    val isTv = rememberIsTv()
+    var editingOnTv by remember { mutableStateOf(false) }
 
-    if (isEditing) {
-        var hadFocus by remember { mutableStateOf(false) }
-        AppTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = label,
-            keyboardType = keyboardType,
-            imeAction = imeAction,
-            onDone = onDone,
-            trailingIcon = trailingIcon,
-            tvButtonMode = false,
-            modifier = modifier
-                .fillMaxWidth()
-                .focusRequester(editFocusRequester)
-                .onFocusChanged { state ->
-                    if (state.isFocused) {
-                        hadFocus = true
-                    } else if (hadFocus) {
-                        hadFocus = false
-                        isEditing = false
-                    }
-                }
-        )
-        LaunchedEffect(Unit) {
-            try { editFocusRequester.requestFocus() } catch (_: Exception) {}
-        }
-    } else {
+    if (isTv && tvTwoStep && !editingOnTv) {
         FocusSurface(
-            onClick = { isEditing = true },
+            onClick = { editingOnTv = true },
             modifier = modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
-            containerColor = scheme.surface,
+            containerColor = GlassFillSubtle,
             focusedContainerColor = scheme.surfaceVariant,
-            restingBorderColor = GraphiteHairline,
+            specularBorder = true,
             focusScale = 1f,
             contentAlignment = Alignment.CenterStart,
             propagateMinConstraints = true
         ) { _ ->
             Row(
-                modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = label,
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    } else {
-                        Text(
-                            text = label,
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        Text(
-                            text = value,
-                            color = scheme.onSurface,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = label,
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = value.ifEmpty { placeholder ?: "Press OK to enter" },
+                        color = if (value.isNotEmpty()) Color.White else scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = if (singleLine) 1 else 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                trailingIcon?.invoke()
+                if (trailingIcon != null) trailingIcon()
             }
         }
+        return
     }
+
+    val fieldFocus = remember { FocusRequester() }
+    var hadFocus by remember { mutableStateOf(false) }
+    if (isTv && editingOnTv) {
+        LaunchedEffect(Unit) { runCatching { fieldFocus.requestFocus() } }
+    }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it, color = scheme.onSurfaceVariant) } },
+        trailingIcon = trailingIcon,
+        singleLine = singleLine,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            imeAction = if (isTv && imeAction == ImeAction.Default) ImeAction.Done else imeAction
+        ),
+        keyboardActions = KeyboardActions(
+            onDone = {
+                editingOnTv = false
+                onDone?.invoke()
+            }
+        ),
+        shape = MaterialTheme.shapes.medium,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Color.White,
+            unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+            focusedLabelColor = Color.White,
+            unfocusedLabelColor = scheme.onSurfaceVariant,
+            focusedContainerColor = GlassOverlayDark,
+            unfocusedContainerColor = GlassFillSubtle,
+            cursorColor = Color.White,
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (isTv && editingOnTv) Modifier
+                    .focusRequester(fieldFocus)
+                    .onFocusChanged {
+                        if (it.isFocused) hadFocus = true
+                        else if (hadFocus) editingOnTv = false
+                    }
+                else Modifier
+            )
+    )
 }

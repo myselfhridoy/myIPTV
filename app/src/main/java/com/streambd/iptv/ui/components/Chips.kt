@@ -1,5 +1,6 @@
 package com.streambd.iptv.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -22,16 +23,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.GlassOverlaySoft
 
 private val ChipPillShape = RoundedCornerShape(50)
 
-/**
- * Modern pill filter chip:
- *  • Selected   → crisp white pill with obsidian ink (high-contrast monochrome)
- *  • Unselected → quiet dark graphite pill with whisper hairline
- */
+/** Liquid Glass filter pill (luminous white when selected, frosted glass when idle). */
 @Composable
 fun CategoryChip(
     label: String,
@@ -39,11 +35,9 @@ fun CategoryChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    focusRequester: FocusRequester? = null,
-    onFocused: (() -> Unit)? = null
+    focusRequester: FocusRequester? = null
 ) {
     val scheme = MaterialTheme.colorScheme
-    val d = AppTheme.dimens
 
     FocusSurface(
         onClick = onClick,
@@ -51,35 +45,31 @@ fun CategoryChip(
             .defaultMinSize(minHeight = 36.dp)
             .semantics { this.selected = selected },
         shape = ChipPillShape,
-        containerColor = if (selected) scheme.primary else scheme.surface,
-        focusedContainerColor = if (selected) Color.White else scheme.surfaceVariant,
-        restingBorderColor = if (selected) Color.Transparent else GraphiteHairline,
-        focusScale = if (d.focusScale > 1f) 1.03f else 1f,
+        containerColor = if (selected) Color.White else GlassOverlaySoft,
+        focusedContainerColor = Color.White,
+        specularBorder = !selected,
+        focusScale = 1.04f,
         role = Role.Tab,
-        focusRequester = focusRequester,
-        onFocused = onFocused
+        focusRequester = focusRequester
     ) { focused ->
-        val contentColor = when {
-            selected -> scheme.onPrimary
-            focused -> Color.White
-            else -> scheme.onSurfaceVariant
-        }
+        val fg = if (selected || focused) scheme.onPrimary else Color.White.copy(alpha = 0.88f)
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = contentColor,
+                    tint = fg,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))
             }
             Text(
                 text = label,
-                color = contentColor,
+                color = fg,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,

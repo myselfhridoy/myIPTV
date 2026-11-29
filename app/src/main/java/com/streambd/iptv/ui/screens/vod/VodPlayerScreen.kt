@@ -17,9 +17,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +29,6 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -48,14 +44,20 @@ import androidx.navigation.NavController
 import com.streambd.iptv.R
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.PlaybackErrorPanel
+import com.streambd.iptv.ui.components.PlayerGestureHud
+import com.streambd.iptv.ui.components.PlayerGestureKind
 import com.streambd.iptv.ui.components.PlayerLoadingIndicator
 import com.streambd.iptv.ui.components.PlayerRevealContainer
+import com.streambd.iptv.ui.components.PlayerSeekFeedbackPill
 import com.streambd.iptv.ui.components.PlayerWindowEffect
 import com.streambd.iptv.ui.components.TrackSelectionDialog
+import com.streambd.iptv.ui.components.playerBrightnessVolumeGestures
 import com.streambd.iptv.ui.components.rememberLoadingElapsed
 import com.streambd.iptv.ui.components.rememberPlayerOrientationController
 import com.streambd.iptv.ui.components.rememberPlayerProgress
+import com.streambd.iptv.ui.components.resetPlayerBrightness
 import com.streambd.iptv.ui.screens.live.VideoScaleMode
+import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.utils.AnalyticsLogger
@@ -119,6 +121,21 @@ fun VodPlayerScreen(
     var seekFeedbackSide by remember { mutableStateOf(SeekSide.Left) }
     var seekFeedbackKey by remember { mutableIntStateOf(0) }
     var continuousSeekDirection by remember { mutableIntStateOf(0) }
+    var gestureHudKind by remember { mutableStateOf<PlayerGestureKind?>(null) }
+    var gestureHudLevel by remember { mutableStateOf(0.5f) }
+    var gestureHudActive by remember { mutableStateOf(false) }
+    var gestureHudTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(gestureHudTick, gestureHudActive) {
+        if (!gestureHudActive && gestureHudKind != null) {
+            delay(850)
+            gestureHudKind = null
+        }
+    }
+
+    DisposableEffect(activity) {
+        onDispose { resetPlayerBrightness(activity) }
+    }
 
     val portraitLayout = flexible && !isLandscapeNow && !isInPiP
 
@@ -731,6 +748,22 @@ fun VodPlayerScreen(
                             }
                         )
                     }
+                    .playerBrightnessVolumeGestures(
+                        enabled = !portraitLayout && !isLocked && !isTvDevice && !isInPiP,
+                        activity = activity,
+                        context = context,
+                        onGestureUpdate = { kind, level ->
+                            if (kind != null) {
+                                gestureHudKind = kind
+                                gestureHudLevel = level
+                                gestureHudActive = true
+                                gestureHudTick++
+                            } else {
+                                gestureHudActive = false
+                                gestureHudTick++
+                            }
+                        }
+                    )
             ) {
                 val isCinema = effectiveScaleMode == VideoScaleMode.CINEMA
 
@@ -780,6 +813,7 @@ fun VodPlayerScreen(
                     VodPlayerOverlay(
                         modifier = Modifier.fillMaxSize(),
                         title = videoTitle,
+                        scaleModeLabel = scaleMode.shortLabel,
                         isLocked = isLocked,
                         isPlaying = isPlaying,
                         isMuted = isMuted,
@@ -883,6 +917,23 @@ fun VodPlayerScreen(
                     )
                 }
 
+                // Floating Liquid Glass Brightness / Volume HUD
+                AnimatedVisibility(
+                    visible = gestureHudKind != null && !isInPiP && !portraitLayout,
+                    enter = fadeIn(tween(120)),
+                    exit = fadeOut(tween(180)),
+                    modifier = Modifier
+                        .align(
+                            if (gestureHudKind == PlayerGestureKind.Brightness) Alignment.CenterStart
+                            else Alignment.CenterEnd
+                        )
+                        .padding(horizontal = 32.dp)
+                ) {
+                    gestureHudKind?.let { kind ->
+                        PlayerGestureHud(kind = kind, level = gestureHudLevel)
+                    }
+                }
+
                 AnimatedVisibility(
                     visible = seekFeedbackText != null,
                     enter = fadeIn(tween(150)),
@@ -897,30 +948,10 @@ fun VodPlayerScreen(
                             contentAlignment = if (seekFeedbackSide == SeekSide.Left)
                                 Alignment.CenterStart else Alignment.CenterEnd
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .background(
-                                        Color.Black.copy(alpha = 0.75f),
-                                        RoundedCornerShape(20.dp)
-                                    )
-                                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = if (seekFeedbackSide == SeekSide.Left)
-                                        Icons.Default.FastRewind else Icons.Default.FastForward,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(40.dp)
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = text,
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            PlayerSeekFeedbackPill(
+                                text = text,
+                                isForward = seekFeedbackSide == SeekSide.Right
+                            )
                         }
                     }
                 }
@@ -930,26 +961,27 @@ fun VodPlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (portraitLayout) MaterialTheme.colorScheme.background else Color.Black)
+                .background(if (portraitLayout) ObsidianBackground else Color.Black)
+                .then(if (portraitLayout) Modifier.statusBarsPadding() else Modifier)
         ) {
             playerSurface(
                 if (portraitLayout) Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                 else Modifier.fillMaxSize()
             )
-            
+
             if (portraitLayout) {
                 if (selectedMedia != null && availableStreams.isNotEmpty()) {
                     val m = selectedMedia!!
                     val subtitle = buildString {
                         append(if (m.isMovie) "Movie" else "TV Show")
                         if (!m.displayDate.isNullOrBlank() && m.displayDate.length >= 4) {
-                            append("  •  ").append(m.displayDate.take(4))
+                            append("  ·  ").append(m.displayDate.take(4))
                         }
                         if (!m.isMovie) {
                             val season = mainViewModel.selectedSeason.value
                             val episode = mainViewModel.selectedEpisode.value
                             if (season != null && episode != null) {
-                                append("  •  S${season} E${episode}")
+                                append("  ·  S${season} E${episode}")
                             }
                         }
                     }
@@ -961,6 +993,8 @@ fun VodPlayerScreen(
                         onSelectStream = { newSource ->
                             mainViewModel.selectStream(newSource)
                         },
+                        onOpenTracks = { showTrackSelector = true },
+                        onFullscreen = { orientationController.setFullscreen(true) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -968,6 +1002,8 @@ fun VodPlayerScreen(
                 } else {
                     PortraitStreamInfoPane(
                         stream = stream,
+                        onOpenTracks = { showTrackSelector = true },
+                        onFullscreen = { orientationController.setFullscreen(true) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()

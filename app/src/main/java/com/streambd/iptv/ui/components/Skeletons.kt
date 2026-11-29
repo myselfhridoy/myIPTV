@@ -15,18 +15,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
 
-/** Loading placeholder shaped like a [CategoryTile] grid. */
+/** Loading placeholder shaped like our Liquid Glass [CategoryTile] cards. */
 @Composable
 fun CategoryGridSkeleton(
     minCellWidth: Dp,
     modifier: Modifier = Modifier,
-    count: Int = 12
+    count: Int = 10
 ) {
     val d = AppTheme.dimens
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minCellWidth),
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = d.spaceMd),
+        contentPadding = PaddingValues(
+            start = d.screenPaddingH,
+            end = d.screenPaddingH,
+            top = d.spaceSm,
+            bottom = d.bottomBarClearance
+        ),
         horizontalArrangement = Arrangement.spacedBy(d.gridGap),
         verticalArrangement = Arrangement.spacedBy(d.gridGap),
         userScrollEnabled = false
@@ -35,8 +40,8 @@ fun CategoryGridSkeleton(
             ShimmerBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = MaterialTheme.shapes.medium
+                    .height(128.dp),
+                shape = MaterialTheme.shapes.large
             )
         }
     }
@@ -53,7 +58,12 @@ fun ChannelGridSkeleton(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minCellWidth),
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = d.spaceMd),
+        contentPadding = PaddingValues(
+            start = d.screenPaddingH,
+            end = d.screenPaddingH,
+            top = d.spaceSm,
+            bottom = d.bottomBarClearance
+        ),
         horizontalArrangement = Arrangement.spacedBy(d.gridGap),
         verticalArrangement = Arrangement.spacedBy(d.gridGap),
         userScrollEnabled = false

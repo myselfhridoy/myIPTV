@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,8 +24,10 @@ import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.GroupChipsRow
 import com.streambd.iptv.ui.components.GroupPickerDialog
 import com.streambd.iptv.ui.components.SearchableTopBar
+import com.streambd.iptv.ui.components.ambientStudioGlow
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 
 /**
@@ -87,7 +88,8 @@ fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavContr
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(ObsidianBackground)
+            .ambientStudioGlow(tint = androidx.compose.ui.graphics.Color(0x16FFFFFF))
     ) {
         SearchableTopBar(
             title = categoryName,

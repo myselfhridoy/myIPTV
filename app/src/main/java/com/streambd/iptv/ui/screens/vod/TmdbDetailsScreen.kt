@@ -17,12 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -59,16 +58,19 @@ import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.data.models.TmdbSeason
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppButton
-import com.streambd.iptv.ui.components.AppIconButton
 import com.streambd.iptv.ui.components.CategoryChip
+import com.streambd.iptv.ui.components.GlassBadge
+import com.streambd.iptv.ui.components.GlassCircleButton
 import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
 import com.streambd.iptv.ui.components.RemoteImage
 import com.streambd.iptv.ui.components.SelectField
 import com.streambd.iptv.ui.navigation.Routes
-import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.GlassBorderBrush
+import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.theme.SemanticRating
+import com.streambd.iptv.ui.theme.TextSecondary
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import kotlinx.coroutines.delay
@@ -166,9 +168,8 @@ fun TmdbDetailsScreen(
         }
     }
 
-    val scheme = MaterialTheme.colorScheme
-    val bg = scheme.background
-    val backdropAspect = 16f / 10f
+    val bg = ObsidianBackground
+    val backdropAspect = 16f / 11f
 
     val onPlay: () -> Unit = {
         if (!m.isMovie && effectiveSeason != null) {
@@ -194,10 +195,11 @@ fun TmdbDetailsScreen(
         if (isPortrait) {
             val portraitScrim = remember(bg) {
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        bg.copy(alpha = 0.55f),
-                        bg
+                    colorStops = arrayOf(
+                        0f to bg.copy(alpha = 0.50f),
+                        0.28f to Color.Transparent,
+                        0.68f to bg.copy(alpha = 0.62f),
+                        1f to bg
                     )
                 )
             }
@@ -224,7 +226,7 @@ fun TmdbDetailsScreen(
             val landscapeVScrim = remember(bg) {
                 Brush.verticalGradient(
                     colors = listOf(
-                        bg.copy(alpha = 0.14f),
+                        bg.copy(alpha = 0.22f),
                         bg.copy(alpha = 0.62f),
                         bg.copy(alpha = 0.96f),
                         bg
@@ -234,8 +236,8 @@ fun TmdbDetailsScreen(
             val landscapeHScrim = remember(bg) {
                 Brush.horizontalGradient(
                     colorStops = arrayOf(
-                        0f to bg.copy(alpha = 0.92f),
-                        0.5f to bg.copy(alpha = 0.42f),
+                        0f to bg.copy(alpha = 0.94f),
+                        0.52f to bg.copy(alpha = 0.42f),
                         1f to Color.Transparent
                     )
                 )
@@ -249,7 +251,7 @@ fun TmdbDetailsScreen(
                 allowRgb565 = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.8f)
+                    .fillMaxHeight(0.82f)
                     .align(Alignment.TopCenter)
             )
             Box(
@@ -266,17 +268,18 @@ fun TmdbDetailsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
         ) {
             if (isPortrait) {
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(backdropAspect * 1.25f)
+                        .aspectRatio(backdropAspect * 1.24f)
                 )
                 DetailsInfo(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 18.dp),
                     media = m,
                     genres = genres,
                     tagline = tagline,
@@ -295,7 +298,7 @@ fun TmdbDetailsScreen(
                     onOpenEpisode = { expandedEpisode = true }
                 )
             } else {
-                Spacer(modifier = Modifier.height(if (isTv) 88.dp else 76.dp))
+                Spacer(modifier = Modifier.statusBarsPadding().height(if (isTv) 78.dp else 68.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -303,10 +306,10 @@ fun TmdbDetailsScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(176.dp)
-                            .height(264.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .border(1.dp, GraphiteHairline, MaterialTheme.shapes.medium)
+                            .width(180.dp)
+                            .height(270.dp)
+                            .clip(MaterialTheme.shapes.large)
+                            .border(0.9.dp, GlassBorderBrush, MaterialTheme.shapes.large)
                     ) {
                         RemoteImage(
                             url = m.posterUrlCompact.ifEmpty { m.posterUrl },
@@ -342,19 +345,15 @@ fun TmdbDetailsScreen(
             }
         }
 
-        // Translucent floating back button
-        AppIconButton(
+        // Floating Liquid Glass Back circle
+        GlassCircleButton(
             icon = Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = "Back",
             onClick = { navController.popBackStack() },
-            tint = Color.White,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(if (isPortrait) 12.dp else 24.dp)
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(Color(0x880A0A0C))
-                .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                .statusBarsPadding()
+                .padding(if (isPortrait) 14.dp else 24.dp)
                 .focusProperties {
                     down = watchButtonFocusRequester
                     right = watchButtonFocusRequester
@@ -363,7 +362,6 @@ fun TmdbDetailsScreen(
         )
     }
 
-    // ── Season dialog (non-lazy) ──
     if (expandedSeason && validSeasons.isNotEmpty()) {
         PremiumDialogScaffold(
             title = "Select Season",
@@ -400,7 +398,6 @@ fun TmdbDetailsScreen(
         }
     }
 
-    // ── Episode dialog (non-lazy, paged) ──
     if (expandedEpisode && selectedSeasonObj != null) {
         val totalEpisodes = selectedSeasonObj.episode_count
         val pageSize = 50
@@ -488,7 +485,6 @@ private fun DetailsInfo(
     onOpenSeason: () -> Unit,
     onOpenEpisode: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val showSelectors = !media.isMovie && validSeasons.isNotEmpty()
 
     Column(modifier = modifier) {
@@ -510,7 +506,7 @@ private fun DetailsInfo(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "“$tagline”",
-                color = scheme.onSurfaceVariant,
+                color = TextSecondary,
                 style = MaterialTheme.typography.bodyMedium,
                 fontStyle = FontStyle.Italic
             )
@@ -527,21 +523,12 @@ private fun DetailsInfo(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 genres.forEach { genre ->
-                    Text(
-                        text = genre.name,
-                        color = scheme.onSurface.copy(alpha = 0.88f),
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(0.5.dp, GraphiteHairline, RoundedCornerShape(50))
-                            .padding(horizontal = 11.dp, vertical = 4.dp)
-                    )
+                    GlassBadge(text = genre.name, tint = Color.White.copy(alpha = 0.9f))
                 }
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
 
         if (wide) {
             FlowRow(
@@ -549,7 +536,7 @@ private fun DetailsInfo(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 AppButton(
-                    text = "Play",
+                    text = "Play Now",
                     onClick = onPlay,
                     icon = Icons.Default.PlayArrow,
                     focusRequester = watchButtonFocusRequester,
@@ -572,7 +559,7 @@ private fun DetailsInfo(
             }
         } else {
             AppButton(
-                text = "Play",
+                text = "Play Now",
                 onClick = onPlay,
                 icon = Icons.Default.PlayArrow,
                 focusRequester = watchButtonFocusRequester,
@@ -603,18 +590,18 @@ private fun DetailsInfo(
         }
 
         if (!media.overview.isNullOrEmpty()) {
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             Text(
                 text = "Overview",
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = media.overview.orEmpty(),
-                color = scheme.onSurfaceVariant,
+                color = TextSecondary,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = if (wide) Modifier.padding(end = 32.dp) else Modifier
             )
@@ -627,51 +614,29 @@ private fun DetailsInfo(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MetaRow(media: TmdbMedia, runtime: Int?, totalSeasons: Int?) {
-    val scheme = MaterialTheme.colorScheme
-    val muted = scheme.onSurfaceVariant
     val rating = media.vote_average?.takeIf { it > 0 }
 
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (rating != null) {
-            Text(
+            GlassBadge(
                 text = "★ " + String.format(Locale.US, "%.1f", rating),
-                color = SemanticRating,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                tint = SemanticRating
             )
         }
         if (media.displayDate.length >= 4) {
-            Text(
-                text = media.displayDate.take(4),
-                color = muted,
-                style = MaterialTheme.typography.labelLarge
-            )
+            GlassBadge(text = media.displayDate.take(4), tint = TextSecondary)
         }
         if (media.isMovie && runtime != null && runtime > 0) {
-            Text(
-                text = "${runtime / 60}h ${runtime % 60}m",
-                color = muted,
-                style = MaterialTheme.typography.labelLarge
-            )
+            GlassBadge(text = "${runtime / 60}h ${runtime % 60}m", tint = TextSecondary)
         } else if (!media.isMovie && totalSeasons != null && totalSeasons > 0) {
-            Text(
+            GlassBadge(
                 text = "$totalSeasons Season${if (totalSeasons > 1) "s" else ""}",
-                color = muted,
-                style = MaterialTheme.typography.labelLarge
+                tint = TextSecondary
             )
         }
-        Text(
-            text = if (media.isMovie) "MOVIE" else "SERIES",
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .clip(MaterialTheme.shapes.extraSmall)
-                .background(Color.White.copy(alpha = 0.12f))
-                .padding(horizontal = 7.dp, vertical = 2.dp)
-        )
+        GlassBadge(text = if (media.isMovie) "MOVIE" else "SERIES")
     }
 }

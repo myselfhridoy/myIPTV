@@ -8,6 +8,12 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -21,19 +27,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -43,10 +45,16 @@ import androidx.media3.ui.PlayerView
 import androidx.navigation.NavController
 import com.streambd.iptv.R
 import com.streambd.iptv.data.models.Channel
+import com.streambd.iptv.ui.components.FullscreenChannelDrawer
+import com.streambd.iptv.ui.components.PlayerGestureHud
+import com.streambd.iptv.ui.components.PlayerGestureKind
 import com.streambd.iptv.ui.components.PlayerRevealContainer
 import com.streambd.iptv.ui.components.PlayerWindowEffect
+import com.streambd.iptv.ui.components.playerBrightnessVolumeGestures
 import com.streambd.iptv.ui.components.rememberPlayerOrientationController
+import com.streambd.iptv.ui.components.resetPlayerBrightness
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.utils.PlayerPreferences
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 import android.content.res.Configuration
@@ -64,14 +72,13 @@ import com.streambd.iptv.ui.viewmodels.primarySourceUrl
 import com.streambd.iptv.utils.MediaResolver
 import com.streambd.iptv.utils.PlaybackLogger
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class VideoScaleMode(val title: String) {
-    FILL("Fill Screen"),
-    FIT("Original (Fit)"),
-    ZOOM("Zoom / Fill to Width"),
-    CINEMA("Cinema (18:9)")
+enum class VideoScaleMode(val title: String, val shortLabel: String) {
+    FILL("Fill Screen", "Fill"),
+    FIT("Original (Fit)", "Fit"),
+    ZOOM("Zoom / Fill to Width", "Zoom"),
+    CINEMA("Cinema (18:9)", "Cinema")
 }
 
 private data class UiPlaybackError(
@@ -154,9 +161,25 @@ fun LivePlayerScreen(
     var isLocked by remember { mutableStateOf(false) }
     var showTrackSelector by remember { mutableStateOf(false) }
     var showSourceSelector by remember { mutableStateOf(false) }
+    var showChannelDrawer by remember { mutableStateOf(false) }
+    var gestureHudKind by remember { mutableStateOf<PlayerGestureKind?>(null) }
+    var gestureHudLevel by remember { mutableStateOf(0.5f) }
+    var gestureHudActive by remember { mutableStateOf(false) }
+    var gestureHudTick by remember { mutableIntStateOf(0) }
     var isInPiP by remember { mutableStateOf(false) }
     var wasInPiP by remember { mutableStateOf(false) }
     var exitRequested by remember { mutableStateOf(false) }
+
+    LaunchedEffect(gestureHudTick, gestureHudActive) {
+        if (!gestureHudActive && gestureHudKind != null) {
+            delay(850)
+            gestureHudKind = null
+        }
+    }
+
+    DisposableEffect(activity) {
+        onDispose { resetPlayerBrightness(activity) }
+    }
 
     var currentSourceUrl by remember(channelKey) {
         mutableStateOf(channel.primarySourceUrl())
@@ -223,6 +246,7 @@ fun LivePlayerScreen(
         if (inPip) {
             wasInPiP = true
             showOverlay = false
+            showChannelDrawer = false
             showTrackSelector = false
             showSourceSelector = false
         } else if (wasInPiP) {
@@ -413,7 +437,9 @@ fun LivePlayerScreen(
     }
 
     BackHandler {
-        if (isLocked) {
+        if (showChannelDrawer) {
+            showChannelDrawer = false
+        } else if (isLocked) {
             showOverlay = true
         } else if (isTvModeEnabled) {
             val now = System.currentTimeMillis()
@@ -432,6 +458,20 @@ fun LivePlayerScreen(
         }
     }
 
+    val drawerHeading = listContext?.heading ?: "Channels"
+    val drawerEntries = listContext?.entries ?: playlistEntries
+    val drawerCurrentKey = listContext?.currentKey ?: "${channel.name}|${channel.group}"
+    val onSelectDrawerEntry: (PlayerListEntry) -> Unit = { entry ->
+        val ctx = listContext
+        if (ctx != null) {
+            ctx.onSelect(entry)
+        } else {
+            currentPlaylist
+                .firstOrNull { "${it.name}|${it.group}" == entry.key }
+                ?.let { viewModel.selectChannel(it) }
+        }
+    }
+
     PlayerRevealContainer(
         exitRequested = exitRequested,
         forceUpright = isInPiP || flexible,
@@ -442,6 +482,7 @@ fun LivePlayerScreen(
                 modifier = surfaceModifier
                     .background(Color.Black)
                     .onKeyEvent { event ->
+                        if (showChannelDrawer) return@onKeyEvent false
                         if (event.type == KeyEventType.KeyUp) {
                             when (event.nativeKeyEvent.keyCode) {
                                 android.view.KeyEvent.KEYCODE_DPAD_UP -> {
@@ -477,12 +518,14 @@ fun LivePlayerScreen(
                     .focusRequester(mainFocusRequester)
                     .focusable()
                     .pointerInput(Unit) { detectTapGestures(onTap = { showOverlay = !showOverlay }) }
-                    .pointerInput(Unit) {
+                    .pointerInput(isLocked) {
                         var totalDrag = 0f
                         detectHorizontalDragGestures(
                             onDragEnd = {
-                                if (totalDrag > 150f) viewModel.tuneToPrevChannel()
-                                else if (totalDrag < -150f) viewModel.tuneToNextChannel()
+                                if (!isLocked) {
+                                    if (totalDrag > 150f) viewModel.tuneToPrevChannel()
+                                    else if (totalDrag < -150f) viewModel.tuneToNextChannel()
+                                }
                                 totalDrag = 0f
                             },
                             onDragCancel = { totalDrag = 0f }
@@ -491,6 +534,22 @@ fun LivePlayerScreen(
                             totalDrag += dragAmount
                         }
                     }
+                    .playerBrightnessVolumeGestures(
+                        enabled = !portraitLayout && !isLocked && !isTvDevice && !isInPiP && !showChannelDrawer,
+                        activity = activity,
+                        context = context,
+                        onGestureUpdate = { kind, level ->
+                            if (kind != null) {
+                                gestureHudKind = kind
+                                gestureHudLevel = level
+                                gestureHudActive = true
+                                gestureHudTick++
+                            } else {
+                                gestureHudActive = false
+                                gestureHudTick++
+                            }
+                        }
+                    )
             ) {
                 val isCinema = effectiveScaleMode == VideoScaleMode.CINEMA
 
@@ -533,13 +592,24 @@ fun LivePlayerScreen(
                 }
 
                 if (playerError != null || isResolutionFailed) {
-                    StaticNoiseBackground(Modifier.fillMaxSize())
+                    ObsidianIdleBackground(Modifier.fillMaxSize())
                 }
 
-                if (showOverlay && !isInPiP) {
+                AnimatedVisibility(
+                    visible = showOverlay && !isInPiP && !showChannelDrawer,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(200))
+                ) {
                     LivePlayerOverlay(
                         modifier = Modifier.fillMaxSize(),
                         channelName = channel.name,
+                        channelGroup = channel.group,
+                        scaleModeLabel = scaleMode.shortLabel,
+                        hasChannels = drawerEntries.size > 1,
+                        onOpenChannels = {
+                            showOverlay = false
+                            showChannelDrawer = true
+                        },
                         isLocked = isLocked,
                         isTvModeEnabled = isTvModeEnabled,
                         hasSources = channel.sources.isNotEmpty(),
@@ -678,6 +748,42 @@ fun LivePlayerScreen(
                     ChannelNumberBadge(text = channelNumberInput)
                 }
 
+                // Floating Liquid Glass Brightness / Volume HUD
+                AnimatedVisibility(
+                    visible = gestureHudKind != null && !isInPiP && !portraitLayout,
+                    enter = fadeIn(tween(120)),
+                    exit = fadeOut(tween(180)),
+                    modifier = Modifier
+                        .align(
+                            if (gestureHudKind == PlayerGestureKind.Brightness) Alignment.CenterStart
+                            else Alignment.CenterEnd
+                        )
+                        .padding(horizontal = 32.dp)
+                ) {
+                    gestureHudKind?.let { kind ->
+                        PlayerGestureHud(kind = kind, level = gestureHudLevel)
+                    }
+                }
+
+                // Slide-in Fullscreen Liquid Glass Channel Switcher Drawer
+                AnimatedVisibility(
+                    visible = showChannelDrawer && !isInPiP && !portraitLayout,
+                    enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(180)),
+                    exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(160)),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    FullscreenChannelDrawer(
+                        heading = drawerHeading,
+                        entries = drawerEntries,
+                        currentKey = drawerCurrentKey,
+                        onSelect = { entry ->
+                            onSelectDrawerEntry(entry)
+                            showChannelDrawer = false
+                        },
+                        onDismiss = { showChannelDrawer = false }
+                    )
+                }
+
                 if (showTrackSelector) {
                     TrackSelectionDialog(player = exoPlayer, onDismiss = { showTrackSelector = false })
                 }
@@ -704,7 +810,8 @@ fun LivePlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (portraitLayout) MaterialTheme.colorScheme.background else Color.Black)
+                .background(if (portraitLayout) ObsidianBackground else Color.Black)
+                .then(if (portraitLayout) Modifier.statusBarsPadding() else Modifier)
         ) {
             playerSurface(
                 if (portraitLayout) Modifier.fillMaxWidth().aspectRatio(16f / 9f)
@@ -712,21 +819,16 @@ fun LivePlayerScreen(
             )
             if (portraitLayout) {
                 PortraitListPane(
-                    heading = listContext?.heading ?: "Channels",
-                    entries = listContext?.entries ?: playlistEntries,
-                    currentKey = listContext?.currentKey ?: "${channel.name}|${channel.group}",
+                    heading = drawerHeading,
+                    entries = drawerEntries,
+                    currentKey = drawerCurrentKey,
                     fallbackTitle = channel.name,
                     fallbackSubtitle = channel.group,
-                    onSelect = { entry ->
-                        val ctx = listContext
-                        if (ctx != null) {
-                            ctx.onSelect(entry)
-                        } else {
-                            currentPlaylist
-                                .firstOrNull { "${it.name}|${it.group}" == entry.key }
-                                ?.let { viewModel.selectChannel(it) }
-                        }
-                    },
+                    onSelect = onSelectDrawerEntry,
+                    hasSources = channel.sources.isNotEmpty(),
+                    onOpenSources = { showSourceSelector = true },
+                    onOpenTracks = { showTrackSelector = true },
+                    onFullscreen = { orientationController.setFullscreen(true) },
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
@@ -736,38 +838,16 @@ fun LivePlayerScreen(
     }
 }
 
+/**
+ * Zero-CPU atmospheric obsidian gradient shown behind playback errors
+ * (replaces the old 14fps bitmap pixel-noise loop).
+ */
 @Composable
-private fun StaticNoiseBackground(modifier: Modifier = Modifier) {
-    val w = 96
-    val h = 54
-    var imageBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-
-    LaunchedEffect(Unit) {
-        val pixels = IntArray(w * h)
-        val bitmaps = Array(2) {
-            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        }
-        var idx = 0
-        val rnd = java.util.Random()
-        while (isActive) {
-            val bmp = bitmaps[idx]
-            idx = 1 - idx
-            for (i in pixels.indices) {
-                val v = rnd.nextInt(256)
-                pixels[i] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
-            }
-            bmp.setPixels(pixels, 0, w, 0, 0, w, h)
-            imageBitmap = bmp.asImageBitmap()
-            delay(70)
-        }
-    }
-
-    androidx.compose.foundation.Canvas(modifier) {
-        val img = imageBitmap ?: return@Canvas
-        drawImage(
-            image = img,
-            dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-            filterQuality = FilterQuality.None
+private fun ObsidianIdleBackground(modifier: Modifier = Modifier) {
+    val brush = remember {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF101218), Color(0xFF050507), Color(0xFF0A0B0F))
         )
     }
+    Box(modifier = modifier.background(brush))
 }

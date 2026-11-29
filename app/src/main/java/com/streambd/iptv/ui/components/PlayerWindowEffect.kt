@@ -19,19 +19,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * Configures the host Activity for immersive playback.
- *
- * Approach B: the Activity ITSELF rotates to landscape (status bar and insets
- * follow). The source screen is unmounted by the NavHost's `None` transition
- * *before* the rotation happens, so it never appears rotated.
- *
- * PiP SUPPORT (NEW):
- *   • [onPipChanged] fires with true on enter, false on exit.
- *   • When [onPipChanged] receives true, the caller MUST hide any non-video
- *     UI (overlays, dialogs, WebViews). We handle the activity-level window
- *     decoration here.
- *   • When the user taps X on the PiP window, the Activity is NOT finished —
- *     it is only backgrounded. Detection is done in the caller via onStop.
+ * Configures the host Activity for immersive playback while preserving
+ * app-wide edge-to-edge rendering (`decorFitsSystemWindows = false`) on exit
+ * and in portrait player mode.
  */
 @Composable
 fun PlayerWindowEffect(
@@ -75,18 +65,21 @@ fun PlayerWindowEffect(
             }
 
             if (window != null) {
-                WindowCompat.setDecorFitsSystemWindows(window, true)
+                // Keep edge-to-edge active so main screens never jump on return.
+                WindowCompat.setDecorFitsSystemWindows(window, false)
                 window.setBackgroundDrawable(originalBackground)
 
                 val insetsController = WindowCompat.getInsetsController(window, window.decorView)
                 insetsController.show(WindowInsetsCompat.Type.systemBars())
+                insetsController.isAppearanceLightStatusBars = false
+                insetsController.isAppearanceLightNavigationBars = false
 
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     window.attributes = window.attributes.apply {
                         layoutInDisplayCutoutMode =
-                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                     }
                 }
             }
@@ -102,13 +95,6 @@ fun PlayerWindowEffect(
     }
 }
 
-/**
- * Helper called from the player screen when entering PiP.
- * Tells the OS to show ONLY this rect of the activity in the PiP window.
- *
- * The system's `setSourceRectHint` takes a screen-space Rect. We compute it
- * from the given View's location on screen.
- */
 fun setPipSourceRectHint(activity: ComponentActivity, view: View?) {
     if (view == null) return
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -129,35 +115,26 @@ fun setPipSourceRectHint(activity: ComponentActivity, view: View?) {
     activity.setPictureInPictureParams(params)
 }
 
-/**
- * Convenience builder — returns a fresh PictureInPictureParams.Builder.
- * Callers can add actions before build().
- */
 fun ComponentActivity.pictureInPictureParamsBuilder():
     android.app.PictureInPictureParams.Builder =
     android.app.PictureInPictureParams.Builder()
 
 private fun applyImmersive(window: android.view.Window, immersive: Boolean) {
     val controller = WindowCompat.getInsetsController(window, window.decorView)
+    WindowCompat.setDecorFitsSystemWindows(window, false)
     if (immersive) {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-        }
     } else {
         controller.show(WindowInsetsCompat.Type.systemBars())
-        WindowCompat.setDecorFitsSystemWindows(window, true)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
-            }
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
     }
 }

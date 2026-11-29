@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -35,7 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,14 +50,21 @@ import com.streambd.iptv.ui.components.AppIconButton
 import com.streambd.iptv.ui.components.AppTextField
 import com.streambd.iptv.ui.components.AppTopBar
 import com.streambd.iptv.ui.components.CollapsibleSection
+import com.streambd.iptv.ui.components.GlassCircleButton
+import com.streambd.iptv.ui.components.GlassPillButton
 import com.streambd.iptv.ui.components.PremiumButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
 import com.streambd.iptv.ui.components.SelectField
 import com.streambd.iptv.ui.components.TvFocusableItem
+import com.streambd.iptv.ui.components.ambientStudioGlow
 import com.streambd.iptv.ui.components.initialFocus
+import com.streambd.iptv.ui.components.liquidGlass
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.LogoTileBase
+import com.streambd.iptv.ui.theme.ObsidianBackground
+import com.streambd.iptv.ui.theme.TextSecondary
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.utils.M3UParser
@@ -67,7 +77,6 @@ fun StreamScreen(
     navController: NavController,
     onMenuClick: (() -> Unit)? = null
 ) {
-    // ======================= STATE & LOGIC (unchanged) =======================
     val context = LocalContext.current
     val sharedPreferences = context.getSharedPreferences(
         "stream_history_prefs",
@@ -269,8 +278,6 @@ fun StreamScreen(
         startPlayback(newItem)
     }
 
-    // ============================= END LOGIC =============================
-
     val scheme = MaterialTheme.colorScheme
     val d = AppTheme.dimens
 
@@ -306,7 +313,7 @@ fun StreamScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
                     .initialFocus(tvOnly = false)
             )
         }
@@ -423,7 +430,7 @@ fun StreamScreen(
                             ) {
                                 Text(
                                     text = item.url,
-                                    color = scheme.onSurface,
+                                    color = Color.White,
                                     style = MaterialTheme.typography.bodySmall,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -446,8 +453,6 @@ fun StreamScreen(
         }
     }
 
-    // ------------------------- Main UI -------------------------
-
     var advancedExpanded by remember {
         mutableStateOf(
             cookieValue.isNotBlank() || refererValue.isNotBlank() || originValue.isNotBlank() ||
@@ -465,116 +470,143 @@ fun StreamScreen(
 
     val isTv = LocalDeviceProfile.current.isTv
     val menuLeading: (@Composable () -> Unit)? = if (onMenuClick != null && !isTv) {
-        { AppIconButton(Icons.Default.Menu, "Menu", onMenuClick) }
+        { GlassCircleButton(Icons.Default.Menu, "Menu", onMenuClick) }
     } else null
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(scheme.background)
+            .background(ObsidianBackground)
+            .ambientStudioGlow(tint = Color(0x16FFFFFF))
     ) {
-        AppTopBar(
-            title = "Network Stream",
-            leading = menuLeading,
-            actions = {
-                AppIconButton(
-                    icon = Icons.Default.History,
-                    contentDescription = "History",
-                    onClick = { showHistoryDialog = true }
-                )
-            }
-        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            AppTopBar(
+                title = "Network Stream",
+                leading = menuLeading,
+                actions = {
+                    GlassPillButton(
+                        label = "History",
+                        icon = Icons.Default.History,
+                        onClick = { showHistoryDialog = true }
+                    )
+                }
+            )
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = d.screenPaddingH)
-                    .padding(top = d.spaceMd, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.TopCenter
             ) {
-                StreamTextField(
-                    label = "Media Stream URL",
-                    value = mediaStreamUrl,
-                    onValueChange = { mediaStreamUrl = it },
-                    modifier = Modifier.initialFocus()
-                )
-
-                if (pipeExtras.url.isNotEmpty() && pipeExtras.url == mediaStreamUrl.trim()) {
-                    val notes = buildList {
-                        if (pipeExtras.headers.isNotEmpty())
-                            add("Headers: " + pipeExtras.headers.keys.joinToString(", "))
-                        if (pipeExtras.tokenUrl != null || pipeExtras.tokenId != null) add("Token")
-                    }
-                    if (notes.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = d.screenPaddingH)
+                        .padding(top = d.spaceSm, bottom = d.bottomBarClearance),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Liquid Glass Stream Console Card
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlass(
+                                shape = RoundedCornerShape(24.dp),
+                                containerColor = LogoTileBase
+                            )
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Text(
-                            text = "Detected: " + notes.joinToString("  ·  "),
-                            color = scheme.onSurfaceVariant,
+                            text = "Direct Stream URL",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Paste an M3U8, MPD, MP4 or pipe-header stream link to play immediately.",
+                            color = TextSecondary,
                             style = MaterialTheme.typography.bodySmall
                         )
+
+                        StreamTextField(
+                            label = "Media Stream URL",
+                            value = mediaStreamUrl,
+                            onValueChange = { mediaStreamUrl = it },
+                            modifier = Modifier.initialFocus()
+                        )
+
+                        if (pipeExtras.url.isNotEmpty() && pipeExtras.url == mediaStreamUrl.trim()) {
+                            val notes = buildList {
+                                if (pipeExtras.headers.isNotEmpty())
+                                    add("Headers: " + pipeExtras.headers.keys.joinToString(", "))
+                                if (pipeExtras.tokenUrl != null || pipeExtras.tokenId != null) add("Token")
+                            }
+                            if (notes.isNotEmpty()) {
+                                Text(
+                                    text = "Detected: " + notes.joinToString("  ·  "),
+                                    color = TextSecondary,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+
+                        CollapsibleSection(
+                            title = "Advanced settings",
+                            summary = advancedSummary,
+                            expanded = advancedExpanded,
+                            onToggle = { advancedExpanded = !advancedExpanded }
+                        ) {
+                            StreamTextField(
+                                label = "Cookie Value",
+                                value = cookieValue,
+                                onValueChange = { cookieValue = it }
+                            )
+                            StreamTextField(
+                                label = "Referer Value",
+                                value = refererValue,
+                                onValueChange = { refererValue = it }
+                            )
+                            StreamTextField(
+                                label = "Origin Value",
+                                value = originValue,
+                                onValueChange = { originValue = it }
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SelectField(
+                                    label = "UserAgent",
+                                    value = userAgent,
+                                    onClick = { showUserAgentDropdown = true },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SelectField(
+                                    label = "DrmScheme",
+                                    value = drmScheme,
+                                    onClick = { showDrmSchemeDropdown = true },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            StreamTextField(
+                                label = "DRM License URL",
+                                value = drmLicenseUrl,
+                                onValueChange = { drmLicenseUrl = it }
+                            )
+                        }
+
+                        Spacer(Modifier.height(4.dp))
+
+                        AppButton(
+                            text = "Play Stream",
+                            onClick = handlePlay,
+                            icon = Icons.Default.PlayArrow,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
-
-                CollapsibleSection(
-                    title = "Advanced settings",
-                    summary = advancedSummary,
-                    expanded = advancedExpanded,
-                    onToggle = { advancedExpanded = !advancedExpanded }
-                ) {
-                    StreamTextField(
-                        label = "Cookie Value",
-                        value = cookieValue,
-                        onValueChange = { cookieValue = it }
-                    )
-                    StreamTextField(
-                        label = "Referer Value",
-                        value = refererValue,
-                        onValueChange = { refererValue = it }
-                    )
-                    StreamTextField(
-                        label = "Origin Value",
-                        value = originValue,
-                        onValueChange = { originValue = it }
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        SelectField(
-                            label = "UserAgent",
-                            value = userAgent,
-                            onClick = { showUserAgentDropdown = true },
-                            modifier = Modifier.weight(1f)
-                        )
-                        SelectField(
-                            label = "DrmScheme",
-                            value = drmScheme,
-                            onClick = { showDrmSchemeDropdown = true },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    StreamTextField(
-                        label = "DRM License URL",
-                        value = drmLicenseUrl,
-                        onValueChange = { drmLicenseUrl = it }
-                    )
-                }
-
-                Spacer(Modifier.height(6.dp))
-
-                AppButton(
-                    text = "Play Stream",
-                    onClick = handlePlay,
-                    icon = Icons.Default.PlayArrow,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     }

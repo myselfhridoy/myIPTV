@@ -35,9 +35,9 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val ADMIN_ACCENT = Color(0xFF00E676)
-private val ADMIN_BG = Color(0xFF141920)
-private val ADMIN_SURFACE = Color(0xFF0F131A)
+private val ADMIN_ACCENT = Color(0xFFFFFFFF)
+private val ADMIN_BG = Color(0xFF050507)
+private val ADMIN_SURFACE = Color(0xFF0E1015)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

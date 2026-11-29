@@ -1,6 +1,7 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,12 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,16 +33,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.navigation.MainTab
-import com.streambd.iptv.ui.theme.GraphiteHairline
-import com.streambd.iptv.ui.theme.GraphiteRail
+import com.streambd.iptv.ui.theme.GlassBorderBrush
+import com.streambd.iptv.ui.theme.GlassDockBackground
+import com.streambd.iptv.ui.theme.GlassFillBright
+import com.streambd.iptv.ui.theme.GlassSurfaceSheen
+import com.streambd.iptv.ui.theme.TextSecondary
 import com.streambd.iptv.ui.theme.TextTertiary
 
-private val ActivePillShape = RoundedCornerShape(50)
+private val FloatingDockShape = RoundedCornerShape(34.dp)
+private val ActiveCapsuleShape = RoundedCornerShape(26.dp)
 
 /**
- * Minimal Graphite bottom bar for phones:
- * obsidian-graphite backdrop, subtle hairline on top, crisp white active icon
- * in a soft translucent capsule, muted zinc unselected items.
+ * Apple TV+ / iOS 26 style Floating Liquid Glass Capsule Dock for phones.
+ * Hovers cleanly above the bottom gesture bar with specular top-lit glass rim
+ * and luminous active capsule highlight.
  */
 @Composable
 fun AppBottomBar(
@@ -49,23 +54,27 @@ fun AppBottomBar(
     onSelected: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(GraphiteRail)
             .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        HorizontalDivider(thickness = 0.5.dp, color = GraphiteHairline)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp)
-                .padding(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .height(64.dp)
+                .clip(FloatingDockShape)
+                .background(GlassDockBackground)
+                .background(GlassSurfaceSheen)
+                .border(0.9.dp, GlassBorderBrush, FloatingDockShape)
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MainTab.entries.forEach { tab ->
-                BottomBarItem(
+                FloatingDockItem(
                     tab = tab,
                     isSelected = tab == selected,
                     onClick = { onSelected(tab) },
@@ -77,18 +86,26 @@ fun AppBottomBar(
 }
 
 @Composable
-private fun BottomBarItem(
+private fun FloatingDockItem(
     tab: MainTab,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val contentColor = if (isSelected) Color.White else TextTertiary
+    val contentColor = if (isSelected) Color.White else TextSecondary.copy(alpha = 0.72f)
     val interactionSource = remember { MutableInteractionSource() }
 
     Column(
         modifier = modifier
-            .height(62.dp)
+            .fillMaxHeight()
+            .clip(ActiveCapsuleShape)
+            .then(
+                if (isSelected) {
+                    Modifier
+                        .background(GlassFillBright)
+                        .border(0.75.dp, GlassBorderBrush, ActiveCapsuleShape)
+                } else Modifier
+            )
             .selectable(
                 selected = isSelected,
                 interactionSource = interactionSource,
@@ -99,21 +116,13 @@ private fun BottomBarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .clip(ActivePillShape)
-                .background(if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(Modifier.height(3.dp))
+        Icon(
+            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(21.dp)
+        )
+        Spacer(Modifier.height(2.dp))
         Text(
             text = tab.title,
             color = contentColor,
@@ -124,7 +133,7 @@ private fun BottomBarItem(
     }
 }
 
-/** Minimal Graphite side rail for tablets. */
+/** Floating Liquid Glass side rail for tablets. */
 @Composable
 fun AppNavigationRail(
     selected: MainTab,
@@ -132,23 +141,34 @@ fun AppNavigationRail(
     onMenuClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier = modifier.fillMaxHeight()) {
+    val railShape = RoundedCornerShape(26.dp)
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
+    ) {
         Column(
             modifier = Modifier
-                .width(76.dp)
+                .width(74.dp)
                 .fillMaxHeight()
-                .background(GraphiteRail)
-                .padding(vertical = 12.dp),
+                .clip(railShape)
+                .background(GlassDockBackground)
+                .background(GlassSurfaceSheen)
+                .border(0.85.dp, GlassBorderBrush, railShape)
+                .padding(vertical = 12.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            AppIconButton(
+            GlassCircleButton(
                 icon = Icons.Filled.Menu,
                 contentDescription = "Open menu",
-                onClick = onMenuClick
+                onClick = onMenuClick,
+                size = 42.dp
             )
             Spacer(Modifier.weight(1f))
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 MainTab.entries.forEach { tab ->
@@ -156,33 +176,29 @@ fun AppNavigationRail(
                     val tint = if (isSelected) Color.White else TextTertiary
                     Column(
                         modifier = Modifier
-                            .width(64.dp)
-                            .clip(MaterialTheme.shapes.medium)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .background(GlassFillBright)
+                                        .border(0.75.dp, GlassBorderBrush, RoundedCornerShape(18.dp))
+                                } else Modifier
+                            )
                             .selectable(
                                 selected = isSelected,
                                 role = Role.Tab,
                                 onClick = { onSelected(tab) }
                             )
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(ActivePillShape)
-                                .background(
-                                    if (isSelected) Color.White.copy(alpha = 0.14f)
-                                    else Color.Transparent
-                                )
-                                .padding(horizontal = 14.dp, vertical = 5.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = null,
-                                tint = tint,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(21.dp)
+                        )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = tab.title,
@@ -196,11 +212,5 @@ fun AppNavigationRail(
             }
             Spacer(Modifier.weight(1f))
         }
-        Box(
-            modifier = Modifier
-                .width(0.5.dp)
-                .fillMaxHeight()
-                .background(GraphiteHairline)
-        )
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -18,16 +19,6 @@ import androidx.compose.ui.unit.dp
 import com.streambd.iptv.data.models.Channel
 import com.streambd.iptv.ui.theme.AppTheme
 
-/**
- * Shows a list of channels the way the app always has:
- *   • one group selected (or only one group exists) → a grid
- *   • "All" with several groups → one horizontal row per group
- *
- * Used by Live categories and Playlist channels, so both behave — and
- * will keep behaving — identically. Callers pass the channels already
- * filtered (search etc.) and handle what a tap does.
- * TV: the first channel takes focus automatically; rows remember focus.
- */
 @Composable
 fun ChannelBrowser(
     channels: List<Channel>,
@@ -51,12 +42,18 @@ fun ChannelBrowser(
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = d.channelCardWidth),
-                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = d.spaceMd),
+                contentPadding = PaddingValues(
+                    start = d.screenPaddingH,
+                    end = d.screenPaddingH,
+                    top = d.spaceSm,
+                    bottom = 36.dp
+                ),
                 horizontalArrangement = Arrangement.spacedBy(d.gridGap),
                 verticalArrangement = Arrangement.spacedBy(d.gridGap),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
             ) {
-                // Index-prefixed key so identical name+url pairs don't crash.
                 gridItemsIndexed(
                     items = channels,
                     key = { index, channel -> "$index|${channel.name}|${channel.url}" }
@@ -72,8 +69,10 @@ fun ChannelBrowser(
         }
     } else {
         LazyColumn(
-            modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            modifier = modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(d.spaceLg)
         ) {
             grouped.entries.forEachIndexed { groupIndex, (group, groupChannels) ->

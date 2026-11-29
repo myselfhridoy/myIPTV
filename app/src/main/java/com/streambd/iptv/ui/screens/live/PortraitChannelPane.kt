@@ -1,6 +1,7 @@
 package com.streambd.iptv.ui.screens.live
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,13 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,8 +36,14 @@ import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.LiveBadge
 import com.streambd.iptv.ui.components.RemoteImage
-import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.components.liquidGlass
+import com.streambd.iptv.ui.theme.GlassBorderBrush
+import com.streambd.iptv.ui.theme.GlassFillBright
+import com.streambd.iptv.ui.theme.GlassFillSubtle
 import com.streambd.iptv.ui.theme.LogoTileBase
+import com.streambd.iptv.ui.theme.LogoTileFocused
+import com.streambd.iptv.ui.theme.ObsidianBackground
+import com.streambd.iptv.ui.theme.TextSecondary
 
 @Composable
 fun PortraitChannelPane(
@@ -44,7 +52,6 @@ fun PortraitChannelPane(
     onChannelClick: (Channel) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scheme = MaterialTheme.colorScheme
     val currentIndex = remember(current.name, current.group, channels) {
         channels.indexOfFirst { it.name == current.name && it.group == current.group }
     }
@@ -55,12 +62,17 @@ fun PortraitChannelPane(
         if (currentIndex >= 0) listState.animateScrollToItem((currentIndex - 1).coerceAtLeast(0))
     }
 
-    Column(modifier = modifier.background(scheme.background)) {
+    Column(
+        modifier = modifier
+            .background(ObsidianBackground)
+            .navigationBarsPadding()
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(scheme.surface)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .liquidGlass(shape = RoundedCornerShape(20.dp), containerColor = LogoTileBase)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LiveBadge()
@@ -70,14 +82,14 @@ fun PortraitChannelPane(
                     text = current.name,
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (current.group.isNotBlank()) {
                     Text(
                         text = current.group,
-                        color = scheme.onSurfaceVariant,
+                        color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -85,21 +97,20 @@ fun PortraitChannelPane(
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = GraphiteHairline)
 
         Text(
             text = "Channels  ·  ${channels.size}",
-            color = scheme.onSurfaceVariant,
+            color = TextSecondary,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
+            modifier = Modifier.padding(start = 18.dp, top = 4.dp, bottom = 6.dp)
         )
 
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             itemsIndexed(
                 items = channels,
@@ -117,14 +128,14 @@ fun PortraitChannelPane(
 
 @Composable
 private fun ChannelRow(channel: Channel, isCurrent: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     FocusSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        containerColor = if (isCurrent) Color.White.copy(alpha = 0.08f) else Color.Transparent,
-        focusedContainerColor = scheme.surfaceVariant,
-        restingBorderColor = if (isCurrent) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+        containerColor = if (isCurrent) GlassFillBright else GlassFillSubtle,
+        focusedContainerColor = LogoTileFocused,
+        specularBorder = isCurrent,
+        glassSheen = isCurrent,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
@@ -135,9 +146,10 @@ private fun ChannelRow(channel: Channel, isCurrent: Boolean, onClick: () -> Unit
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 64.dp, height = 40.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(LogoTileBase),
+                    .size(width = 60.dp, height = 38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(LogoTileBase)
+                    .border(0.6.dp, GlassBorderBrush, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 RemoteImage(
@@ -154,16 +166,16 @@ private fun ChannelRow(channel: Channel, isCurrent: Boolean, onClick: () -> Unit
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = channel.name,
-                    color = if (isCurrent) Color.White else scheme.onSurface,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (channel.group.isNotBlank()) {
                     Text(
                         text = channel.group,
-                        color = scheme.onSurfaceVariant,
+                        color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

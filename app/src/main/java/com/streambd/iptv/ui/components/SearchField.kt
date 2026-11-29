@@ -1,13 +1,15 @@
 package com.streambd.iptv.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -40,7 +42,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.GlassOverlayDark
+import com.streambd.iptv.ui.theme.GlassOverlaySoft
+
+private val SearchPillShape = RoundedCornerShape(50)
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -84,42 +89,39 @@ fun AppSearchField(
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = null,
-                tint = scheme.onSurfaceVariant
+                tint = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.size(20.dp)
             )
         },
         trailingIcon = {
             AppIconButton(
                 icon = Icons.Default.Close,
-                contentDescription = "Close search",
-                onClick = onClose,
+                contentDescription = if (query.isEmpty()) "Close search" else "Clear search",
+                onClick = { if (query.isNotEmpty()) onQueryChange("") else onClose() },
                 tint = scheme.onSurfaceVariant
             )
         },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            keyboard?.hide()
+            if (onSearch != null) onSearch()
+            else focusManager.moveFocus(FocusDirection.Down)
+        }),
+        shape = SearchPillShape,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Color.White,
-            unfocusedBorderColor = GraphiteHairline,
-            focusedTextColor = scheme.onSurface,
-            unfocusedTextColor = scheme.onSurface,
+            unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+            focusedContainerColor = GlassOverlayDark,
+            unfocusedContainerColor = GlassOverlaySoft,
             cursorColor = Color.White,
-            focusedContainerColor = scheme.surface,
-            unfocusedContainerColor = scheme.surface
-        ),
-        shape = MaterialTheme.shapes.medium,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(
-            onSearch = {
-                keyboard?.hide()
-                if (onSearch != null) {
-                    onSearch()
-                } else if (!focusManager.moveFocus(FocusDirection.Down)) {
-                    focusManager.clearFocus()
-                }
-            }
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White
         ),
         modifier = modifier
             .focusRequester(requester)
-            .onFocusChanged { onFocusChanged(it.hasFocus) }
+            .onFocusChanged { onFocusChanged(it.isFocused) }
     )
 }
 
@@ -130,45 +132,42 @@ fun SearchHeader(
     placeholder: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    leading: (@Composable () -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
     onFocusChanged: (Boolean) -> Unit = {},
+    autoFocus: Boolean = true,
     onSearch: (() -> Unit)? = null
 ) {
     val d = AppTheme.dimens
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 58.dp)
-                .padding(
-                    start = if (leading != null) d.spaceSm else d.screenPaddingH,
-                    end = d.screenPaddingH,
-                    top = d.spaceSm,
-                    bottom = d.spaceSm
-                ),
+                .heightIn(min = d.topBarHeight)
+                .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (leading != null) {
-                leading()
-                Spacer(Modifier.width(d.spaceXs))
-            }
             AppSearchField(
                 query = query,
                 onQueryChange = onQueryChange,
                 placeholder = placeholder,
                 onClose = onClose,
-                modifier = Modifier.weight(1f),
+                focusRequester = focusRequester,
                 onFocusChanged = onFocusChanged,
-                onSearch = onSearch
+                autoFocus = autoFocus,
+                onSearch = onSearch,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
 }
 
+/**
+ * Edge-to-edge Liquid Glass top header with seamless inline search pill.
+ */
 @Composable
 fun SearchableTopBar(
     title: String,
@@ -179,80 +178,65 @@ fun SearchableTopBar(
     searchPlaceholder: String,
     modifier: Modifier = Modifier,
     navigationIcon: ImageVector? = null,
-    navigationDescription: String = "",
-    onNavigationClick: () -> Unit = {},
+    navigationDescription: String? = null,
+    onNavigationClick: (() -> Unit)? = null,
     keepNavigationWhileSearching: Boolean = false,
     showSearchButton: Boolean = true,
     onSearchFieldFocusChanged: (Boolean) -> Unit = {}
 ) {
     val d = AppTheme.dimens
-    val scheme = MaterialTheme.colorScheme
-
-    if (searchActive) {
-        val navButton: (@Composable () -> Unit)? =
-            if (navigationIcon != null && keepNavigationWhileSearching) {
-                {
-                    AppIconButton(
-                        icon = navigationIcon,
-                        contentDescription = navigationDescription,
-                        onClick = onNavigationClick
-                    )
-                }
-            } else null
-
-        SearchHeader(
-            query = query,
-            onQueryChange = onQueryChange,
-            placeholder = searchPlaceholder,
-            onClose = {
-                onQueryChange("")
-                onSearchActiveChange(false)
-            },
-            modifier = modifier,
-            leading = navButton,
-            onFocusChanged = onSearchFieldFocusChanged
-        )
-        return
-    }
+    val showNav = navigationIcon != null && onNavigationClick != null &&
+        (!searchActive || keepNavigationWhileSearching)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(scheme.background)
-            .heightIn(min = 58.dp)
-            .padding(
-                start = if (navigationIcon != null) d.spaceSm else d.screenPaddingH,
-                end = d.spaceSm,
-                top = d.spaceSm,
-                bottom = d.spaceXs
-            ),
+            .statusBarsPadding()
+            .heightIn(min = d.topBarHeight)
+            .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (navigationIcon != null) {
-            AppIconButton(
-                icon = navigationIcon,
-                contentDescription = navigationDescription,
-                onClick = onNavigationClick
+        if (showNav) {
+            GlassCircleButton(
+                icon = navigationIcon!!,
+                contentDescription = navigationDescription ?: "",
+                onClick = onNavigationClick!!,
+                containerColor = GlassOverlaySoft
             )
-            Spacer(Modifier.width(d.spaceXs))
+            Spacer(Modifier.width(12.dp))
         }
-        Text(
-            text = title,
-            color = scheme.onBackground,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() }
-        )
-        if (showSearchButton) {
-            AppIconButton(
-                icon = Icons.Default.Search,
-                contentDescription = "Search",
-                onClick = { onSearchActiveChange(true) }
+
+        if (searchActive) {
+            AppSearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = searchPlaceholder,
+                onClose = {
+                    onQueryChange("")
+                    onSearchActiveChange(false)
+                },
+                onFocusChanged = onSearchFieldFocusChanged,
+                modifier = Modifier.weight(1f)
             )
+        } else {
+            Text(
+                text = title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+            if (showSearchButton) {
+                GlassPillButton(
+                    label = "Search",
+                    icon = Icons.Default.Search,
+                    onClick = { onSearchActiveChange(true) }
+                )
+            }
         }
     }
 }

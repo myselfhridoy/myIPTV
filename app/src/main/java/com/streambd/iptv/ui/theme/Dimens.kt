@@ -7,68 +7,64 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * Central spacing / size tokens so mobile, tablet and TV scale harmoniously.
- */
 @Immutable
 data class Dimens(
-    // spacing scale
-    val spaceXxs: Dp = 2.dp,
+    val screenPaddingH: Dp,
+    val screenPaddingV: Dp,
+    val topBarHeight: Dp,
     val spaceXs: Dp = 4.dp,
     val spaceSm: Dp = 8.dp,
-    val spaceMd: Dp = 12.dp,
-    val spaceLg: Dp = 16.dp,
-    val spaceXl: Dp = 24.dp,
-    val spaceXxl: Dp = 32.dp,
-
-    // layout
-    val screenPaddingH: Dp = 16.dp,
-    val screenPaddingV: Dp = 12.dp,
-    val gridGap: Dp = 10.dp,
-    val minTouchTarget: Dp = 46.dp,
-
-    // cards
-    val channelCardWidth: Dp = 148.dp,
-    val posterCardWidth: Dp = 120.dp,
-    val cardCorner: Dp = 12.dp,
-
-    // focus (TV)
-    val focusBorderWidth: Dp = 2.dp,
-    val focusScale: Float = 1.0f
+    val spaceMd: Dp = 16.dp,
+    val spaceLg: Dp = 24.dp,
+    val spaceXl: Dp = 32.dp,
+    val spaceXxl: Dp = 40.dp,
+    val gridGap: Dp,
+    val channelCardWidth: Dp,
+    val posterCardWidth: Dp,
+    val minTouchTarget: Dp,
+    val focusScale: Float,
+    val focusBorderWidth: Dp,
+    /** Extra bottom clearance so scrollable feeds glide cleanly beneath the floating dock. */
+    val bottomBarClearance: Dp
 )
 
-val MobileDimens = Dimens()
-
-val TvDimens = Dimens(
-    spaceXs = 6.dp,
-    spaceSm = 12.dp,
-    spaceMd = 16.dp,
-    spaceLg = 22.dp,
-    spaceXl = 28.dp,
-    spaceXxl = 40.dp,
-
-    // Content already sits beside the collapsible left rail, so horizontal
-    // padding can stay sleek and balanced without wasting screen real estate.
-    screenPaddingH = 28.dp,
-    screenPaddingV = 18.dp,
-    gridGap = 16.dp,
-    minTouchTarget = 50.dp,
-
-    channelCardWidth = 204.dp,
-    posterCardWidth = 168.dp,
-    cardCorner = 12.dp,
-
-    focusBorderWidth = 2.5.dp,
-    focusScale = 1.04f
+val MobileDimens = Dimens(
+    screenPaddingH = 16.dp,
+    screenPaddingV = 12.dp,
+    topBarHeight = 56.dp,
+    gridGap = 12.dp,
+    channelCardWidth = 148.dp,
+    posterCardWidth = 120.dp,
+    minTouchTarget = 44.dp,
+    focusScale = 1.0f,
+    focusBorderWidth = 1.5.dp,
+    bottomBarClearance = 104.dp
 )
 
-/** Tablets: slightly more generous layout and card sizes than phones. */
-val TabletDimens = MobileDimens.copy(
+val TabletDimens = Dimens(
     screenPaddingH = 24.dp,
     screenPaddingV = 16.dp,
-    gridGap = 12.dp,
-    channelCardWidth = 172.dp,
-    posterCardWidth = 146.dp
+    topBarHeight = 60.dp,
+    gridGap = 14.dp,
+    channelCardWidth = 168.dp,
+    posterCardWidth = 148.dp,
+    minTouchTarget = 48.dp,
+    focusScale = 1.0f,
+    focusBorderWidth = 2.dp,
+    bottomBarClearance = 36.dp
+)
+
+val TvDimens = Dimens(
+    screenPaddingH = 36.dp,
+    screenPaddingV = 20.dp,
+    topBarHeight = 64.dp,
+    gridGap = 18.dp,
+    channelCardWidth = 188.dp,
+    posterCardWidth = 164.dp,
+    minTouchTarget = 48.dp,
+    focusScale = 1.045f,
+    focusBorderWidth = 2.5.dp,
+    bottomBarClearance = 40.dp
 )
 
 val LocalDimens = staticCompositionLocalOf { MobileDimens }

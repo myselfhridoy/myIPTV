@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,18 +46,24 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.StreamSource
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
-import com.streambd.iptv.ui.components.AppIconButton
 import com.streambd.iptv.ui.components.AppTopBar
 import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.FocusSurface
+import com.streambd.iptv.ui.components.GlassCircleButton
 import com.streambd.iptv.ui.components.ShimmerBox
+import com.streambd.iptv.ui.components.ambientStudioGlow
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.GraphiteHairline
-import com.streambd.iptv.ui.theme.LogoPlateTint
+import com.streambd.iptv.ui.theme.GlassBorderBrush
+import com.streambd.iptv.ui.theme.GlassFillMedium
+import com.streambd.iptv.ui.theme.GlassFillSubtle
+import com.streambd.iptv.ui.theme.LogoTileBase
+import com.streambd.iptv.ui.theme.LogoTileFocused
+import com.streambd.iptv.ui.theme.ObsidianBackground
 import com.streambd.iptv.ui.theme.SemanticRating
 import com.streambd.iptv.ui.theme.SemanticSuccess
 import com.streambd.iptv.ui.theme.SemanticWarn
+import com.streambd.iptv.ui.theme.TextSecondary
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import kotlinx.coroutines.delay
@@ -80,7 +87,6 @@ fun SourceSelectionScreen(
     navController: NavController
 ) {
     val context = LocalContext.current
-    val scheme = MaterialTheme.colorScheme
     val media by tmdbViewModel.selectedMedia.collectAsState()
     val isResolving by mainViewModel.isResolvingStreams.collectAsState()
     val streamsRaw by mainViewModel.availableStreams.collectAsState()
@@ -132,43 +138,46 @@ fun SourceSelectionScreen(
         )
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(scheme.background)
+            .background(ObsidianBackground)
+            .ambientStudioGlow(tint = Color(0x16FFFFFF))
     ) {
-        AppTopBar(
-            title = "Select Source",
-            subtitle = m.displayTitle,
-            onBack = { navController.popBackStack() },
-            actions = {
-                AppIconButton(
-                    icon = Icons.Default.Refresh,
-                    contentDescription = "Refresh sources",
-                    onClick = refresh
-                )
-            }
-        )
-
-        when {
-            isResolving && streams.isEmpty() -> SourcesSkeleton()
-
-            streams.isEmpty() && !isResolving -> EmptyState(
-                title = "No streams found",
-                message = "Try a different title or check addons",
-                icon = Icons.Default.Source,
-                actionLabel = "Refresh",
-                onAction = refresh
-            )
-
-            else -> StreamList(
-                streams = streams,
-                isResolving = isResolving,
-                onClick = { stream ->
-                    mainViewModel.selectStream(stream)
-                    navController.navigate(Routes.VOD_PLAYER)
+        Column(modifier = Modifier.fillMaxSize()) {
+            AppTopBar(
+                title = "Select Source",
+                subtitle = m.displayTitle,
+                onBack = { navController.popBackStack() },
+                actions = {
+                    GlassCircleButton(
+                        icon = Icons.Default.Refresh,
+                        contentDescription = "Refresh sources",
+                        onClick = refresh
+                    )
                 }
             )
+
+            when {
+                isResolving && streams.isEmpty() -> SourcesSkeleton()
+
+                streams.isEmpty() && !isResolving -> EmptyState(
+                    title = "No streams found",
+                    message = "Try a different title or check addons",
+                    icon = Icons.Default.Source,
+                    actionLabel = "Refresh",
+                    onAction = refresh
+                )
+
+                else -> StreamList(
+                    streams = streams,
+                    isResolving = isResolving,
+                    onClick = { stream ->
+                        mainViewModel.selectStream(stream)
+                        navController.navigate(Routes.VOD_PLAYER)
+                    }
+                )
+            }
         }
     }
 }
@@ -176,7 +185,6 @@ fun SourceSelectionScreen(
 @Composable
 private fun SourcesSkeleton() {
     val d = AppTheme.dimens
-    val scheme = MaterialTheme.colorScheme
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -189,12 +197,12 @@ private fun SourcesSkeleton() {
         ) {
             Text(
                 text = "Searching addons for streams…",
-                color = scheme.onSurface,
+                color = Color.White,
                 style = MaterialTheme.typography.titleSmall
             )
             Text(
                 text = "This may take a moment",
-                color = scheme.onSurfaceVariant,
+                color = TextSecondary,
                 style = MaterialTheme.typography.bodySmall
             )
             Spacer(Modifier.height(4.dp))
@@ -202,7 +210,7 @@ private fun SourcesSkeleton() {
                 ShimmerBox(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(70.dp),
+                        .height(72.dp),
                     shape = MaterialTheme.shapes.medium
                 )
             }
@@ -217,7 +225,6 @@ private fun StreamList(
     onClick: (StreamSource) -> Unit
 ) {
     val d = AppTheme.dimens
-    val scheme = MaterialTheme.colorScheme
     val firstFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(streams.isNotEmpty()) {
@@ -239,6 +246,7 @@ private fun StreamList(
                 .widthIn(max = 720.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -247,7 +255,7 @@ private fun StreamList(
                     "Found ${streams.size} source(s) so far…"
                 else
                     "${streams.size} source${if (streams.size > 1) "s" else ""} available",
-                color = scheme.onSurfaceVariant,
+                color = TextSecondary,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(bottom = 2.dp)
             )
@@ -286,7 +294,6 @@ private fun StreamSourceCard(
     focusRequester: FocusRequester?,
     onClick: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val isTv = LocalDeviceProfile.current.isTv
 
     val qualityColor = remember(stream.quality) {
@@ -304,23 +311,25 @@ private fun StreamSourceCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        containerColor = scheme.surface,
-        focusedContainerColor = scheme.surfaceVariant,
-        restingBorderColor = GraphiteHairline,
+        containerColor = LogoTileBase,
+        focusedContainerColor = LogoTileFocused,
+        specularBorder = true,
+        glassSheen = true,
         focusScale = if (isTv) 1.02f else 1f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { focused ->
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (focused) Color.White.copy(alpha = 0.14f) else LogoPlateTint),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(if (focused) GlassFillMedium else GlassFillSubtle)
+                    .border(0.75.dp, GlassBorderBrush, RoundedCornerShape(13.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -349,10 +358,10 @@ private fun StreamSourceCard(
                 ) {
                     Row(
                         modifier = Modifier
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(qualityColor.copy(alpha = 0.12f))
-                            .border(0.5.dp, qualityColor.copy(alpha = 0.42f), MaterialTheme.shapes.extraSmall)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .clip(RoundedCornerShape(50))
+                            .background(qualityColor.copy(alpha = 0.14f))
+                            .border(0.6.dp, qualityColor.copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -373,7 +382,7 @@ private fun StreamSourceCard(
                     if (!stream.type.isNullOrEmpty()) {
                         Text(
                             text = stream.type.uppercase(),
-                            color = scheme.onSurfaceVariant,
+                            color = TextSecondary,
                             style = MaterialTheme.typography.labelSmall
                         )
                     }
@@ -383,7 +392,7 @@ private fun StreamSourceCard(
             Icon(
                 imageVector = Icons.Default.PlayArrow,
                 contentDescription = "Play",
-                tint = if (focused) Color.White else scheme.onSurfaceVariant,
+                tint = if (focused) Color.White else TextSecondary,
                 modifier = Modifier.size(26.dp)
             )
         }

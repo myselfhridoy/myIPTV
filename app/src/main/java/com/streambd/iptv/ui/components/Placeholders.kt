@@ -42,7 +42,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.GraphiteHairline
+import com.streambd.iptv.ui.theme.GlassBorderBrush
+import com.streambd.iptv.ui.theme.GlassFillSubtle
+import com.streambd.iptv.ui.theme.GlassSurfaceSheen
 
 // ── Skeleton / Shimmer ───────────────────────────────────────
 
@@ -137,10 +139,11 @@ fun EmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(60.dp)
                 .clip(iconShape)
-                .background(scheme.surface)
-                .border(1.dp, GraphiteHairline, iconShape),
+                .background(GlassFillSubtle)
+                .background(GlassSurfaceSheen)
+                .border(0.9.dp, GlassBorderBrush, iconShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(

@@ -31,16 +31,17 @@ import androidx.compose.ui.zIndex
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.FocusRingWhite
+import com.streambd.iptv.ui.theme.GlassBorderBrush
+import com.streambd.iptv.ui.theme.GlassSurfaceSheen
 
 /**
- * Unified interactive primitive for touch, D-pad, keyboard and TalkBack.
+ * Unified Liquid Glass interactive primitive for touch, D-pad, keyboard & TalkBack.
  *
- * Engineered for butter-smooth 60fps performance even on low-end TV boxes
- * (TX3 Mini, Amlogic S905W, Mali-450, 1–2 GB RAM):
- *  • Zero animated drop shadows / neon halos (massive GPU win & cleaner aesthetics)
- *  • Phones/tablets take a zero-animation fast path (no focus observers or zIndex churn)
- *  • Low-end TV boxes swap focus visuals instantaneously in 1 frame — crisp, zero lag
- *  • Capable TVs run a single snappy 100ms graphicsLayer scale (zero recomposition per frame)
+ * Engineered for full 60fps performance on weak Android TV boxes (TX3 Mini / 1–2 GB RAM):
+ *  • Pure 2D specular gradient rims (`specularBorder = true`) — zero blur or shadow lag
+ *  • Phones/tablets run a zero-animation fast path
+ *  • Low-end TV boxes snap focus states in 1 frame
+ *  • Capable TVs run a single snappy 100ms graphicsLayer scale
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -55,6 +56,8 @@ fun FocusSurface(
     focusScale: Float = AppTheme.dimens.focusScale,
     showRing: Boolean = true,
     restingBorderColor: Color = Color.Transparent,
+    specularBorder: Boolean = false,
+    glassSheen: Boolean = false,
     ringColor: Color = FocusRingWhite,
     role: Role = Role.Button,
     focusRequester: FocusRequester? = null,
@@ -67,17 +70,20 @@ fun FocusSurface(
     val isTv = device.isTv
     val interactionSource = remember { MutableInteractionSource() }
 
-    // Fast path for phones & tablets: no focus animation machinery at all.
     if (!isTv) {
         val baseModifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(if (!enabled) Modifier.graphicsLayer { alpha = 0.4f } else Modifier)
             .clip(shape)
             .background(containerColor)
+            .then(if (glassSheen) Modifier.background(GlassSurfaceSheen) else Modifier)
             .then(
-                if (restingBorderColor != Color.Transparent) {
-                    Modifier.border(1.dp, restingBorderColor, shape)
-                } else Modifier
+                when {
+                    specularBorder -> Modifier.border(0.85.dp, GlassBorderBrush, shape)
+                    restingBorderColor != Color.Transparent ->
+                        Modifier.border(0.85.dp, restingBorderColor, shape)
+                    else -> Modifier
+                }
             )
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -98,7 +104,6 @@ fun FocusSurface(
         return
     }
 
-    // TV / D-pad path: crisp white ring + surface elevation + lightweight scale.
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     if (onFocused != null) {
@@ -121,8 +126,7 @@ fun FocusSurface(
     }
 
     val background = if (isFocused) focusedContainerColor else containerColor
-    val borderColor = if (isFocused && showRing) ringColor else restingBorderColor
-    val borderWidth = if (isFocused && showRing) AppTheme.dimens.focusBorderWidth else 1.dp
+    val borderWidth = if (isFocused && showRing) AppTheme.dimens.focusBorderWidth else 0.85.dp
 
     Box(
         modifier = modifier
@@ -141,13 +145,21 @@ fun FocusSurface(
             .clip(shape)
             .background(background)
             .then(
-                if (borderColor != Color.Transparent) {
-                    Modifier.border(borderWidth, borderColor, shape)
-                } else Modifier
+                if (glassSheen && !reduceMotion) Modifier.background(GlassSurfaceSheen)
+                else Modifier
+            )
+            .then(
+                when {
+                    isFocused && showRing -> Modifier.border(borderWidth, ringColor, shape)
+                    specularBorder -> Modifier.border(0.85.dp, GlassBorderBrush, shape)
+                    restingBorderColor != Color.Transparent ->
+                        Modifier.border(0.85.dp, restingBorderColor, shape)
+                    else -> Modifier
+                }
             )
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = null, // D-pad uses crisp ring + fill instead of ripple overdraw
+                indication = null,
                 enabled = enabled,
                 role = role,
                 onClick = onClick,

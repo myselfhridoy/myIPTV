@@ -1,6 +1,8 @@
 package com.streambd.iptv.ui.screens.main
 
 import android.widget.Toast
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,10 +32,6 @@ import com.streambd.iptv.utils.PlayerPreferences
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * App home. Owns tab state, dialogs and menu actions, and preserves per-tab
- * scroll/filter state across tab switches via [rememberSaveableStateHolder].
- */
 @Composable
 fun MainScreen(
     mainViewModel: MainViewModel,
@@ -104,7 +102,6 @@ fun MainScreen(
         }
     }
 
-    // ── Dialogs ──────────────────────────────────────────────
     if (showExitDialog) {
         ExitDialog(
             onDismiss = { showExitDialog = false },
@@ -145,16 +142,33 @@ fun MainScreen(
         )
     }
 
-    // ── Layout for this device ───────────────────────────────
     val tabContent: @Composable (openMenu: () -> Unit) -> Unit = { openMenu ->
-        tabStateHolder.SaveableStateProvider(selectedTab.key) {
-            MainTabContent(
-                tab = selectedTab,
-                mainViewModel = mainViewModel,
-                tmdbViewModel = tmdbViewModel,
-                navController = navController,
-                onMenuClick = openMenu
-            )
+        if (device.reduceMotion) {
+            tabStateHolder.SaveableStateProvider(selectedTab.key) {
+                MainTabContent(
+                    tab = selectedTab,
+                    mainViewModel = mainViewModel,
+                    tmdbViewModel = tmdbViewModel,
+                    navController = navController,
+                    onMenuClick = openMenu
+                )
+            }
+        } else {
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = tween(durationMillis = 170),
+                label = "mainTabCrossfade"
+            ) { tab ->
+                tabStateHolder.SaveableStateProvider(tab.key) {
+                    MainTabContent(
+                        tab = tab,
+                        mainViewModel = mainViewModel,
+                        tmdbViewModel = tmdbViewModel,
+                        navController = navController,
+                        onMenuClick = openMenu
+                    )
+                }
+            }
         }
     }
 
