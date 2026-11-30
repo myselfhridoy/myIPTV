@@ -15,9 +15,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
@@ -71,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +99,7 @@ import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val TimelineRowHeight = 36.dp
@@ -105,83 +109,149 @@ private const val LIVE_EDGE_TOLERANCE_MS = 15 * 1000L
 enum class PlayerGestureKind { Brightness, Volume }
 
 /**
- * Fullscreen mobile vertical-swipe gesture handler:
- *  • Left half vertical drag  → adjusts window screen brightness (5%–100%)
- *  • Right half vertical drag → adjusts STREAM_MUSIC media volume (0%–100%)
+ * Rock-solid fullscreen mobile vertical-swipe gesture handler:
+ *  • Left half vertical drag  → smoothly adjusts window screen brightness (5%–100%)
+ *  • Right half vertical drag → smoothly adjusts STREAM_MUSIC media volume (0%–100%)
+ *
+ * Uses anchor-based drag math (zero drift), dominant-axis locking (no conflict with
+ * horizontal swipes), top/bottom system edge-zone guards, `rememberUpdatedState`
+ * (never restarts mid-drag), and throttled WindowManager updates (eliminates stutter/shaking!).
  */
 fun Modifier.playerBrightnessVolumeGestures(
     enabled: Boolean,
     activity: ComponentActivity?,
     context: Context,
     onGestureUpdate: (kind: PlayerGestureKind?, level: Float) -> Unit
-): Modifier = if (!enabled) this else this.pointerInput(activity, context) {
-    var activeKind: PlayerGestureKind? = null
-    var level = 0.5f
-    var maxVol = 15
-    var lastAppliedVol = -1
-    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+): Modifier = composed {
+    val latestOnUpdate by rememberUpdatedState(onGestureUpdate)
+    val density = LocalDensity.current
+    val edgeGuardPx = with(density) { 42.dp.toPx() }
 
-    detectVerticalDragGestures(
-        onDragStart = { startOffset ->
-            val isLeft = startOffset.x < size.width * 0.5f
-            if (isLeft) {
-                activeKind = PlayerGestureKind.Brightness
-                val current = activity?.window?.attributes?.screenBrightness ?: -1f
-                level = if (current in 0f..1f) current else {
-                    runCatching {
-                        Settings.System.getInt(
-                            context.contentResolver,
-                            Settings.System.SCREEN_BRIGHTNESS
-                        ) / 255f
-                    }.getOrDefault(0.5f)
-                }.coerceIn(0.05f, 1f)
-            } else {
-                activeKind = PlayerGestureKind.Volume
-                maxVol = (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15)
-                    .coerceAtLeast(1)
-                val cur = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-                lastAppliedVol = cur
-                level = (cur.toFloat() / maxVol.toFloat()).coerceIn(0f, 1f)
-            }
-            onGestureUpdate(activeKind, level)
-        },
-        onVerticalDrag = { change, dragAmount ->
-            val kind = activeKind ?: return@detectVerticalDragGestures
-            change.consume()
-            val rangePx = (size.height.toFloat() * 0.68f).coerceAtLeast(180f)
-            val delta = -dragAmount / rangePx
-            when (kind) {
-                PlayerGestureKind.Brightness -> {
-                    level = (level + delta).coerceIn(0.05f, 1f)
-                    activity?.window?.let { window ->
-                        val lp = window.attributes
-                        lp.screenBrightness = level
-                        window.attributes = lp
-                    }
-                    onGestureUpdate(kind, level)
+    if (!enabled) {
+        Modifier
+    } else {
+        Modifier.pointerInput(enabled, activity, context) {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val touchSlop = viewConfiguration.touchSlop
+
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val startPos = down.position
+                val h = size.height.toFloat()
+                val w = size.width.toFloat()
+
+                // Ignore system status/navigation bar & bottom seekbar edge zones
+                if (h <= 0f || w <= 0f || startPos.y < edgeGuardPx || startPos.y > (h - edgeGuardPx)) {
+                    return@awaitEachGesture
                 }
-                PlayerGestureKind.Volume -> {
-                    level = (level + delta).coerceIn(0f, 1f)
-                    val targetVol = (level * maxVol).roundToInt().coerceIn(0, maxVol)
-                    if (targetVol != lastAppliedVol) {
-                        runCatching {
-                            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+
+                var activeKind: PlayerGestureKind? = null
+                var lockedOut = false
+                var startLevel = 0.5f
+                var anchorY = startPos.y
+                var maxVol = 15
+                var lastAppliedVol = -1
+                var lastAppliedBrightness = -1f
+                var lastReportedLevel = -1f
+                var currentLevel = 0.5f
+
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+
+                    if (activeKind == null && !lockedOut) {
+                        val totalDx = change.position.x - startPos.x
+                        val totalDy = change.position.y - startPos.y
+                        val absDx = abs(totalDx)
+                        val absDy = abs(totalDy)
+
+                        if (absDx > touchSlop || absDy > touchSlop) {
+                            // Only engage if clearly vertical; otherwise let horizontal gestures handle it
+                            if (absDy > absDx * 1.35f) {
+                                anchorY = change.position.y
+                                val isLeft = startPos.x < w * 0.5f
+                                if (isLeft) {
+                                    activeKind = PlayerGestureKind.Brightness
+                                    val cur = activity?.window?.attributes?.screenBrightness ?: -1f
+                                    startLevel = if (cur in 0f..1f) cur else {
+                                        runCatching {
+                                            Settings.System.getInt(
+                                                context.contentResolver,
+                                                Settings.System.SCREEN_BRIGHTNESS
+                                            ) / 255f
+                                        }.getOrDefault(0.5f)
+                                    }.coerceIn(0.05f, 1f)
+                                    lastAppliedBrightness = startLevel
+                                } else {
+                                    activeKind = PlayerGestureKind.Volume
+                                    maxVol = (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15)
+                                        .coerceAtLeast(1)
+                                    val cur = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+                                    lastAppliedVol = cur
+                                    startLevel = (cur.toFloat() / maxVol.toFloat()).coerceIn(0f, 1f)
+                                }
+                                currentLevel = startLevel
+                                lastReportedLevel = startLevel
+                                latestOnUpdate(activeKind, currentLevel)
+                                change.consume()
+                            } else {
+                                lockedOut = true
+                                break
+                            }
                         }
-                        lastAppliedVol = targetVol
+                    } else if (activeKind != null) {
+                        if (change.positionChange() != Offset.Zero) {
+                            change.consume()
+                        }
+                        val rangePx = (h * 0.65f).coerceAtLeast(180f)
+                        val delta = (anchorY - change.position.y) / rangePx
+
+                        when (activeKind) {
+                            PlayerGestureKind.Brightness -> {
+                                currentLevel = (startLevel + delta).coerceIn(0.05f, 1f)
+                                // Throttle WindowManager relayouts to 1.5% steps to prevent frame jitter
+                                if (abs(currentLevel - lastAppliedBrightness) >= 0.015f ||
+                                    currentLevel <= 0.051f || currentLevel >= 0.999f
+                                ) {
+                                    activity?.window?.let { window ->
+                                        val lp = window.attributes
+                                        lp.screenBrightness = currentLevel
+                                        window.attributes = lp
+                                    }
+                                    lastAppliedBrightness = currentLevel
+                                }
+                                if (abs(currentLevel - lastReportedLevel) >= 0.01f ||
+                                    currentLevel <= 0.051f || currentLevel >= 0.999f
+                                ) {
+                                    lastReportedLevel = currentLevel
+                                    latestOnUpdate(activeKind, currentLevel)
+                                }
+                            }
+                            PlayerGestureKind.Volume -> {
+                                val rawLevel = (startLevel + delta).coerceIn(0f, 1f)
+                                val targetVol = (rawLevel * maxVol).roundToInt().coerceIn(0, maxVol)
+                                if (targetVol != lastAppliedVol) {
+                                    runCatching {
+                                        audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                                    }
+                                    lastAppliedVol = targetVol
+                                    currentLevel = (targetVol.toFloat() / maxVol.toFloat()).coerceIn(0f, 1f)
+                                    lastReportedLevel = currentLevel
+                                    latestOnUpdate(activeKind, currentLevel)
+                                }
+                            }
+                            null -> Unit
+                        }
                     }
-                    onGestureUpdate(kind, level)
+                }
+
+                if (activeKind != null) {
+                    latestOnUpdate(null, currentLevel)
                 }
             }
-        },
-        onDragEnd = {
-            activeKind = null
-            onGestureUpdate(null, level)
-        },
-        onDragCancel = {
-            activeKind = null
-            onGestureUpdate(null, level)
         }
-    )
+    }
 }
 
 /** Restores system automatic brightness when leaving the player. */
@@ -312,7 +382,11 @@ fun PlayerScrim(modifier: Modifier = Modifier) {
     )
 }
 
-/** Material 3 Expressive vertical Brightness / Volume HUD over video. */
+/**
+ * Stabilized vertical Brightness / Volume HUD over video:
+ *  • Fixed `58.dp` width + tabular numerals so the pill NEVER wobbles horizontally as % changes
+ *  • Smoothly interpolated fill height (`70ms`) so discrete volume steps glide smoothly
+ */
 @Composable
 fun PlayerGestureHud(
     kind: PlayerGestureKind,
@@ -320,6 +394,11 @@ fun PlayerGestureHud(
     modifier: Modifier = Modifier
 ) {
     val clamped = level.coerceIn(0f, 1f)
+    val animatedFill by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(durationMillis = 70, easing = FastOutSlowInEasing),
+        label = "gestureHudFill"
+    )
     val percent = (clamped * 100).roundToInt()
     val icon = when (kind) {
         PlayerGestureKind.Brightness -> Icons.Default.BrightnessHigh
@@ -330,9 +409,10 @@ fun PlayerGestureHud(
 
     Column(
         modifier = modifier
+            .width(58.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(PlayerToolbarSurface)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -353,16 +433,19 @@ fun PlayerGestureHud(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(clamped.coerceAtLeast(0.03f))
+                    .fillMaxHeight(animatedFill.coerceAtLeast(0.03f))
                     .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.primary)
+                    .background(PlayzPrimary)
             )
         }
         Text(
             text = "$percent%",
             color = PlayerOnDark,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

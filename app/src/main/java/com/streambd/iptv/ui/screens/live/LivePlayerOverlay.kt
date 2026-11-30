@@ -350,7 +350,7 @@ internal fun LivePlayerOverlay(
                             iconSize = barIconSize + 2.dp,
                             transparent = true
                         )
-                    } else if (hasSources) {
+                    } else if (hasSources && compact) {
                         PlayerIconButton(
                             icon = Icons.Default.Dns,
                             contentDescription = "Switch server",

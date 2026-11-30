@@ -121,6 +121,7 @@ fun VodPlayerScreen(
     var seekFeedbackKey by remember { mutableIntStateOf(0) }
     var continuousSeekDirection by remember { mutableIntStateOf(0) }
     var gestureHudKind by remember { mutableStateOf<PlayerGestureKind?>(null) }
+    var lastGestureKind by remember { mutableStateOf(PlayerGestureKind.Brightness) }
     var gestureHudLevel by remember { mutableStateOf(0.5f) }
     var gestureHudActive by remember { mutableStateOf(false) }
     var gestureHudTick by remember { mutableIntStateOf(0) }
@@ -755,6 +756,7 @@ fun VodPlayerScreen(
                         context = context,
                         onGestureUpdate = { kind, level ->
                             if (kind != null) {
+                                lastGestureKind = kind
                                 gestureHudKind = kind
                                 gestureHudLevel = level
                                 gestureHudActive = true
@@ -921,21 +923,19 @@ fun VodPlayerScreen(
                     )
                 }
 
-                // Floating Liquid Glass Brightness / Volume HUD
+                // Stabilized Brightness / Volume HUD (fixed side alignment during fade-out)
                 AnimatedVisibility(
                     visible = gestureHudKind != null && !isInPiP && !portraitLayout,
                     enter = fadeIn(tween(120)),
                     exit = fadeOut(tween(180)),
                     modifier = Modifier
                         .align(
-                            if (gestureHudKind == PlayerGestureKind.Brightness) Alignment.CenterStart
+                            if (lastGestureKind == PlayerGestureKind.Brightness) Alignment.CenterStart
                             else Alignment.CenterEnd
                         )
                         .padding(horizontal = 32.dp)
                 ) {
-                    gestureHudKind?.let { kind ->
-                        PlayerGestureHud(kind = kind, level = gestureHudLevel)
-                    }
+                    PlayerGestureHud(kind = lastGestureKind, level = gestureHudLevel)
                 }
 
                 AnimatedVisibility(

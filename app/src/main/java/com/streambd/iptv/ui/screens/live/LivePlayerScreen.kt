@@ -162,6 +162,7 @@ fun LivePlayerScreen(
     var showSourceSelector by remember { mutableStateOf(false) }
     var showChannelDrawer by remember { mutableStateOf(false) }
     var gestureHudKind by remember { mutableStateOf<PlayerGestureKind?>(null) }
+    var lastGestureKind by remember { mutableStateOf(PlayerGestureKind.Brightness) }
     var gestureHudLevel by remember { mutableStateOf(0.5f) }
     var gestureHudActive by remember { mutableStateOf(false) }
     var gestureHudTick by remember { mutableIntStateOf(0) }
@@ -190,6 +191,8 @@ fun LivePlayerScreen(
     
     var playerError by remember { mutableStateOf<UiPlaybackError?>(null) }
     var lastHlsError by remember { mutableStateOf(false) }
+    // Keeps loading state continuous across stop() -> resolve -> prepare() -> STATE_READY so Play/Pause never flashes during source changes
+    var isSwitchingSource by remember(channelKey) { mutableStateOf(true) }
 
     val currentMediaSource by playerViewModel.currentMediaSource.collectAsState()
     val isResolving by playerViewModel.isLoading.collectAsState()
@@ -197,6 +200,7 @@ fun LivePlayerScreen(
 
     LaunchedEffect(isResolutionFailed) {
         if (isResolutionFailed) {
+            isSwitchingSource = false
             PlaybackLogger.logResolutionFailed(
                 context = context,
                 channelName = channel.name,
@@ -305,6 +309,8 @@ fun LivePlayerScreen(
     }
 
     LaunchedEffect(channelKey, currentSourceUrl) {
+        isSwitchingSource = true
+        isBuffering = true
         playerError = null
         lastHlsError = false
         isPlayerReady = false
@@ -323,6 +329,7 @@ fun LivePlayerScreen(
                 isHlsFormat = true
             )
             isBuffering = false
+            isSwitchingSource = false
             return@LaunchedEffect
         }
         exoPlayer.setMediaSource(source)
@@ -341,6 +348,7 @@ fun LivePlayerScreen(
                 isBuffering = playbackState == Player.STATE_BUFFERING
                 isPlayerReady = playbackState == Player.STATE_READY
                 if (playbackState == Player.STATE_READY) {
+                    isSwitchingSource = false
                     playerError = null
                     lastHlsError = false
                 }
@@ -400,6 +408,7 @@ fun LivePlayerScreen(
                 if (nextUrl != null) {
                     failedSourceUrls = failedSourceUrls + currentSourceUrl
                     currentSourceUrl = nextUrl
+                    isSwitchingSource = true
                     isBuffering = true
                     playerError = null
                     lastHlsError = hls
@@ -409,6 +418,7 @@ fun LivePlayerScreen(
                         causeMessage = error.cause?.message,
                         isHlsFormat = hls
                     )
+                    isSwitchingSource = false
                     isBuffering = false
                     lastHlsError = hls
                 }
@@ -521,19 +531,31 @@ fun LivePlayerScreen(
                     .pointerInput(Unit) { detectTapGestures(onTap = { showOverlay = !showOverlay }) }
                     .pointerInput(isLocked, showOverlay) {
                         if (isLocked || showOverlay) return@pointerInput
-                        var totalDrag = 0f
+                        var totalDragX = 0f
+                        var totalDragY = 0f
                         detectHorizontalDragGestures(
-                            onDragEnd = {
-                                if (!isLocked && !showOverlay) {
-                                    if (totalDrag > 150f) viewModel.tuneToPrevChannel()
-                                    else if (totalDrag < -150f) viewModel.tuneToNextChannel()
-                                }
-                                totalDrag = 0f
+                            onDragStart = {
+                                totalDragX = 0f
+                                totalDragY = 0f
                             },
-                            onDragCancel = { totalDrag = 0f }
+                            onDragEnd = {
+                                if (!isLocked && !showOverlay && kotlin.math.abs(totalDragX) > kotlin.math.abs(totalDragY) * 1.35f) {
+                                    if (totalDragX > 150f) viewModel.tuneToPrevChannel()
+                                    else if (totalDragX < -150f) viewModel.tuneToNextChannel()
+                                }
+                                totalDragX = 0f
+                                totalDragY = 0f
+                            },
+                            onDragCancel = {
+                                totalDragX = 0f
+                                totalDragY = 0f
+                            }
                         ) { change, dragAmount ->
-                            change.consume()
-                            totalDrag += dragAmount
+                            totalDragX += dragAmount
+                            totalDragY += (change.position.y - change.previousPosition.y)
+                            if (kotlin.math.abs(totalDragX) > kotlin.math.abs(totalDragY) * 1.35f) {
+                                change.consume()
+                            }
                         }
                     }
                     .playerBrightnessVolumeGestures(
@@ -542,6 +564,7 @@ fun LivePlayerScreen(
                         context = context,
                         onGestureUpdate = { kind, level ->
                             if (kind != null) {
+                                lastGestureKind = kind
                                 gestureHudKind = kind
                                 gestureHudLevel = level
                                 gestureHudActive = true
@@ -616,7 +639,7 @@ fun LivePlayerScreen(
                         isTvModeEnabled = isTvModeEnabled,
                         hasSources = channel.sources.isNotEmpty(),
                         isPlaying = isPlaying,
-                        isBuffering = !(isPlayerReady && isPlaying) && (isResolving || isBuffering) &&
+                        isBuffering = !(isPlayerReady && isPlaying) && (isSwitchingSource || isResolving || isBuffering) &&
                             playerError == null && !isResolutionFailed,
                         isMuted = isMuted,
                         progress = progress,
@@ -678,7 +701,7 @@ fun LivePlayerScreen(
                 }
 
                 val showError = playerError != null || isResolutionFailed
-                val showSpinner = !showError && (isResolving || isBuffering) && !isLocked && !isInPiP
+                val showSpinner = !showError && (isSwitchingSource || isResolving || isBuffering) && !isLocked && !isInPiP
                 val loadingSeconds = rememberLoadingElapsed(showSpinner)
                 val loadingSubtitle = when {
                     loadingSeconds < 5 -> null
@@ -752,21 +775,19 @@ fun LivePlayerScreen(
                     ChannelNumberBadge(text = channelNumberInput)
                 }
 
-                // Floating Liquid Glass Brightness / Volume HUD
+                // Stabilized Brightness / Volume HUD (fixed side alignment during fade-out)
                 AnimatedVisibility(
                     visible = gestureHudKind != null && !isInPiP && !portraitLayout,
                     enter = fadeIn(tween(120)),
                     exit = fadeOut(tween(180)),
                     modifier = Modifier
                         .align(
-                            if (gestureHudKind == PlayerGestureKind.Brightness) Alignment.CenterStart
+                            if (lastGestureKind == PlayerGestureKind.Brightness) Alignment.CenterStart
                             else Alignment.CenterEnd
                         )
                         .padding(horizontal = 32.dp)
                 ) {
-                    gestureHudKind?.let { kind ->
-                        PlayerGestureHud(kind = kind, level = gestureHudLevel)
-                    }
+                    PlayerGestureHud(kind = lastGestureKind, level = gestureHudLevel)
                 }
 
                 // Slide-in Fullscreen Liquid Glass Channel Switcher Drawer
@@ -798,6 +819,9 @@ fun LivePlayerScreen(
                         currentSourceUrl = currentSourceUrl,
                         onSourceSelected = { _, url ->
                             failedSourceUrls = emptySet()
+                            isSwitchingSource = true
+                            isBuffering = true
+                            showOverlay = false
                             if (currentSourceUrl == url) {
                                 playerViewModel.retryResolution(channel, url)
                             } else {
@@ -837,6 +861,9 @@ fun LivePlayerScreen(
                     currentSourceUrl = currentSourceUrl,
                     onSelectSource = { url ->
                         failedSourceUrls = emptySet()
+                        isSwitchingSource = true
+                        isBuffering = true
+                        showOverlay = false
                         if (currentSourceUrl == url) {
                             playerViewModel.retryResolution(channel, url)
                         } else {
@@ -845,6 +872,9 @@ fun LivePlayerScreen(
                     },
                     onRefresh = {
                         failedSourceUrls = emptySet()
+                        isSwitchingSource = true
+                        isBuffering = true
+                        showOverlay = false
                         playerViewModel.retryResolution(channel, currentSourceUrl)
                     },
                     modifier = Modifier
