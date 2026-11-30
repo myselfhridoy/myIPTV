@@ -108,18 +108,14 @@ internal fun FeaturedLiveMatchCard(
 
     val heroBrush = remember(isDark) {
         Brush.linearGradient(
-            colors = if (isDark) {
-                listOf(Color(0xFF2B1018), Color(0xFF151822), Color(0xFF101219))
-            } else {
-                listOf(Color(0xFF281018), Color(0xFF191D28), Color(0xFF12151E))
-            }
+            colors = listOf(Color(0xFF2B0014), Color(0xFF16161A), Color(0xFF101012))
         )
     }
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier.width(292.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(12.dp),
         containerColor = Color.Transparent,
         focusedContainerColor = Color.Transparent,
         focusScale = 1.02f,
@@ -128,9 +124,9 @@ internal fun FeaturedLiveMatchCard(
     ) { _ ->
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(12.dp),
             color = Color.Transparent,
-            border = BorderStroke(1.dp, SemanticLive.copy(alpha = 0.35f))
+            border = BorderStroke(1.dp, SemanticLive.copy(alpha = 0.45f))
         ) {
             Column(
                 modifier = Modifier
@@ -145,7 +141,7 @@ internal fun FeaturedLiveMatchCard(
                 ) {
                     Row(
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(4.dp))
                             .background(SemanticLive)
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -235,7 +231,7 @@ internal fun FeaturedLiveMatchCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(scheme.primary)
                         .padding(vertical = 9.dp),
                     horizontalArrangement = Arrangement.Center,

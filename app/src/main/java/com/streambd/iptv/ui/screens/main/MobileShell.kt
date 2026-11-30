@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -40,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -51,16 +51,20 @@ import androidx.compose.ui.unit.sp
 import com.streambd.iptv.BuildConfig
 import com.streambd.iptv.ui.components.AppBottomBar
 import com.streambd.iptv.ui.components.AppNavigationRail
-import com.streambd.iptv.ui.components.expressiveGroupShape
 import com.streambd.iptv.ui.navigation.AppMenuItem
 import com.streambd.iptv.ui.navigation.MainTab
 import com.streambd.iptv.ui.navigation.MenuSection
+import com.streambd.iptv.ui.theme.FlixooBlack
+import com.streambd.iptv.ui.theme.FlixooDivider
+import com.streambd.iptv.ui.theme.FlixooPrimary
+import com.streambd.iptv.ui.theme.FlixooRed
+import com.streambd.iptv.ui.theme.FlixooSurface
 import kotlinx.coroutines.launch
 
 /**
- * Cinema Crimson Mobile & Tablet Shell.
- * Phones float the Cinema Capsule Dock over a subtle bottom edge fade;
- * tablets render the left Navigation Rail.
+ * Flixoo Pure Dark Mobile & Tablet Shell.
+ * Phones dock the Flixoo `#222222` expanding-pill bottom bar cleanly below content
+ * (zero overlap); tablets/landscape render the left Flixoo Navigation Rail.
  */
 @Composable
 fun MobileShell(
@@ -75,7 +79,6 @@ fun MobileShell(
     useRail: Boolean,
     content: @Composable (openMenu: () -> Unit) -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
@@ -92,7 +95,7 @@ fun MobileShell(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
-        scrimColor = scheme.scrim.copy(alpha = 0.52f),
+        scrimColor = Color.Black.copy(alpha = 0.65f),
         drawerContent = {
             MobileDrawerSheet(
                 items = drawerItems,
@@ -112,7 +115,7 @@ fun MobileShell(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(scheme.background)
+                    .background(FlixooBlack)
             ) {
                 AppNavigationRail(
                     selected = selectedTab,
@@ -129,37 +132,22 @@ fun MobileShell(
                 }
             }
         } else {
-            val bg = scheme.background
-            val dockFade = remember(bg) {
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        bg.copy(alpha = 0.84f),
-                        bg
-                    )
-                )
-            }
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(bg)
+                    .background(FlixooBlack)
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
                     content(openMenu)
                 }
 
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(102.dp)
-                        .background(dockFade)
-                )
-
                 AppBottomBar(
                     selected = selectedTab,
-                    onSelected = onTabSelected,
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    onSelected = onTabSelected
                 )
             }
         }
@@ -174,143 +162,141 @@ private fun MobileDrawerSheet(
     onLogoSecretTap: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val sheetShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
-    val emblemBrush = remember(scheme.primary) {
-        Brush.linearGradient(listOf(scheme.primary, Color(0xFFB31227)))
-    }
+    val grouped = remember(items) { items.groupBy { it.section } }
+
+    var secretClicks by remember { mutableIntStateOf(0) }
+    var lastTapMs by remember { mutableLongStateOf(0L) }
 
     ModalDrawerSheet(
-        modifier = Modifier.width(304.dp),
-        drawerShape = sheetShape,
-        drawerContainerColor = scheme.surfaceContainerLow,
-        drawerContentColor = scheme.onSurface
+        drawerContainerColor = Color(0xFF0D0D0D),
+        drawerContentColor = Color.White,
+        drawerShape = RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp),
+        modifier = Modifier.width(292.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            // Bespoke Cinema Brand Header (preserves 7-tap hidden admin shortcut)
-            var tapCount by remember { mutableIntStateOf(0) }
-            var lastTapMs by remember { mutableLongStateOf(0L) }
-
+            // Flixoo Brand Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(scheme.surfaceContainerHigh)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(FlixooSurface)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {
                         val now = System.currentTimeMillis()
-                        tapCount = if (now - lastTapMs < 1000L) tapCount + 1 else 1
+                        secretClicks = if (now - lastTapMs <= 1600L) secretClicks + 1 else 1
                         lastTapMs = now
-                        if (tapCount >= 7) {
-                            tapCount = 0
+                        if (secretClicks >= 5) {
+                            secretClicks = 0
                             onLogoSecretTap()
                         }
                     }
-                    .padding(16.dp),
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(emblemBrush),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(FlixooPrimary),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "StreamBD",
+                        contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(26.dp)
                     )
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = buildAnnotatedString {
-                            withStyle(
-                                SpanStyle(
-                                    color = scheme.onSurface,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.8.sp
-                                )
-                            ) { append("STREAM") }
-                            withStyle(
-                                SpanStyle(
-                                    color = scheme.primary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.8.sp
-                                )
-                            ) { append("BD") }
+                            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                                append("Stream")
+                            }
+                            withStyle(SpanStyle(color = FlixooPrimary, fontWeight = FontWeight.ExtraBold)) {
+                                append("BD")
+                            }
                         },
-                        style = MaterialTheme.typography.titleLarge
+                        fontSize = 20.sp,
+                        letterSpacing = (-0.4).sp
                     )
-                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Live TV · Sports · Cinema · v${BuildConfig.VERSION_NAME}",
+                        text = "v${BuildConfig.VERSION_NAME} · OTT Player",
                         color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = FlixooDivider, thickness = 0.8.dp)
+            Spacer(Modifier.height(12.dp))
 
             MenuSection.entries.forEach { section ->
-                val sectionItems = items.filter { it.section == section }
-                if (sectionItems.isNotEmpty()) {
-                    Text(
-                        text = section.name.uppercase(),
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 1.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 6.dp)
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        sectionItems.forEachIndexed { index, item ->
-                            val rowShape = expressiveGroupShape(
-                                index = index,
-                                count = sectionItems.size,
-                                outer = 18.dp,
-                                inner = 5.dp
-                            )
-                            val iconTint = if (item.danger) scheme.error else scheme.onSurfaceVariant
-                            val textTint = if (item.danger) scheme.error else scheme.onSurface
-                            Row(
+                val sectionItems = grouped[section].orEmpty()
+                if (sectionItems.isEmpty()) return@forEach
+
+                Text(
+                    text = section.name.uppercase(),
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    sectionItems.forEach { item ->
+                        val isDanger = item.danger
+                        val fgColor = if (isDanger) FlixooRed else Color.White
+                        val iconBg = if (isDanger) FlixooRed.copy(alpha = 0.16f)
+                        else Color.White.copy(alpha = 0.08f)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(FlixooSurface)
+                                .clickable { onItemClick(item) }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(rowShape)
-                                    .background(scheme.surfaceContainer)
-                                    .clickable { onItemClick(item) }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(iconBg),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = null,
-                                    tint = iconTint,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(14.dp))
-                                Text(
-                                    text = labelOf(item),
-                                    color = textTint,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
+                                    tint = if (isDanger) FlixooRed else FlixooPrimary,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = labelOf(item),
+                                color = fgColor,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
                 }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }

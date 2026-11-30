@@ -2,101 +2,63 @@ package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.itemsIndexed as listItemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.data.models.Channel
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.AppTheme
 
+/**
+ * Exact Flixoo 3-Column White Rounded Channel Grid (`tv_channels_view_all_screen.dart`):
+ *  • Phone portrait: crisp 3-column grid (`crossAxisCount: 3`, `10.dp` spacing)
+ *  • Tablet / Landscape / TV: adaptive multi-column white logo tiles with TV focus
+ */
 @Composable
 fun ChannelBrowser(
     channels: List<Channel>,
-    selectedGroup: String,
+    @Suppress("UNUSED_PARAMETER") selectedGroup: String,
     onChannelClick: (Channel) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val d = AppTheme.dimens
-    val isTv = LocalDeviceProfile.current.isTv
-
-    if (selectedGroup == "All") {
-        val grouped = remember(channels) { channels.groupBy { it.group.ifBlank { "Channels" } } }
-        val sections = remember(grouped) { grouped.entries.toList() }
-
-        LazyColumn(
-            modifier = modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp)
-        ) {
-            listItemsIndexed(
-                items = sections,
-                key = { idx, entry -> "sec_${idx}_${entry.key}" }
-            ) { secIdx, (groupName, groupChannels) ->
-                SectionHeader(title = groupName)
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .restoreFocus(),
-                    contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(d.gridGap)
-                ) {
-                    listItemsIndexed(
-                        items = groupChannels,
-                        key = { idx, ch -> "ch_${secIdx}_${idx}_${ch.name}_${ch.url}" }
-                    ) { chIdx, channel ->
-                        ChannelCard(
-                            name = channel.name,
-                            logoUrl = channel.logo,
-                            modifier = Modifier
-                                .width(d.channelCardWidth)
-                                .then(if (secIdx == 0 && chIdx == 0 && isTv) Modifier.initialFocus() else Modifier),
-                            onClick = { onChannelClick(channel) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(d.spaceMd))
-            }
-        }
+    val device = LocalDeviceProfile.current
+    val isTv = device.isTv
+    val columns = if (!isTv && !device.isLandscape && device.screenWidthDp < 600) {
+        GridCells.Fixed(3)
     } else {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = d.channelCardWidth),
-            modifier = modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(
-                start = d.screenPaddingH,
-                end = d.screenPaddingH,
-                top = d.spaceSm,
-                bottom = 32.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(d.gridGap),
-            verticalArrangement = Arrangement.spacedBy(d.gridGap)
-        ) {
-            itemsIndexed(
-                items = channels,
-                key = { idx, ch -> "grid_${idx}_${ch.name}_${ch.url}" }
-            ) { idx, channel ->
-                ChannelCard(
-                    name = channel.name,
-                    logoUrl = channel.logo,
-                    modifier = if (idx == 0 && isTv) Modifier.initialFocus() else Modifier,
-                    onClick = { onChannelClick(channel) }
-                )
-            }
+        GridCells.Adaptive(minSize = d.channelCardWidth)
+    }
+
+    LazyVerticalGrid(
+        columns = columns,
+        modifier = modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
+        contentPadding = PaddingValues(
+            start = d.screenPaddingH,
+            end = d.screenPaddingH,
+            top = 12.dp,
+            bottom = 32.dp
+        ),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        itemsIndexed(
+            items = channels,
+            key = { idx, ch -> "grid_${idx}_${ch.name}_${ch.url}" }
+        ) { idx, channel ->
+            ChannelCard(
+                name = channel.name,
+                logoUrl = channel.logo,
+                modifier = if (idx == 0 && isTv) Modifier.initialFocus() else Modifier,
+                onClick = { onChannelClick(channel) }
+            )
         }
     }
 }

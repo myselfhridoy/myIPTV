@@ -49,7 +49,7 @@ fun PremiumDialogScaffold(
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
-    val dialogShape = RoundedCornerShape(28.dp)
+    val dialogShape = RoundedCornerShape(14.dp)
 
     Dialog(
         onDismissRequest = onDismiss,

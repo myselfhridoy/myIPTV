@@ -3,6 +3,7 @@ package com.streambd.iptv.ui.screens.events
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,10 +33,13 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,7 +67,6 @@ import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.M3ConnectedButtonGroup
 import com.streambd.iptv.ui.components.M3GroupAction
 import com.streambd.iptv.ui.components.M3PillSearchBar
-import com.streambd.iptv.ui.components.M3TonalIconButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
 import com.streambd.iptv.ui.components.ShimmerBox
@@ -232,7 +235,7 @@ fun LiveEventsScreen(
             .nestedScroll(pullToRefreshState.nestedScrollConnection)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // ── Editorial Sports Header ──
+            // ── Exact Flixoo Top Bar ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -240,69 +243,91 @@ fun LiveEventsScreen(
                     .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (onMenuClick != null && !isTv) {
-                    M3TonalIconButton(
-                        icon = Icons.Default.Menu,
-                        contentDescription = "Menu",
-                        onClick = onMenuClick,
-                        containerColor = scheme.surfaceContainerHigh,
-                        size = 42.dp
-                    )
-                    Spacer(Modifier.width(12.dp))
-                }
-
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .then(
+                            if (onMenuClick != null && !isTv) Modifier.clickable(onClick = onMenuClick)
+                            else Modifier
+                        )
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Events",
-                        color = scheme.onBackground,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    if (liveCount > 0) {
+                    if (onMenuClick != null && !isTv) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Row(
+                    }
+                    Text(
+                        text = "Live Events",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                if (liveCount > 0) {
+                    Spacer(Modifier.width(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(SemanticLive)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
                             modifier = Modifier
+                                .size(6.dp)
                                 .clip(CircleShape)
-                                .background(scheme.primary.copy(alpha = 0.14f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(SemanticLive)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "$liveCount LIVE",
-                                color = scheme.primary,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                                .background(Color.White)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "$liveCount LIVE",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 
-                M3TonalIconButton(
-                    icon = if (searchOpen) Icons.Default.Close else Icons.Default.Search,
-                    contentDescription = if (searchOpen) "Close search" else "Search events",
-                    onClick = {
-                        if (searchOpen) {
-                            searchQuery = ""
-                            searchOpen = false
-                        } else {
-                            searchOpen = true
-                        }
-                    },
-                    containerColor = if (searchOpen) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerHigh,
-                    contentColor = if (searchOpen) scheme.primary else scheme.onSurface,
-                    size = 42.dp
-                )
+                Spacer(Modifier.weight(1f))
+
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (searchOpen) scheme.primary else Color.White.copy(alpha = 0.18f))
+                        .clickable {
+                            if (searchOpen) {
+                                searchQuery = ""
+                                searchOpen = false
+                            } else {
+                                searchOpen = true
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (searchOpen) Icons.Default.Close else Icons.Default.Search,
+                        contentDescription = if (searchOpen) "Close search" else "Search events",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
+
+            HorizontalDivider(
+                color = Color.White.copy(alpha = 0.16f),
+                thickness = 0.8.dp,
+                modifier = Modifier.padding(horizontal = d.screenPaddingH)
+            )
+            Spacer(Modifier.height(6.dp))
 
             AnimatedVisibility(visible = searchOpen) {
                 M3PillSearchBar(

@@ -1,7 +1,6 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
@@ -26,14 +25,16 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.theme.FlixooGlass10
+import com.streambd.iptv.ui.theme.FlixooPrimary
 
 /**
- * Material 3 Expressive Filter Chip:
- * Morphs corner radius smoothly from 12dp (unselected) to 20dp pill (selected)
- * with M3 `secondaryContainer` tonal fill!
+ * Exact Flixoo Genre / Category Pill (`home_screen.dart` & `tv_channels_view_all_screen.dart`):
+ *  • Sharp-modern `6.dp` corner radius
+ *  • Selected: solid `#D50055` Flixoo magenta with crisp white text
+ *  • Unselected: translucent `white 10%` frosted glass on `#000000` black
  */
 @Composable
 fun CategoryChip(
@@ -44,36 +45,33 @@ fun CategoryChip(
     icon: ImageVector? = null,
     focusRequester: FocusRequester? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
     val reduceMotion = LocalDeviceProfile.current.reduceMotion
-    val dpSpec = if (reduceMotion) snap<Dp>() else spring(dampingRatio = 0.72f, stiffness = 460f)
-    val colorSpec = if (reduceMotion) snap<Color>() else spring(stiffness = 460f)
+    val colorSpec = if (reduceMotion) snap<Color>() else spring(stiffness = 480f)
 
-    val radius by animateDpAsState(if (selected) 20.dp else 12.dp, dpSpec, label = "chipRadius")
     val bg by animateColorAsState(
-        if (selected) scheme.primary else scheme.surfaceContainerHigh,
-        colorSpec,
-        label = "chipBg"
+        targetValue = if (selected) FlixooPrimary else FlixooGlass10,
+        animationSpec = colorSpec,
+        label = "flixooChipBg"
     )
     val fg by animateColorAsState(
-        if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-        colorSpec,
-        label = "chipFg"
+        targetValue = if (selected) Color.White else Color.White.copy(alpha = 0.88f),
+        animationSpec = colorSpec,
+        label = "flixooChipFg"
     )
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier.semantics { this.selected = selected },
-        shape = RoundedCornerShape(radius),
+        shape = RoundedCornerShape(6.dp),
         containerColor = bg,
-        focusedContainerColor = scheme.primary,
+        focusedContainerColor = FlixooPrimary,
         focusScale = 1.03f,
         focusRequester = focusRequester,
         role = Role.Tab
     ) { focused ->
-        val tint = if (focused) scheme.onPrimary else fg
+        val tint = if (focused) Color.White else fg
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -82,7 +80,7 @@ fun CategoryChip(
                     imageVector = icon,
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(15.dp)
                 )
                 Spacer(Modifier.width(6.dp))
             }
@@ -90,7 +88,7 @@ fun CategoryChip(
                 text = label,
                 color = tint,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

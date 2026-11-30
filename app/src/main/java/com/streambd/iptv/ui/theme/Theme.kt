@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import android.view.WindowManager
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,7 +19,7 @@ import com.streambd.iptv.ui.adaptive.FormFactor
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.adaptive.rememberDeviceProfile
 
-/** Exposes whether the active Cinema Crimson theme is dark. */
+/** Always true in Flixoo Pure Dark cinema mode. */
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -30,9 +29,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /**
- * StreamBD Cinema Crimson Theme:
- *  • Phones & Tablets: Crafted Cinema Crimson palette (auto System Light & Dark)
- *  • Android TV: Deep Obsidian Dark for comfortable living-room viewing
+ * StreamBD — Flixoo Pure Dark OTT Theme:
+ *  • Pure OLED Black (#000000) + Hot Magenta (#D50055) + Charcoal Bar (#222222)
+ *  • Consistent cinema look on phones, tablets, and Android TV.
  */
 @Composable
 fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
@@ -40,9 +39,8 @@ fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
     val view = LocalView.current
 
     val profile = rememberDeviceProfile()
-    val darkTheme = profile.isTv || isSystemInDarkTheme()
-
-    val colorScheme = if (darkTheme) ExpressiveDarkColorScheme else ExpressiveLightColorScheme
+    val darkTheme = true
+    val colorScheme = ExpressiveDarkColorScheme
 
     val dimens = when (profile.formFactor) {
         FormFactor.Tv -> TvDimens
@@ -69,8 +67,8 @@ fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
                 }
             }
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !darkTheme
-                isAppearanceLightNavigationBars = !darkTheme
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
             }
         }
     }

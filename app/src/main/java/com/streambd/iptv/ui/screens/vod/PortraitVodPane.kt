@@ -1,6 +1,8 @@
 package com.streambd.iptv.ui.screens.vod
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +17,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Source
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,22 +34,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.data.models.StreamSource
 import com.streambd.iptv.ui.components.EqualizerBars
 import com.streambd.iptv.ui.components.FocusSurface
-import com.streambd.iptv.ui.components.M3ConnectedButtonGroup
-import com.streambd.iptv.ui.components.M3GroupAction
-import com.streambd.iptv.ui.components.M3TonalLabel
-import com.streambd.iptv.ui.components.expressiveGroupShape
+import com.streambd.iptv.ui.theme.FlixooBar
+import com.streambd.iptv.ui.theme.FlixooBlack
+import com.streambd.iptv.ui.theme.FlixooDivider
+import com.streambd.iptv.ui.theme.FlixooGlass16
+import com.streambd.iptv.ui.theme.FlixooGlass20
+import com.streambd.iptv.ui.theme.FlixooPrimary
+import com.streambd.iptv.ui.theme.FlixooSurface
 
 /**
- * Cinema Crimson Portrait VOD Source Pane:
- *  • ZERO duplicate Fullscreen button (Fullscreen lives in the video bar).
- *  • Clean full-width `Audio & Subtitles` action + Crimson active highlight on sources.
+ * Exact Flixoo Pure Dark Portrait VOD Source Pane:
+ *  • Pure `#000000` canvas, ZERO duplicate Fullscreen button
+ *  • Bold white movie/episode title + compact `Audio & Subtitles` pill
+ *  • Quick Flixoo horizontal `#D50055` server chips + full source list below
  */
 @Composable
 fun PortraitSourcePane(
@@ -58,7 +66,6 @@ fun PortraitSourcePane(
     onOpenTracks: (() -> Unit)? = null,
     @Suppress("UNUSED_PARAMETER") onFullscreen: (() -> Unit)? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
     val currentIndex = remember(currentStream, streams) {
         if (currentStream == null) -1
         else streams.indexOfFirst {
@@ -74,86 +81,140 @@ fun PortraitSourcePane(
         if (currentIndex >= 0) listState.animateScrollToItem((currentIndex - 1).coerceAtLeast(0))
     }
 
-    val quickActions = buildList {
-        if (onOpenTracks != null) {
-            add(M3GroupAction("tracks", "Audio & Subtitles", Icons.Default.Tune, onClick = onOpenTracks))
-        }
-    }
-
     Column(
         modifier = modifier
-            .background(scheme.background)
+            .background(FlixooBlack)
             .navigationBarsPadding()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(scheme.surfaceContainerLow)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            Text(
-                text = mediaTitle ?: "Now Playing",
-                color = scheme.onSurface,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!mediaSubtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = mediaSubtitle,
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = mediaTitle ?: "Now Playing",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!mediaSubtitle.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = mediaSubtitle,
+                            color = Color.White.copy(alpha = 0.56f),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (onOpenTracks != null) {
+                    Spacer(Modifier.width(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(FlixooGlass16)
+                            .clickable(onClick = onOpenTracks)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Tracks",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
             }
 
-            if (quickActions.isNotEmpty()) {
+            // Quick Flixoo horizontal Server switcher strip
+            if (streams.size > 1) {
                 Spacer(Modifier.height(12.dp))
-                M3ConnectedButtonGroup(
-                    actions = quickActions,
-                    equalWeights = true,
-                    itemHeight = 40.dp,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(
+                        items = streams.take(8),
+                        key = { idx, s -> "chip_${idx}_${s.url}" }
+                    ) { idx, stream ->
+                        val isActive = idx == currentIndex
+                        Box(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (isActive) FlixooPrimary else FlixooGlass20)
+                                .clickable { onSelectStream(stream) }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Server ${idx + 1}",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
             }
         }
+
+        HorizontalDivider(
+            color = FlixooDivider,
+            thickness = 0.8.dp,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Available Sources",
-                color = scheme.onBackground,
+                text = "Available Servers",
+                color = Color.White,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
-            M3TonalLabel(text = "${streams.size}")
+            Text(
+                text = "${streams.size} sources",
+                color = FlixooPrimary,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium
+            )
         }
 
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             itemsIndexed(
                 items = streams,
                 key = { index, s -> "$index|${s.url}" }
-            ) { index, source ->
-                PortraitSourceRow(
-                    source = source,
-                    shape = expressiveGroupShape(index, streams.size, outer = 20.dp, inner = 6.dp),
+            ) { index, stream ->
+                FlixooVodSourceRow(
+                    stream = stream,
+                    index = index,
                     isCurrent = index == currentIndex,
-                    onClick = { onSelectStream(source) }
+                    onClick = { onSelectStream(stream) }
                 )
             }
         }
@@ -161,58 +222,48 @@ fun PortraitSourcePane(
 }
 
 @Composable
-private fun PortraitSourceRow(
-    source: StreamSource,
-    shape: Shape,
+private fun FlixooVodSourceRow(
+    stream: StreamSource,
+    index: Int,
     isCurrent: Boolean,
     onClick: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val titleText = source.provider.ifBlank { "Stream Source" }
-    val qualityText = source.quality.ifBlank { "HD" }
+    val rowShape = RoundedCornerShape(8.dp)
+    val providerTitle = stream.provider.ifBlank { "Server ${index + 1}" }
+    val qualityText = stream.quality.ifBlank { "Auto" }
 
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = shape,
-        containerColor = if (isCurrent) scheme.primary.copy(alpha = 0.13f) else scheme.surfaceContainerLow,
-        focusedContainerColor = scheme.surfaceContainerHigh,
-        focusScale = 1f,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (isCurrent) Modifier.border(1.dp, FlixooPrimary, rowShape)
+                else Modifier
+            ),
+        shape = rowShape,
+        containerColor = if (isCurrent) FlixooPrimary.copy(alpha = 0.14f) else FlixooSurface,
+        focusedContainerColor = FlixooBar,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isCurrent) {
-                Box(
-                    modifier = Modifier
-                        .width(3.dp)
-                        .height(30.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(scheme.primary)
-                )
-                Spacer(Modifier.width(10.dp))
-            }
-
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (isCurrent) scheme.primary.copy(alpha = 0.18f)
-                        else scheme.surfaceContainerHigh
-                    ),
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isCurrent) FlixooPrimary else FlixooGlass16),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Source,
                     contentDescription = null,
-                    tint = if (isCurrent) scheme.primary else scheme.onSurfaceVariant,
-                    modifier = Modifier.size(19.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
@@ -220,18 +271,19 @@ private fun PortraitSourceRow(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = titleText,
-                    color = scheme.onSurface,
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = providerTitle,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (!source.type.isNullOrBlank()) {
+                if (stream.type.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = source.type.uppercase(),
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = stream.type.uppercase(),
+                        color = Color.White.copy(alpha = 0.55f),
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -241,21 +293,29 @@ private fun PortraitSourceRow(
             Spacer(Modifier.width(8.dp))
 
             if (isCurrent) {
-                EqualizerBars(color = scheme.primary)
+                EqualizerBars(color = FlixooPrimary)
                 Spacer(Modifier.width(8.dp))
             }
 
-            M3TonalLabel(
-                text = qualityText,
-                containerColor = if (isCurrent) scheme.primary else scheme.surfaceContainerHighest,
-                contentColor = if (isCurrent) scheme.onPrimary else scheme.onSurfaceVariant
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(if (isCurrent) FlixooPrimary else FlixooGlass20)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = qualityText,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
 
 /**
- * Clean Portrait Stream Info Pane for direct network URLs (non-TMDB playback).
+ * Clean Flixoo Portrait Stream Info Pane for direct network URLs.
  */
 @Composable
 fun PortraitStreamInfoPane(
@@ -264,32 +324,25 @@ fun PortraitStreamInfoPane(
     onOpenTracks: (() -> Unit)? = null,
     @Suppress("UNUSED_PARAMETER") onFullscreen: (() -> Unit)? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val quickActions = buildList {
-        if (onOpenTracks != null) {
-            add(M3GroupAction("tracks", "Quality & Audio", Icons.Default.Tune, onClick = onOpenTracks))
-        }
-    }
-
     Column(
         modifier = modifier
-            .background(scheme.background)
+            .background(FlixooBlack)
             .navigationBarsPadding()
-            .padding(14.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(scheme.surfaceContainerLow)
+                .clip(RoundedCornerShape(10.dp))
+                .background(FlixooSurface)
                 .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stream.provider.ifBlank { "Network Stream" },
-                        color = scheme.onSurface,
+                        color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -299,48 +352,56 @@ fun PortraitStreamInfoPane(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = stream.quality,
-                            color = scheme.onSurfaceVariant,
+                            color = Color.White.copy(alpha = 0.6f),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
-                if (stream.quality.isNotBlank()) {
-                    M3TonalLabel(
-                        text = stream.quality,
-                        containerColor = scheme.primary.copy(alpha = 0.16f),
-                        contentColor = scheme.primary
-                    )
+                if (onOpenTracks != null) {
+                    Spacer(Modifier.width(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(FlixooPrimary)
+                            .clickable(onClick = onOpenTracks)
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Quality",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
-            }
-
-            if (quickActions.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                M3ConnectedButtonGroup(
-                    actions = quickActions,
-                    equalWeights = true,
-                    itemHeight = 40.dp,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(scheme.surfaceContainerLow)
+                .clip(RoundedCornerShape(10.dp))
+                .background(FlixooSurface)
                 .padding(16.dp)
         ) {
             Text(
                 text = "Stream URL",
-                color = scheme.onSurfaceVariant,
+                color = Color.White.copy(alpha = 0.56f),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = stream.url,
-                color = scheme.onSurface,
+                color = Color.White,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis

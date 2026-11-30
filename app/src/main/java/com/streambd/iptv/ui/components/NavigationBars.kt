@@ -1,9 +1,14 @@
 package com.streambd.iptv.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,14 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,11 +47,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.navigation.MainTab
-import com.streambd.iptv.ui.theme.LocalIsDarkTheme
+import com.streambd.iptv.ui.theme.FlixooBar
+import com.streambd.iptv.ui.theme.FlixooPrimary
 
 /**
- * Cinema Crimson Floating Navigation Capsule (Phones).
- * Crisp obsidian/porcelain floating capsule with subtle Crimson active pill & tint.
+ * Exact Flixoo Expanding-Pill Bottom Navigation Bar (`common_bottom_nav_bar.dart`):
+ *  • Full-width `#222222` docked bar with subtle top separator
+ *  • Unselected tabs show crisp white icons only
+ *  • Selected tab expands into Flixoo's signature `#D50055` rounded-20dp pill `[Icon + Title]`
  */
 @Composable
 fun AppBottomBar(
@@ -56,79 +62,61 @@ fun AppBottomBar(
     onSelected: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val isDark = LocalIsDarkTheme.current
-    val dockShape = RoundedCornerShape(32.dp)
-    val dockBg = if (isDark) scheme.surfaceContainer else scheme.surfaceContainerLowest
-
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(FlixooBar)
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
     ) {
-        Surface(
+        Box(
             modifier = Modifier
-                .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .height(64.dp),
-            shape = dockShape,
-            color = dockBg,
-            border = BorderStroke(
-                width = 1.dp,
-                color = scheme.outlineVariant.copy(alpha = if (isDark) 0.7f else 0.9f)
-            ),
-            shadowElevation = if (isDark) 10.dp else 6.dp
+                .height(0.8.dp)
+                .background(Color.White.copy(alpha = 0.08f))
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceAround
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                MainTab.entries.forEach { tab ->
-                    CinemaDockItem(
-                        tab = tab,
-                        isSelected = tab == selected,
-                        onClick = { onSelected(tab) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+            MainTab.entries.forEach { tab ->
+                FlixooBottomNavItem(
+                    tab = tab,
+                    isSelected = tab == selected,
+                    onClick = { onSelected(tab) }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CinemaDockItem(
+private fun FlixooBottomNavItem(
     tab: MainTab,
     isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val reduceMotion = LocalDeviceProfile.current.reduceMotion
-    val colorSpec = if (reduceMotion) snap<Color>() else spring(stiffness = 460f)
-
-    val pillBg by animateColorAsState(
-        targetValue = if (isSelected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+    val colorSpec = if (reduceMotion) snap<Color>() else spring(stiffness = 480f)
+    val pillColor by animateColorAsState(
+        targetValue = if (isSelected) FlixooPrimary else Color.Transparent,
         animationSpec = colorSpec,
-        label = "navPillBg"
+        label = "flixooNavPill"
     )
-    val contentTint by animateColorAsState(
-        targetValue = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
+    val iconTint by animateColorAsState(
+        targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.78f),
         animationSpec = colorSpec,
-        label = "navTint"
+        label = "flixooNavTint"
     )
     val interactionSource = remember { MutableInteractionSource() }
 
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(26.dp))
-            .background(pillBg)
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(pillColor)
             .semantics { this.selected = isSelected }
             .clickable(
                 interactionSource = interactionSource,
@@ -136,30 +124,48 @@ private fun CinemaDockItem(
                 role = Role.Tab,
                 onClick = onClick
             )
-            .padding(horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .animateContentSize(
+                animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 460f)
+            )
+            .padding(
+                horizontal = if (isSelected) 16.dp else 14.dp,
+                vertical = if (isSelected) 9.dp else 10.dp
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-            contentDescription = tab.title,
-            tint = contentTint,
-            modifier = Modifier.size(21.dp)
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = tab.title,
-            color = contentTint,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                contentDescription = tab.title,
+                tint = iconTint,
+                modifier = Modifier.size(if (isSelected) 21.dp else 23.dp)
+            )
+            AnimatedVisibility(
+                visible = isSelected,
+                enter = fadeIn() + expandHorizontally(),
+                exit = fadeOut() + shrinkHorizontally()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = tab.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }
 
 /**
- * Navigation Rail for tablets & landscape phones.
+ * Flixoo Navigation Rail for tablets & landscape phones.
  */
 @Composable
 fun AppNavigationRail(
@@ -168,27 +174,33 @@ fun AppNavigationRail(
     onMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val scheme = MaterialTheme.colorScheme
-
     Column(
         modifier = modifier
-            .width(84.dp)
+            .width(82.dp)
             .fillMaxHeight()
-            .background(scheme.surfaceContainerLow)
+            .background(FlixooBar)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 8.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (onMenuClick != null) {
-            M3TonalIconButton(
-                icon = Icons.Default.Menu,
-                contentDescription = "Menu",
-                onClick = onMenuClick,
-                containerColor = scheme.surfaceContainerHigh,
-                size = 44.dp
-            )
-            Spacer(Modifier.height(20.dp))
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .clickable(onClick = onMenuClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Menu,
+                    contentDescription = "Menu",
+                    tint = Color.White,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            Spacer(Modifier.height(18.dp))
         }
 
         Column(
@@ -198,39 +210,28 @@ fun AppNavigationRail(
             MainTab.entries.forEach { tab ->
                 val isSelected = tab == selected
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { this.selected = isSelected }
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isSelected) FlixooPrimary else Color.Transparent)
                         .clickable(role = Role.Tab, onClick = { onSelected(tab) })
-                        .padding(vertical = 4.dp)
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .width(56.dp)
-                            .height(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) scheme.primary.copy(alpha = 0.16f)
-                                else Color.Transparent
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = tab.title,
-                            tint = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(3.dp))
+                    Icon(
+                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                        contentDescription = tab.title,
+                        tint = if (isSelected) Color.White else Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = tab.title,
-                        color = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
+                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

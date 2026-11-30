@@ -2,6 +2,7 @@ package com.streambd.iptv.ui.screens.stream
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,9 +31,11 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,7 +59,6 @@ import com.streambd.iptv.ui.components.AppIconButton
 import com.streambd.iptv.ui.components.AppTextField
 import com.streambd.iptv.ui.components.CollapsibleSection
 import com.streambd.iptv.ui.components.FocusSurface
-import com.streambd.iptv.ui.components.M3TonalIconButton
 import com.streambd.iptv.ui.components.M3TonalLabel
 import com.streambd.iptv.ui.components.PremiumButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
@@ -502,7 +504,7 @@ fun StreamScreen(
             .fillMaxSize()
             .background(scheme.background)
     ) {
-        // ── Clean Spacious Header (ZERO clipping!) ──
+        // ── Exact Flixoo Top Bar ──
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -510,52 +512,69 @@ fun StreamScreen(
                 .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onMenuClick != null && !isTv) {
-                M3TonalIconButton(
-                    icon = Icons.Default.Menu,
-                    contentDescription = "Menu",
-                    onClick = onMenuClick,
-                    containerColor = scheme.surfaceContainerHigh,
-                    size = 42.dp
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .then(
+                        if (onMenuClick != null && !isTv) Modifier.clickable(onClick = onMenuClick)
+                        else Modifier
+                    )
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onMenuClick != null && !isTv) {
+                    Icon(
+                        imageVector = Icons.Default.Menu,
+                        contentDescription = "Menu",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = "Network Stream",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium
                 )
-                Spacer(Modifier.width(12.dp))
             }
 
-            Text(
-                text = "Stream",
-                color = scheme.onBackground,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.weight(1f)
-            )
+            Spacer(Modifier.weight(1f))
 
             FocusSurface(
                 onClick = { showHistoryDialog = true },
-                shape = CircleShape,
-                containerColor = scheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(100.dp),
+                containerColor = Color.White.copy(alpha = 0.18f),
                 focusedContainerColor = scheme.primary
-            ) { focused ->
-                val tint = if (focused) scheme.onPrimary else scheme.onSurface
+            ) { _ ->
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.History,
                         contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(18.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = if (historyUrls.isEmpty()) "History" else "History (${historyUrls.size})",
-                        color = tint,
+                        color = Color.White,
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
         }
+
+        HorizontalDivider(
+            color = Color.White.copy(alpha = 0.16f),
+            thickness = 0.8.dp,
+            modifier = Modifier.padding(horizontal = d.screenPaddingH)
+        )
+        Spacer(Modifier.height(6.dp))
 
         Box(
             modifier = Modifier
@@ -571,14 +590,14 @@ fun StreamScreen(
                     .padding(top = 6.dp, bottom = d.bottomBarClearance),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // ── Quick-Play Hero Card (URL + instant Play CTA right up top!) ──
+                // ── Flixoo Quick-Play Hero Card ──
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = d.screenPaddingH)
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(scheme.surfaceContainerLow)
-                        .padding(18.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Column {

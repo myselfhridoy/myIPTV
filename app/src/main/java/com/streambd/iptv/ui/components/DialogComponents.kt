@@ -103,7 +103,7 @@ fun PremiumOptionRow(
         modifier = modifier
             .fillMaxWidth()
             .semantics { this.selected = selected },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(8.dp),
         containerColor = if (selected) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerLow,
         focusedContainerColor = scheme.primary,
         focusScale = 1.0f,

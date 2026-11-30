@@ -830,6 +830,16 @@ fun LivePlayerScreen(
                     onOpenSources = { showSourceSelector = true },
                     onOpenTracks = { showTrackSelector = true },
                     onFullscreen = { orientationController.setFullscreen(true) },
+                    sources = channel.sources,
+                    currentSourceUrl = currentSourceUrl,
+                    onSelectSource = { url ->
+                        failedSourceUrls = emptySet()
+                        if (currentSourceUrl == url) {
+                            playerViewModel.retryResolution(channel, url)
+                        } else {
+                            currentSourceUrl = url
+                        }
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()

@@ -24,47 +24,47 @@ data class Dimens(
     val minTouchTarget: Dp,
     val focusScale: Float,
     val focusBorderWidth: Dp,
-    /** Bottom padding so scrollable lists glide cleanly above the M3 Floating Toolbar. */
+    /** Bottom padding at the tail of scrollable lists. */
     val bottomBarClearance: Dp
 )
 
 val MobileDimens = Dimens(
     screenPaddingH = 16.dp,
-    screenPaddingV = 12.dp,
-    topBarHeight = 64.dp,
-    gridGap = 12.dp,
-    channelCardWidth = 148.dp,
-    posterCardWidth = 122.dp,
+    screenPaddingV = 10.dp,
+    topBarHeight = 58.dp,
+    gridGap = 10.dp,
+    channelCardWidth = 104.dp,
+    posterCardWidth = 114.dp,
     minTouchTarget = 48.dp,
     focusScale = 1.0f,
     focusBorderWidth = 2.dp,
-    bottomBarClearance = 108.dp
+    bottomBarClearance = 24.dp
 )
 
 val TabletDimens = Dimens(
-    screenPaddingH = 24.dp,
-    screenPaddingV = 16.dp,
-    topBarHeight = 64.dp,
-    gridGap = 14.dp,
-    channelCardWidth = 168.dp,
-    posterCardWidth = 148.dp,
+    screenPaddingH = 22.dp,
+    screenPaddingV = 14.dp,
+    topBarHeight = 62.dp,
+    gridGap = 12.dp,
+    channelCardWidth = 132.dp,
+    posterCardWidth = 140.dp,
     minTouchTarget = 48.dp,
     focusScale = 1.0f,
     focusBorderWidth = 2.dp,
-    bottomBarClearance = 36.dp
+    bottomBarClearance = 28.dp
 )
 
 val TvDimens = Dimens(
     screenPaddingH = 36.dp,
-    screenPaddingV = 20.dp,
-    topBarHeight = 68.dp,
-    gridGap = 16.dp,
-    channelCardWidth = 188.dp,
-    posterCardWidth = 164.dp,
+    screenPaddingV = 18.dp,
+    topBarHeight = 66.dp,
+    gridGap = 14.dp,
+    channelCardWidth = 146.dp,
+    posterCardWidth = 158.dp,
     minTouchTarget = 48.dp,
     focusScale = 1.045f,
     focusBorderWidth = 2.5.dp,
-    bottomBarClearance = 40.dp
+    bottomBarClearance = 36.dp
 )
 
 val LocalDimens = staticCompositionLocalOf { MobileDimens }

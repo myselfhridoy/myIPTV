@@ -28,9 +28,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.streambd.iptv.ui.theme.FlixooBlack
+import com.streambd.iptv.ui.theme.FlixooPrimary
+import com.streambd.iptv.ui.theme.FlixooSurface
 
 /**
- * Pure Material 3 outlined text field (Light & Dark Dynamic Color) with TV D-pad button mode.
+ * Exact Flixoo `CustomModifiedTextField` (`6.dp–8.dp` radius, `#000000` fill,
+ * `white 28%` unfocused border, `#D50055` focused border) with TV D-pad button mode.
  */
 @Composable
 fun AppTextField(
@@ -61,18 +65,19 @@ fun AppTextField(
         return
     }
 
-    val scheme = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
 
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-        placeholder = placeholder?.let { { Text(it, color = scheme.onSurfaceVariant) } },
+        placeholder = placeholder?.let {
+            { Text(it, color = Color.White.copy(alpha = 0.45f)) }
+        },
         singleLine = singleLine,
         maxLines = maxLines,
         trailingIcon = trailingIcon,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(8.dp),
         keyboardOptions = KeyboardOptions(
             keyboardType = keyboardType,
             imeAction = imeAction
@@ -83,15 +88,15 @@ fun AppTextField(
             }
         ),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = scheme.onSurface,
-            unfocusedTextColor = scheme.onSurface,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedBorderColor = scheme.primary,
-            unfocusedBorderColor = scheme.outlineVariant,
-            focusedLabelColor = scheme.primary,
-            unfocusedLabelColor = scheme.onSurfaceVariant,
-            cursorColor = scheme.primary
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+            focusedContainerColor = FlixooBlack,
+            unfocusedContainerColor = FlixooBlack,
+            focusedBorderColor = FlixooPrimary,
+            unfocusedBorderColor = Color.White.copy(alpha = 0.28f),
+            focusedLabelColor = FlixooPrimary,
+            unfocusedLabelColor = Color.White.copy(alpha = 0.62f),
+            cursorColor = FlixooPrimary
         ),
         modifier = modifier.fillMaxWidth()
     )
@@ -108,7 +113,6 @@ private fun TvTextField(
     onDone: (() -> Unit)?,
     trailingIcon: (@Composable () -> Unit)?
 ) {
-    val scheme = MaterialTheme.colorScheme
     var isEditing by remember { mutableStateOf(false) }
     val editFocusRequester = remember { FocusRequester() }
 
@@ -142,10 +146,11 @@ private fun TvTextField(
         FocusSurface(
             onClick = { isEditing = true },
             modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            containerColor = scheme.surfaceContainerLow,
-            focusedContainerColor = scheme.surfaceContainerHigh,
-            restingBorderColor = scheme.outlineVariant,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = FlixooSurface,
+            focusedContainerColor = Color(0xFF222222),
+            restingBorderColor = Color.White.copy(alpha = 0.28f),
+            ringColor = FlixooPrimary,
             focusScale = 1f,
             contentAlignment = Alignment.CenterStart,
             propagateMinConstraints = true
@@ -158,18 +163,18 @@ private fun TvTextField(
                     if (value.isEmpty()) {
                         Text(
                             text = label,
-                            color = scheme.onSurfaceVariant,
+                            color = Color.White.copy(alpha = 0.55f),
                             style = MaterialTheme.typography.bodyLarge
                         )
                     } else {
                         Text(
                             text = label,
-                            color = scheme.onSurfaceVariant,
+                            color = FlixooPrimary,
                             style = MaterialTheme.typography.labelSmall
                         )
                         Text(
                             text = value,
-                            color = scheme.onSurface,
+                            color = Color.White,
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

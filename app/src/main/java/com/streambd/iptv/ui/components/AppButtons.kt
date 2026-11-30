@@ -23,12 +23,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.FlixooGlass20
+import com.streambd.iptv.ui.theme.FlixooPrimary
+import com.streambd.iptv.ui.theme.FlixooPrimaryBright
 
 enum class AppButtonStyle { Primary, Secondary, Outline, Text }
 enum class AppButtonSize { Regular, Compact }
 
 /**
- * Authentic Material 3 Expressive Pill Button (Light & Dark Dynamic Color).
+ * Exact Flixoo `CustomElevatedButton` (`8.dp` corners, `#D50055` primary & `white 20%` secondary).
  */
 @Composable
 fun AppButton(
@@ -41,49 +44,48 @@ fun AppButton(
     enabled: Boolean = true,
     focusRequester: FocusRequester? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
     val d = AppTheme.dimens
-    val pillShape = RoundedCornerShape(50)
+    val btnShape = RoundedCornerShape(8.dp)
 
     val container = when (style) {
-        AppButtonStyle.Primary   -> scheme.primary
-        AppButtonStyle.Secondary -> scheme.secondaryContainer
+        AppButtonStyle.Primary   -> FlixooPrimary
+        AppButtonStyle.Secondary -> FlixooGlass20
         AppButtonStyle.Outline   -> Color.Transparent
         AppButtonStyle.Text      -> Color.Transparent
     }
     val focusedContainer = when (style) {
-        AppButtonStyle.Primary   -> scheme.primaryContainer
-        AppButtonStyle.Secondary -> scheme.primary
-        AppButtonStyle.Outline   -> scheme.surfaceContainerHigh
-        AppButtonStyle.Text      -> scheme.surfaceContainerHigh
+        AppButtonStyle.Primary   -> FlixooPrimaryBright
+        AppButtonStyle.Secondary -> FlixooPrimary
+        AppButtonStyle.Outline   -> FlixooGlass20
+        AppButtonStyle.Text      -> FlixooGlass20
     }
     val restingContent = when (style) {
-        AppButtonStyle.Primary   -> scheme.onPrimary
-        AppButtonStyle.Secondary -> scheme.onSecondaryContainer
-        AppButtonStyle.Outline   -> scheme.onSurface
-        AppButtonStyle.Text      -> scheme.primary
+        AppButtonStyle.Primary   -> Color.White
+        AppButtonStyle.Secondary -> Color.White
+        AppButtonStyle.Outline   -> Color.White
+        AppButtonStyle.Text      -> FlixooPrimary
     }
     val focusedContent = when (style) {
-        AppButtonStyle.Primary   -> scheme.onPrimaryContainer
-        AppButtonStyle.Secondary -> scheme.onPrimary
-        AppButtonStyle.Outline   -> scheme.onSurface
-        AppButtonStyle.Text      -> scheme.primary
+        AppButtonStyle.Primary   -> Color.White
+        AppButtonStyle.Secondary -> Color.White
+        AppButtonStyle.Outline   -> Color.White
+        AppButtonStyle.Text      -> Color.White
     }
     val restingBorder = when (style) {
-        AppButtonStyle.Outline -> scheme.outlineVariant
+        AppButtonStyle.Outline -> Color.White.copy(alpha = 0.28f)
         else -> Color.Transparent
     }
 
-    val minH = if (size == AppButtonSize.Compact) 40.dp else d.minTouchTarget
-    val padH = if (size == AppButtonSize.Compact) 16.dp else 24.dp
-    val padV = if (size == AppButtonSize.Compact) 9.dp else 13.dp
+    val minH = if (size == AppButtonSize.Compact) 38.dp else d.minTouchTarget
+    val padH = if (size == AppButtonSize.Compact) 16.dp else 22.dp
+    val padV = if (size == AppButtonSize.Compact) 8.dp else 12.dp
 
     FocusSurface(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.defaultMinSize(minHeight = minH),
-        shape = pillShape,
-        containerColor = if (enabled) container else container.copy(alpha = 0.38f),
+        shape = btnShape,
+        containerColor = if (enabled) container else container.copy(alpha = 0.35f),
         focusedContainerColor = focusedContainer,
         restingBorderColor = restingBorder,
         focusRequester = focusRequester,
@@ -124,25 +126,24 @@ fun AppIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
+    tint: Color = Color.White,
     containerColor: Color = Color.Transparent,
     focusRequester: FocusRequester? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
     FocusSurface(
         onClick = onClick,
         modifier = modifier.size(AppTheme.dimens.minTouchTarget),
         shape = CircleShape,
         containerColor = containerColor,
-        focusedContainerColor = scheme.surfaceContainerHigh,
+        focusedContainerColor = FlixooPrimary,
         focusRequester = focusRequester,
         role = Role.Button
     ) { focused ->
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (focused) scheme.primary else tint,
-            modifier = Modifier.size(22.dp)
+            tint = if (focused) Color.White else tint,
+            modifier = Modifier.size(21.dp)
         )
     }
 }

@@ -1,14 +1,18 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,10 +33,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.theme.FlixooAmber
+import com.streambd.iptv.ui.theme.FlixooPrimary
+import com.streambd.iptv.ui.theme.FlixooSurface
+import com.streambd.iptv.ui.theme.FlixooWhiteCard
 
 /**
  * Decode-size buckets for Coil so posters, logos and backdrops are never
@@ -41,32 +50,60 @@ import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 enum class ImageSizeHint { Auto, Icon, Logo, Poster, Backdrop }
 
 /**
- * Crisp Cinema Crimson Live Indicator.
+ * Exact Flixoo `● LIVE` Badge (`live_tv_player_screen.dart`):
+ * Compact `#D50055` rounded-4dp badge with a crisp `6.dp` white live dot + `"LIVE"`.
  */
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier) {
-    M3TonalLabel(
-        text = "LIVE",
-        containerColor = com.streambd.iptv.ui.theme.SemanticLive,
-        contentColor = Color.White,
+    Row(
         modifier = modifier
-    )
+            .clip(RoundedCornerShape(4.dp))
+            .background(FlixooPrimary)
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+        )
+        Text(
+            text = "LIVE",
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+            maxLines = 1
+        )
+    }
 }
 
-/** Clean Material 3 Tonal Rating Badge. */
+/** Crisp Flixoo Rating Badge (`★ 8.4`). */
 @Composable
 fun RatingBadge(text: String, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    M3TonalLabel(
-        text = "★ $text",
-        containerColor = scheme.tertiaryContainer,
-        contentColor = scheme.onTertiaryContainer,
+    Box(
         modifier = modifier
-    )
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color(0xCC000000))
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = "★ $text",
+            color = FlixooAmber,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
 }
 
 /**
- * Material 3 Expressive Channel Card (Light & Dark Material You safe).
+ * Exact Flixoo Live TV Channel Card (`FeaturedTvChannelsContentContainer`):
+ *  • Pure `#FFFFFF` crisp white rounded square tile (`8.dp` radius) on `#000000` black
+ *  • Makes every Bangladeshi & international TV channel logo ultra-clean and readable
+ *  • Optional crisp 1-line white channel name underneath + `#D50055` TV focus ring
  */
 @Composable
 fun ChannelCard(
@@ -81,29 +118,28 @@ fun ChannelCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val cardShape = RoundedCornerShape(20.dp)
+    val tileShape = RoundedCornerShape(8.dp)
 
-    FocusSurface(
-        onClick = onClick,
-        onLongClick = onLongClick,
+    Column(
         modifier = modifier.semantics(mergeDescendants = true) {},
-        shape = cardShape,
-        containerColor = scheme.surfaceContainerLow,
-        focusedContainerColor = scheme.surfaceContainerHigh,
-        focusRequester = focusRequester,
-        onFocused = onFocused,
-        contentAlignment = Alignment.TopStart,
-        propagateMinConstraints = true
-    ) { _ ->
-        Column(modifier = Modifier.fillMaxWidth()) {
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        FocusSurface(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.06f),
+            shape = tileShape,
+            containerColor = FlixooWhiteCard,
+            focusedContainerColor = FlixooWhiteCard,
+            ringColor = FlixooPrimary,
+            focusRequester = focusRequester,
+            onFocused = onFocused,
+            contentAlignment = Alignment.Center
+        ) { _ ->
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(scheme.surfaceContainerHighest),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
                 RemoteImage(
@@ -112,51 +148,56 @@ fun ChannelCard(
                     contentScale = ContentScale.Fit,
                     describe = !showTitle,
                     sizeHint = ImageSizeHint.Logo,
+                    fallbackColor = Color(0xFF1F1F24),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(10.dp)
+                        .padding(11.dp)
                 )
                 if (isLive) {
                     LiveBadge(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(6.dp)
+                            .padding(5.dp)
                     )
                 }
             }
+        }
 
-            if (showTitle) {
-                Column(
+        if (showTitle) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = name,
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp)
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    color = Color.White.copy(alpha = 0.52f),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)
-                ) {
-                    Text(
-                        text = name,
-                        color = scheme.onSurface,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (!subtitle.isNullOrBlank()) {
-                        Spacer(Modifier.height(1.dp))
-                        Text(
-                            text = subtitle,
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                        .padding(horizontal = 2.dp)
+                )
             }
         }
     }
 }
 
 /**
- * Material 3 Expressive Media Poster Card (20dp rounded art + clean caption below).
+ * Exact Flixoo Movie / Series Poster Card (`MovieContentContainer`):
+ *  • Sharp-modern `6.dp` corners (`2:3` poster aspect)
+ *  • Top-right compact badge (`★ rating`) + crisp 1-line white title below
  */
 @Composable
 fun PosterCard(
@@ -169,8 +210,7 @@ fun PosterCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val posterShape = RoundedCornerShape(20.dp)
+    val posterShape = RoundedCornerShape(6.dp)
 
     Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
         FocusSurface(
@@ -179,8 +219,9 @@ fun PosterCard(
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f),
             shape = posterShape,
-            containerColor = scheme.surfaceContainerHigh,
-            focusedContainerColor = scheme.surfaceContainerHighest,
+            containerColor = FlixooSurface,
+            focusedContainerColor = Color(0xFF222222),
+            ringColor = FlixooPrimary,
             focusRequester = focusRequester,
             onFocused = onFocused
         ) { _ ->
@@ -198,39 +239,40 @@ fun PosterCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xCC111318))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                            .padding(5.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(FlixooPrimary)
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "★ $rating",
                             color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     }
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = title,
-            color = scheme.onBackground,
-            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 2.dp)
+            modifier = Modifier.padding(horizontal = 1.dp)
         )
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
-                color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.56f),
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 2.dp)
+                modifier = Modifier.padding(horizontal = 1.dp)
             )
         }
     }
@@ -244,7 +286,8 @@ fun RemoteImage(
     contentScale: ContentScale = ContentScale.Fit,
     describe: Boolean = true,
     sizeHint: ImageSizeHint = ImageSizeHint.Auto,
-    allowRgb565: Boolean = false
+    allowRgb565: Boolean = false,
+    fallbackColor: Color? = null
 ) {
     val context = LocalContext.current
     val device = LocalDeviceProfile.current
@@ -255,9 +298,9 @@ fun RemoteImage(
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Text(
                 text = initialsOf(label),
-                color = scheme.onSurfaceVariant,
+                color = fallbackColor ?: scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 maxLines = 1
             )
@@ -272,7 +315,7 @@ fun RemoteImage(
                 .apply {
                     when (sizeHint) {
                         ImageSizeHint.Icon -> size(128, 128)
-                        ImageSizeHint.Logo -> if (lowEnd) size(240, 136) else size(320, 180)
+                        ImageSizeHint.Logo -> if (lowEnd) size(240, 180) else size(320, 240)
                         ImageSizeHint.Poster -> if (lowEnd) size(240, 360) else size(340, 510)
                         ImageSizeHint.Backdrop -> if (lowEnd) size(720, 405) else size(1080, 608)
                         ImageSizeHint.Auto -> {}
