@@ -67,6 +67,6 @@ enum class AppMenuItem(
     companion object {
         val PhoneDrawer = listOf(TvMode, PortraitPlayer, Playlists, Notice, JoinUs, Copyright, Share, CheckUpdate, Exit)
         val MoreDialog = listOf(TvMode, Notice, JoinUs, Copyright, Share)
-        val TvDrawer = listOf(Playlists, CheckUpdate, More, Exit)
+        val TvDrawer = listOf(Playlists, Exit)
     }
 }

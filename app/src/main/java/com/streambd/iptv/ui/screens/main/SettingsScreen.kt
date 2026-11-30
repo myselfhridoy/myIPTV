@@ -77,6 +77,7 @@ private val SettingCardShape = RoundedCornerShape(14.dp)
 fun SettingsScreen(
     isTvModeEnabled: Boolean,
     isPortraitPlayerEnabled: Boolean,
+    hasUpdateAvailable: Boolean = false,
     onOpenNetworkStream: () -> Unit,
     onMenuItem: (AppMenuItem) -> Unit,
     onOpenAdmin: () -> Unit
@@ -202,15 +203,21 @@ fun SettingsScreen(
                 )
             }
 
-            // Signature PlayZ Highlighted Update App Card (Screenshot 13)
+            // PlayZ Update App Card: normal dark card normally; highlighted teal-blue + "New" ONLY when update exists!
             item(key = "set_update") {
+                val cardBg = if (hasUpdateAvailable) Color(0xFF0E2B3A) else PlayzCardBg
+                val cardBorder = if (hasUpdateAvailable) Color(0xFF28859A) else SettingCardBorder
+                val accentColor = if (hasUpdateAvailable) PlayzPrimary else PlayzTextPrimary
+                val iconTint = if (hasUpdateAvailable) PlayzPrimary else Color(0xFFB0BEC5)
+                val chevronTint = if (hasUpdateAvailable) PlayzPrimary else PlayzTextSecondary
+
                 FocusSurface(
                     onClick = { onMenuItem(AppMenuItem.CheckUpdate) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = SettingCardShape,
-                    containerColor = Color(0xFF0E2B3A),
-                    focusedContainerColor = Color(0xFF154354),
-                    restingBorderColor = Color(0xFF28859A),
+                    containerColor = cardBg,
+                    focusedContainerColor = if (hasUpdateAvailable) Color(0xFF154354) else PlayzTabActiveGlow,
+                    restingBorderColor = cardBorder,
                     ringColor = PlayzPrimary,
                     focusScale = 1f,
                     contentAlignment = Alignment.CenterStart,
@@ -225,35 +232,44 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Filled.Refresh,
                             contentDescription = null,
-                            tint = PlayzPrimary,
+                            tint = iconTint,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(Modifier.width(14.dp))
                         Text(
                             text = "Update App",
-                            color = PlayzPrimary,
+                            color = accentColor,
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (hasUpdateAvailable) FontWeight.SemiBold else FontWeight.Medium,
                             modifier = Modifier.weight(1f)
                         )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(100.dp))
-                                .background(Color(0xFF154354))
-                                .padding(horizontal = 9.dp, vertical = 2.dp)
-                        ) {
+                        if (hasUpdateAvailable) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .background(Color(0xFF154354))
+                                    .padding(horizontal = 9.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "New",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                        } else {
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME}",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
+                                color = PlayzTextSecondary,
+                                fontSize = 12.sp
                             )
+                            Spacer(Modifier.width(6.dp))
                         }
-                        Spacer(Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = PlayzPrimary,
+                            tint = chevronTint,
                             modifier = Modifier.size(22.dp)
                         )
                     }

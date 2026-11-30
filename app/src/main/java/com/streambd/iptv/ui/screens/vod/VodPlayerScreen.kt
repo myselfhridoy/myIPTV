@@ -627,20 +627,22 @@ fun VodPlayerScreen(
         onDispose { exoPlayer.removeListener(listener) }
     }
 
-    LaunchedEffect(showOverlay, isPlaying, isLocked) {
+    LaunchedEffect(showOverlay, isPlaying, isLocked, progress.holdPosition) {
         if (showOverlay) {
-            delay(100)
-            try {
-                if (isLocked) unlockFocusRequester.requestFocus()
-                else playPauseFocusRequester.requestFocus()
-            } catch (_: Exception) {}
-            if (isPlaying) {
-                delay(if (portraitLayout) 3000 else 5000)
-                showOverlay = false
+            if (isTvDevice) {
+                delay(100)
+                runCatching {
+                    if (isLocked) unlockFocusRequester.requestFocus()
+                    else playPauseFocusRequester.requestFocus()
+                }
             }
-        } else {
+            if ((isPlaying || isLocked) && !progress.holdPosition) {
+                delay(if (portraitLayout) 3000 else 5000)
+                if (!progress.holdPosition) showOverlay = false
+            }
+        } else if (isTvDevice) {
             delay(300)
-            try { mainFocusRequester.requestFocus() } catch (_: Exception) {}
+            runCatching { mainFocusRequester.requestFocus() }
         }
     }
 
@@ -859,7 +861,8 @@ fun VodPlayerScreen(
                         isFullscreen = isLandscapeNow,
                         onToggleFullscreen = {
                             orientationController.setFullscreen(!isLandscapeNow)
-                        }
+                        },
+                        isMediaSeekable = { exoPlayer.isCurrentMediaItemSeekable }
                     )
                 }
 

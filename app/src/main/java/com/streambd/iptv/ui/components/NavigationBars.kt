@@ -140,14 +140,16 @@ fun AppNavigationRail(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(PlayzTabActiveGlow)
-                .clickable(onClick = onMenuClick),
-            contentAlignment = Alignment.Center
-        ) {
+        FocusSurface(
+            onClick = onMenuClick,
+            modifier = Modifier.size(44.dp),
+            shape = CircleShape,
+            containerColor = PlayzTabActiveGlow,
+            focusedContainerColor = PlayzPrimary,
+            ringColor = Color.White,
+            showRing = false,
+            focusScale = 1f
+        ) { _ ->
             Icon(
                 imageVector = Icons.Filled.Menu,
                 contentDescription = "Menu",
@@ -160,31 +162,45 @@ fun AppNavigationRail(
 
         MainTab.entries.forEach { tab ->
             val isSelected = tab == selected
-            val tint = if (isSelected) PlayzPrimary else PlayzNavInactive
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isSelected) PlayzTabActiveGlow else Color.Transparent)
-                    .clickable { onSelected(tab) }
-                    .padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                    contentDescription = tab.title,
-                    tint = tint,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = tab.title,
-                    color = tint,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            FocusSurface(
+                onClick = { onSelected(tab) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                containerColor = if (isSelected) PlayzTabActiveGlow else Color.Transparent,
+                focusedContainerColor = PlayzPrimary,
+                ringColor = Color.White,
+                showRing = false,
+                focusScale = 1f,
+                contentAlignment = Alignment.Center,
+                propagateMinConstraints = true
+            ) { focused ->
+                val tint = when {
+                    focused -> Color.White
+                    isSelected -> PlayzPrimary
+                    else -> PlayzNavInactive
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                        contentDescription = tab.title,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = tab.title,
+                        color = tint,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isSelected || focused) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

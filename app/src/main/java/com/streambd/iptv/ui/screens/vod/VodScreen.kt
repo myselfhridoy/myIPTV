@@ -255,13 +255,16 @@ fun VodScreen(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable { clearSearch() },
-                            contentAlignment = Alignment.Center
-                        ) {
+                        FocusSurface(
+                            onClick = { clearSearch() },
+                            modifier = Modifier.size(38.dp),
+                            shape = CircleShape,
+                            containerColor = Color.Transparent,
+                            focusedContainerColor = PlayzPrimary,
+                            ringColor = Color.White,
+                            showRing = false,
+                            focusScale = 1f
+                        ) { _ ->
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Close search",

@@ -37,6 +37,7 @@ fun MainScreen(
     mainViewModel: MainViewModel,
     tmdbViewModel: TmdbViewModel,
     navController: NavController,
+    hasUpdateAvailable: Boolean = false,
     onCheckUpdate: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -152,6 +153,7 @@ fun MainScreen(
                     navController = navController,
                     isTvModeEnabled = isTvModeEnabled,
                     isPortraitPlayerEnabled = portraitPlayer,
+                    hasUpdateAvailable = hasUpdateAvailable,
                     onSelectTab = { selectedIndex = it.ordinal },
                     onMenuItem = onMenuItem,
                     onOpenAdmin = { navController.navigate(Routes.ADMIN_CONVERTER) }
@@ -171,6 +173,7 @@ fun MainScreen(
                         navController = navController,
                         isTvModeEnabled = isTvModeEnabled,
                         isPortraitPlayerEnabled = portraitPlayer,
+                        hasUpdateAvailable = hasUpdateAvailable,
                         onSelectTab = { selectedIndex = it.ordinal },
                         onMenuItem = onMenuItem,
                         onOpenAdmin = { navController.navigate(Routes.ADMIN_CONVERTER) }
@@ -221,6 +224,7 @@ private fun MainTabContent(
     navController: NavController,
     isTvModeEnabled: Boolean,
     isPortraitPlayerEnabled: Boolean,
+    hasUpdateAvailable: Boolean,
     onSelectTab: (MainTab) -> Unit,
     onMenuItem: (AppMenuItem) -> Unit,
     onOpenAdmin: () -> Unit
@@ -254,6 +258,7 @@ private fun MainTabContent(
         MainTab.Settings -> SettingsScreen(
             isTvModeEnabled = isTvModeEnabled,
             isPortraitPlayerEnabled = isPortraitPlayerEnabled,
+            hasUpdateAvailable = hasUpdateAvailable,
             onOpenNetworkStream = { onSelectTab(MainTab.Stream) },
             onMenuItem = onMenuItem,
             onOpenAdmin = onOpenAdmin

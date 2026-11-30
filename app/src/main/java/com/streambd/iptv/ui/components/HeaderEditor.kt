@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -184,18 +186,22 @@ fun HeaderEditor(
         )
     }
 
-    // ── header-name picker ──
+    // ── header-name picker (PlayZ Screenshot 2 clean list style) ──
     namePickerFor?.let { index ->
         val current = entries.getOrNull(index)
         PremiumDialogScaffold(
             title = "Header",
             subtitle = "Pick a header, or choose Custom to type your own",
+            outlined = false,
+            scrollContent = false,
             onDismiss = { namePickerFor = null },
             maxWidth = 360.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(rememberDialogRowGap())
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(bottom = 12.dp)
             ) {
                 HeaderPresets.forEach { preset ->
                     PremiumOptionRow(
@@ -232,18 +238,22 @@ fun HeaderEditor(
         }
     }
 
-    // ── User-Agent presets ──
+    // ── User-Agent presets (PlayZ Screenshot 2 clean list style) ──
     uaPickerFor?.let { index ->
         val current = entries.getOrNull(index)
         PremiumDialogScaffold(
             title = "User-Agent",
             subtitle = "Fills the value — you can still edit it",
+            outlined = false,
+            scrollContent = false,
             onDismiss = { uaPickerFor = null },
             maxWidth = 360.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(rememberDialogRowGap())
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(bottom = 12.dp)
             ) {
                 UserAgentPresets.forEach { (label, ua) ->
                     PremiumOptionRow(

@@ -1,7 +1,5 @@
 package com.streambd.iptv.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,16 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
@@ -33,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
@@ -54,16 +51,16 @@ fun rememberDialogListMaxHeight(max: Dp): Dp {
 }
 
 @Composable
-fun rememberDialogRowGap(): Dp = if (rememberIsCompactLayout()) 4.dp else 6.dp
+fun rememberDialogRowGap(): Dp = 0.dp
 
 @Composable
 fun TvFocusableItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
-    shape: Shape = RoundedCornerShape(10.dp),
+    shape: Shape = RoundedCornerShape(6.dp),
     restBackground: Color = Color.Transparent,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 22.dp, vertical = 13.dp),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -72,8 +69,9 @@ fun TvFocusableItem(
         modifier = modifier,
         shape = shape,
         containerColor = restBackground,
-        focusedContainerColor = PlayzTabActiveGlow,
+        focusedContainerColor = PlayzPrimary.copy(alpha = 0.28f),
         ringColor = PlayzPrimary,
+        showRing = false,
         focusScale = 1.0f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
@@ -90,6 +88,11 @@ fun TvFocusableItem(
     }
 }
 
+/**
+ * Exact PlayZ TV Clean Dialog Option Row (Screenshot 2):
+ * Bare full-width text row inside `#17212B` dialog (no nested dark cards!),
+ * highlights in `#3A5BFE` Royal Blue when selected, and gives crisp TV D-pad focus highlight.
+ */
 @Composable
 fun PremiumOptionRow(
     title: String,
@@ -100,38 +103,38 @@ fun PremiumOptionRow(
     badge: String? = null,
     focusRequester: FocusRequester? = null
 ) {
-    val isCompact = rememberIsCompactLayout()
-
     FocusSurface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .semantics { this.selected = selected },
-        shape = RoundedCornerShape(10.dp),
-        containerColor = if (selected) PlayzTabActiveGlow else PlayzCardBg,
+        shape = RoundedCornerShape(4.dp),
+        containerColor = Color.Transparent,
         focusedContainerColor = PlayzPrimary,
-        restingBorderColor = if (selected) PlayzPrimary else PlayzCardStroke,
-        ringColor = PlayzPrimary,
+        showRing = false,
         focusScale = 1.0f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { focused ->
-        val fg = if (focused) Color.White else PlayzTextPrimary
+        val fg = when {
+            focused -> Color.White
+            selected -> PlayzPrimary
+            else -> PlayzTextPrimary
+        }
         val sub = if (focused) Color.White.copy(alpha = 0.85f) else PlayzTextSecondary
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (isCompact) 10.dp else 12.dp),
+                .padding(horizontal = 24.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     color = fg,
-                    style = if (isCompact) MaterialTheme.typography.bodyMedium
-                    else MaterialTheme.typography.bodyLarge,
+                    fontSize = 15.5.sp,
                     fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -140,7 +143,7 @@ fun PremiumOptionRow(
                     Text(
                         text = subtitle,
                         color = sub,
-                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 12.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -152,11 +155,11 @@ fun PremiumOptionRow(
             }
             if (selected) {
                 Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(if (focused) Color.White else PlayzPrimary)
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = "Selected",
+                    tint = if (focused) Color.White else PlayzPrimary,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -240,8 +243,9 @@ fun PremiumDialogTab(
 }
 
 /**
- * Exact PlayZ TV Dialog Action Text Button (Screenshots 1, 16, 19):
- * Bold Royal Electric Blue (`#3A5BFE`) uppercase text button cleanly aligned in dialog footer.
+ * Exact PlayZ TV Dialog Action Button (Screenshots 1 & 5):
+ * Crisp bold uppercase Royal Electric Blue (`#3A5BFE`) flat text action on touch,
+ * and full TV D-pad `FocusSurface` highlight on Android TV.
  */
 @Composable
 fun PremiumButton(
@@ -251,32 +255,25 @@ fun PremiumButton(
     primary: Boolean = false,
     focusRequester: FocusRequester? = null
 ) {
-    val tv = rememberIsTv()
-    if (tv) {
-        AppButton(
-            text = text,
-            onClick = onClick,
-            style = if (primary) AppButtonStyle.Primary else AppButtonStyle.Secondary,
-            size = AppButtonSize.Compact,
-            focusRequester = focusRequester,
-            modifier = modifier
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        containerColor = Color.Transparent,
+        focusedContainerColor = PlayzPrimary,
+        ringColor = Color.White,
+        showRing = false,
+        focusScale = 1.0f,
+        focusRequester = focusRequester
+    ) { focused ->
+        Text(
+            text = text.uppercase(),
+            color = if (focused) Color.White else PlayzPrimary,
+            fontSize = 13.5.sp,
+            fontWeight = if (primary || focused) FontWeight.Bold else FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         )
-    } else {
-        Box(
-            modifier = modifier
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = text.uppercase(),
-                color = PlayzPrimary,
-                fontSize = 13.5.sp,
-                fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold,
-                maxLines = 1
-            )
-        }
     }
 }

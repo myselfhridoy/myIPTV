@@ -139,9 +139,10 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {}
 
         setContent {
-            var updateAvailable by remember {
+            var latestAvailableRelease by remember {
                 mutableStateOf<com.streambd.iptv.utils.GitHubRelease?>(null)
             }
+            var showUpdateDialog by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
 
             val checkUpdate = { showToastIfLatest: Boolean ->
@@ -159,13 +160,17 @@ class MainActivity : ComponentActivity() {
                         val update = com.streambd.iptv.utils.UpdateManager
                             .checkForUpdate(currentVersion)
                         if (update != null) {
-                            updateAvailable = update
-                        } else if (showToastIfLatest) {
-                            android.widget.Toast.makeText(
-                                applicationContext,
-                                "You are on the latest version!",
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
+                            latestAvailableRelease = update
+                            showUpdateDialog = true
+                        } else {
+                            latestAvailableRelease = null
+                            if (showToastIfLatest) {
+                                android.widget.Toast.makeText(
+                                    applicationContext,
+                                    "You are on the latest version!",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                     } catch (e: Exception) {
                         e.printStackTrace()
@@ -191,19 +196,27 @@ class MainActivity : ComponentActivity() {
                         tmdbViewModel = tmdbViewModel,
                         playlistViewModel = playlistViewModel,
                         playlistChannelsViewModel = playlistChannelsViewModel,
-                        onCheckUpdate = { checkUpdate(true) }
+                        hasUpdateAvailable = latestAvailableRelease != null,
+                        onCheckUpdate = {
+                            if (latestAvailableRelease != null) {
+                                showUpdateDialog = true
+                            } else {
+                                checkUpdate(true)
+                            }
+                        }
                     )
 
-                    if (updateAvailable != null) {
+                    val activeRelease = latestAvailableRelease
+                    if (showUpdateDialog && activeRelease != null) {
                         UpdateDialog(
-                            release = updateAvailable!!,
-                            onDismiss = { updateAvailable = null },
+                            release = activeRelease,
+                            onDismiss = { showUpdateDialog = false },
                             onUpdate = {
                                 com.streambd.iptv.utils.UpdateManager.startDownload(
                                     applicationContext,
-                                    updateAvailable!!
+                                    activeRelease
                                 )
-                                updateAvailable = null
+                                showUpdateDialog = false
                             }
                         )
                     }

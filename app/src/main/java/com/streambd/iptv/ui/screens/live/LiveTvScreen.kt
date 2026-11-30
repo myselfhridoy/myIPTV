@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,11 +21,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tv
@@ -111,6 +110,9 @@ fun LiveTvScreen(
     val isTv = device.isTv
     val isPhonePortrait = !isTv && !device.isLandscape && device.screenWidthDp < 600
     val d = AppTheme.dimens
+
+    // Hoisted above `when (selectedCategoryName)` so returning from any category preserves exact scroll position!
+    val categoryGridState = rememberLazyGridState()
 
     val categoryColumns = if (isPhonePortrait) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 132.dp)
     val channelColumns = if (isPhonePortrait) GridCells.Fixed(4) else GridCells.Adaptive(minSize = d.channelCardWidth)
@@ -212,17 +214,20 @@ fun LiveTvScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (searchOpen) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            searchQuery = ""
-                            searchOpen = false
-                            viewModel.cancelSearchLoad()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
+                FocusSurface(
+                    onClick = {
+                        searchQuery = ""
+                        searchOpen = false
+                        viewModel.cancelSearchLoad()
+                    },
+                    modifier = Modifier.size(38.dp),
+                    shape = CircleShape,
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = PlayzPrimary,
+                    ringColor = Color.White,
+                    showRing = false,
+                    focusScale = 1f
+                ) { _ ->
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Close search",
@@ -241,16 +246,19 @@ fun LiveTvScreen(
                 }
             } else {
                 if (selectedCategoryName != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                selectedCategoryName = null
-                                selectedSubGroup = "All"
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
+                    FocusSurface(
+                        onClick = {
+                            selectedCategoryName = null
+                            selectedSubGroup = "All"
+                        },
+                        modifier = Modifier.size(38.dp),
+                        shape = CircleShape,
+                        containerColor = Color.Transparent,
+                        focusedContainerColor = PlayzPrimary,
+                        ringColor = Color.White,
+                        showRing = false,
+                        focusScale = 1f
+                    ) { _ ->
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back to Categories",
@@ -273,20 +281,23 @@ fun LiveTvScreen(
                     modifier = Modifier.weight(1f)
                 )
 
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            val activeCat = categories.firstOrNull { it.name == selectedCategoryName }
-                            if (activeCat != null) {
-                                viewModel.fetchChannelsForCategory(activeCat.name, activeCat.url)
-                            } else {
-                                viewModel.loadAllCategoriesForSearch()
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
+                FocusSurface(
+                    onClick = {
+                        val activeCat = categories.firstOrNull { it.name == selectedCategoryName }
+                        if (activeCat != null) {
+                            viewModel.fetchChannelsForCategory(activeCat.name, activeCat.url)
+                        } else {
+                            viewModel.loadAllCategoriesForSearch()
+                        }
+                    },
+                    modifier = Modifier.size(38.dp),
+                    shape = CircleShape,
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = PlayzPrimary,
+                    ringColor = Color.White,
+                    showRing = false,
+                    focusScale = 1f
+                ) { _ ->
                     Icon(
                         imageVector = Icons.Filled.Refresh,
                         contentDescription = "Refresh",
@@ -297,13 +308,16 @@ fun LiveTvScreen(
 
                 Spacer(Modifier.width(4.dp))
 
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable { searchOpen = true },
-                    contentAlignment = Alignment.Center
-                ) {
+                FocusSurface(
+                    onClick = { searchOpen = true },
+                    modifier = Modifier.size(38.dp),
+                    shape = CircleShape,
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = PlayzPrimary,
+                    ringColor = Color.White,
+                    showRing = false,
+                    focusScale = 1f
+                ) { _ ->
                     Icon(
                         imageVector = Icons.Filled.Search,
                         contentDescription = "Search",
@@ -382,6 +396,7 @@ fun LiveTvScreen(
 
                     else -> {
                         LazyVerticalGrid(
+                            state = categoryGridState,
                             columns = categoryColumns,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(

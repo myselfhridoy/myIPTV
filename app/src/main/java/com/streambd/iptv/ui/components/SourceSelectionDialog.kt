@@ -1,6 +1,5 @@
 package com.streambd.iptv.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,12 +17,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,13 +30,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzSurface
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
-import com.streambd.iptv.ui.theme.PlayzTextSecondary
-import kotlinx.coroutines.delay
 
 /**
- * Exact PlayZ TV `"Multiple links available"` Server Picker Dialog (Screenshot 3):
- *  • Clean `#17212B` dialog card, crisp bold white heading
- *  • Generously spaced pure-text server rows (`WILLOW - AQ`, `SONYLIV PPV ENG AQ`, ...)
+ * Exact PlayZ TV `"Multiple links available"` Picker Dialog (Screenshot 2):
+ *  • `#17212B` dark slate surface, crisp `6dp` corners, no blue border
+ *  • Bold white `19sp` title + tall bare `FocusSurface` text rows (full Android TV D-pad support!)
  */
 @Composable
 fun SourceSelectionDialog(
@@ -48,12 +43,7 @@ fun SourceSelectionDialog(
     onSourceSelected: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val items = remember(sources) {
-        sources.entries.map { it.key to it.value }
-    }
-    val selectedIndex = remember(items, currentSourceUrl) {
-        items.indexOfFirst { it.second == currentSourceUrl }
-    }
+    val entries = remember(sources) { sources.entries.toList() }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -63,9 +53,9 @@ fun SourceSelectionDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 28.dp),
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(6.dp),
             color = PlayzSurface,
-            shadowElevation = 18.dp
+            shadowElevation = 20.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -76,51 +66,48 @@ fun SourceSelectionDialog(
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp)
                 )
 
-                if (items.isEmpty()) {
-                    Text(
-                        text = "This channel has no additional sources.",
-                        color = PlayzTextSecondary,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
-                    )
-                } else {
-                    val listFocus = remember { FocusRequester() }
-                    LaunchedEffect(items) {
-                        delay(60)
-                        runCatching { listFocus.requestFocus() }
-                    }
-
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = rememberDialogListMaxHeight(420.dp))
-                            .padding(bottom = 14.dp)
-                    ) {
-                        itemsIndexed(
-                            items = items,
-                            key = { index, item -> "$index|${item.first}" }
-                        ) { index, (name, url) ->
-                            val isSelected = url == currentSourceUrl
-                            val fallbackFocusIndex = if (selectedIndex >= 0) selectedIndex else 0
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = rememberDialogListMaxHeight(460.dp))
+                        .padding(bottom = 14.dp)
+                ) {
+                    itemsIndexed(
+                        items = entries,
+                        key = { index, entry -> "src_${index}_${entry.key}_${entry.value}" }
+                    ) { index, (label, url) ->
+                        val isSelected = url == currentSourceUrl
+                        FocusSurface(
+                            onClick = {
+                                onSourceSelected(label, url)
+                                onDismiss()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (isSelected || index == 0) Modifier.initialFocus() else Modifier),
+                            shape = RoundedCornerShape(0.dp),
+                            containerColor = Color.Transparent,
+                            focusedContainerColor = PlayzPrimary,
+                            showRing = false,
+                            focusScale = 1f,
+                            contentAlignment = Alignment.CenterStart,
+                            propagateMinConstraints = true
+                        ) { focused ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (index == fallbackFocusIndex) Modifier.focusRequester(listFocus)
-                                        else Modifier
-                                    )
-                                    .clickable {
-                                        onSourceSelected(name, url)
-                                        onDismiss()
-                                    }
                                     .padding(horizontal = 24.dp, vertical = 15.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = name.ifBlank { "Server ${index + 1}" },
-                                    color = if (isSelected) PlayzPrimary else PlayzTextPrimary,
+                                    text = label,
+                                    color = when {
+                                        focused -> Color.White
+                                        isSelected -> PlayzPrimary
+                                        else -> PlayzTextPrimary
+                                    },
                                     fontSize = 16.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    fontWeight = if (isSelected || focused) FontWeight.SemiBold else FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -129,8 +116,8 @@ fun SourceSelectionDialog(
                                     Spacer(Modifier.width(10.dp))
                                     Icon(
                                         imageVector = Icons.Filled.Check,
-                                        contentDescription = null,
-                                        tint = PlayzPrimary,
+                                        contentDescription = "Active",
+                                        tint = if (focused) Color.White else PlayzPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }

@@ -116,7 +116,8 @@ fun TmdbDetailsScreen(
     val m = media ?: return
 
     var playHasFocus by remember(mediaId) { mutableStateOf(false) }
-    LaunchedEffect(mediaId, m) {
+    LaunchedEffect(mediaId, m, isTv) {
+        if (!isTv) return@LaunchedEffect
         repeat(10) { attempt ->
             delay(150L + attempt * 100L)
             if (playHasFocus) return@LaunchedEffect
@@ -367,16 +368,16 @@ fun TmdbDetailsScreen(
         PremiumDialogScaffold(
             title = "Select Season",
             subtitle = "${validSeasons.size} season${if (validSeasons.size > 1) "s" else ""}",
+            outlined = false,
             onDismiss = { expandedSeason = false },
             scrollContent = false
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 340.dp)
+                    .heightIn(max = 360.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(bottom = 12.dp)
             ) {
                 validSeasons.forEach { season ->
                     val isSelected = effectiveSeason == season.season_number
@@ -413,6 +414,7 @@ fun TmdbDetailsScreen(
         PremiumDialogScaffold(
             title = "Select Episode",
             subtitle = "Season ${selectedSeasonObj.season_number}  ·  $totalEpisodes episodes",
+            outlined = false,
             onDismiss = { expandedEpisode = false },
             scrollContent = false
         ) {
@@ -421,7 +423,7 @@ fun TmdbDetailsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     for (p in 0 until pageCount) {
@@ -438,10 +440,9 @@ fun TmdbDetailsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 300.dp)
+                    .heightIn(max = 320.dp)
                     .verticalScroll(listScroll)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(bottom = 12.dp)
             ) {
                 for (ep in firstEp..lastEp) {
                     val isSelected = effectiveEpisode == ep

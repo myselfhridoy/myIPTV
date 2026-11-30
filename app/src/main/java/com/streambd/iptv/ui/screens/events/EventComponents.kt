@@ -7,7 +7,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,12 +70,14 @@ internal fun formatPlayzDate(startsAt: String?): String {
     return SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(date)
 }
 
-internal fun formatPlayzCountdown(event: SportzfyEvent): String {
+internal fun formatPlayzCountdown(
+    event: SportzfyEvent,
+    nowMs: Long = System.currentTimeMillis()
+): String {
     val date = parseEventDate(event.starts_at)
-    val now = System.currentTimeMillis()
     if (event.is_live == 1) {
         if (date != null) {
-            val diffSec = ((now - date.time) / 1000L).coerceAtLeast(0L)
+            val diffSec = ((nowMs - date.time) / 1000L).coerceAtLeast(0L)
             if (diffSec in 1..(24 * 3600L)) {
                 val h = diffSec / 3600
                 val m = (diffSec % 3600) / 60
@@ -87,7 +88,7 @@ internal fun formatPlayzCountdown(event: SportzfyEvent): String {
         return "Live Now"
     }
     if (date == null) return "Upcoming"
-    val diffMs = date.time - now
+    val diffMs = date.time - nowMs
     if (diffMs <= 0L) return "Ended"
     val totalSec = diffMs / 1000L
     val days = totalSec / (3600 * 24)
@@ -101,7 +102,7 @@ internal fun formatPlayzCountdown(event: SportzfyEvent): String {
 }
 
 /**
- * Exact PlayZ TV Horizontal Sport Category Circle (Screenshots 1 & 2):
+ * Exact PlayZ TV Horizontal Sport Category Circle (Screenshots 1 & 2, full Android TV D-pad support):
  *  • Deep dark circular icon plate (`#0A0F1A`) with `2dp` `#3A5BFE` blue ring ONLY when selected
  *  • Top-right `#F44336` red circular count badge with crisp `1.2dp` white border
  *  • Centered sport name below (`11.5sp`)
@@ -116,80 +117,88 @@ internal fun PlayzSportCategoryCircle(
 ) {
     val icon = if (label == "All") Icons.Filled.GridView else sportIcon(label)
 
-    Column(
-        modifier = modifier
-            .width(66.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier.size(56.dp),
-            contentAlignment = Alignment.Center
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier.width(68.dp),
+        shape = RoundedCornerShape(12.dp),
+        containerColor = Color.Transparent,
+        focusedContainerColor = PlayzTabActiveGlow,
+        ringColor = PlayzPrimary,
+        focusScale = 1.04f
+    ) { focused ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF0A0F1C))
-                    .then(
-                        if (selected) Modifier.border(2.dp, PlayzPrimary, CircleShape)
-                        else Modifier.border(0.8.dp, Color(0xFF1F2A3F), CircleShape)
-                    ),
+                modifier = Modifier.size(56.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (label == "All") {
-                    Text(
-                        text = "ALL",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                } else {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = Color.White,
-                        modifier = Modifier.size(25.dp)
-                    )
-                }
-            }
-
-            if (count > 0) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 1.dp, y = (-1).dp)
-                        .size(20.dp)
+                        .size(52.dp)
                         .clip(CircleShape)
-                        .background(PlayzBadgeRed)
-                        .border(1.2.dp, Color.White, CircleShape),
+                        .background(Color(0xFF0A0F1C))
+                        .then(
+                            if (selected || focused) Modifier.border(2.dp, PlayzPrimary, CircleShape)
+                            else Modifier.border(0.8.dp, Color(0xFF1F2A3F), CircleShape)
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = if (count > 99) "99+" else count.toString(),
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
+                    if (label == "All") {
+                        Text(
+                            text = "ALL",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = Color.White,
+                            modifier = Modifier.size(25.dp)
+                        )
+                    }
+                }
+
+                if (count > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 1.dp, y = (-1).dp)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(PlayzBadgeRed)
+                            .border(1.2.dp, Color.White, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (count > 99) "99+" else count.toString(),
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
+
+            Spacer(Modifier.height(5.dp))
+
+            Text(
+                text = label,
+                color = PlayzTextPrimary,
+                fontSize = 11.5.sp,
+                fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-
-        Spacer(Modifier.height(5.dp))
-
-        Text(
-            text = label,
-            color = PlayzTextPrimary,
-            fontSize = 11.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 
@@ -198,8 +207,8 @@ internal fun PlayzSportCategoryCircle(
  *  • `#121A27` card, `10dp` corners, uniform `1dp` `#2E3A4E` subtle border
  *  • Centered top header: `18dp` league/sport icon + bold `13sp` `"Sport || League"`
  *  • Left & Right teams: BARE transparent team crests directly on `#121A27` (NO white circles!) + white names
- *  • Center LIVE: bare pulsing red `((•))` broadcast icon + red `"Live"` below (NO box!) + bottom white `HH:MM:SS`
- *  • Center Scheduled: white `03:00 PM` + bold `#3A5BFE` `dd/MM/yyyy` + bottom white countdown / `Ended`
+ *  • Center LIVE: bare pulsing red `((•))` broadcast icon + red `"Live"` below (NO box!) + live-ticking `HH:MM:SS`
+ *  • Center Scheduled: white `03:00 PM` + bold `#3A5BFE` `dd/MM/yyyy` + live-ticking countdown / `Ended`
  */
 @Composable
 internal fun PlayzMatchCard(
@@ -207,7 +216,8 @@ internal fun PlayzMatchCard(
     isTv: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(10.dp)
+    shape: Shape = RoundedCornerShape(10.dp),
+    nowMs: Long = System.currentTimeMillis()
 ) {
     val isLive = event.is_live == 1
     val hasTwoTeams = !event.team_a_name.isNullOrBlank() && !event.team_b_name.isNullOrBlank()
@@ -220,7 +230,7 @@ internal fun PlayzMatchCard(
     }
     val shortTime = remember(event.starts_at) { formatEventShortTime(event.starts_at) }
     val dateLabel = remember(event.starts_at) { formatPlayzDate(event.starts_at) }
-    val statusSub = remember(event.is_live, event.starts_at) { formatPlayzCountdown(event) }
+    val statusSub = formatPlayzCountdown(event, nowMs)
 
     val reduceMotion = LocalDeviceProfile.current.reduceMotion
     val livePulse = if (isLive && !reduceMotion) {

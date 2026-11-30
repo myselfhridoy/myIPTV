@@ -46,10 +46,10 @@ class PlayerProgress {
 
     /**
      * While true the polled position is NOT applied (the user is dragging the
-     * seek bar and we show the finger position instead). Buffer and duration
-     * keep updating.
+     * seek bar and we show the finger position instead). Observable so player
+     * overlays stay open while scrubbing!
      */
-    var holdPosition: Boolean = false
+    var holdPosition by mutableStateOf(false)
 
     /** Duration unknown (kept for existing callers). Not the same as "live". */
     val isLive: Boolean get() = duration <= 0L

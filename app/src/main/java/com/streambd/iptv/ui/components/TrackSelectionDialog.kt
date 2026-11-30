@@ -1,7 +1,6 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,12 +44,12 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
+import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.PlayzNavInactive
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzSurface
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
-import com.streambd.iptv.ui.theme.PlayzToolbar
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -64,17 +62,18 @@ private data class TrackOption(
 )
 
 /**
- * Exact PlayZ TV Track Selection Dialog (Screenshot 16):
- *  • `#17212B` compact dark dialog with `#131B29` header tabs (`VIDEO` | `AUDIO` | `TEXT`)
+ * Exact PlayZ TV Track Selection Dialog (Screenshot 4):
+ *  • `#17212B` dark dialog (`4dp` crisp corners) with `#121A27` header tab strip (`VIDEO | AUDIO | TEXT`)
  *  • Active tab in crisp `#3A5BFE` Royal Blue
- *  • Clean white track rows (`None`, `Auto`, `1280 × 720, 1.02 Mbps`, ...) with RadioButton / Checkbox on right
- *  • Bottom-right `CANCEL` & `OK` text actions
+ *  • `None` / `Auto` radio buttons + individual track checkboxes (`FocusSurface` for full Android TV D-pad support!)
+ *  • Bottom-right crisp white `CANCEL` & `OK` buttons
  */
 @Composable
 fun TrackSelectionDialog(
     player: Player,
     onDismiss: () -> Unit
 ) {
+    val isTv = LocalDeviceProfile.current.isTv
     var tracks by remember { mutableStateOf(player.currentTracks) }
     var params by remember { mutableStateOf(player.trackSelectionParameters) }
 
@@ -110,9 +109,9 @@ fun TrackSelectionDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 20.dp)
                 .widthIn(max = 360.dp),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(4.dp),
             color = PlayzSurface,
-            shadowElevation = 18.dp
+            shadowElevation = 20.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (activeTab == null) {
@@ -120,15 +119,15 @@ fun TrackSelectionDialog(
                         text = "No tracks available yet. Try again once playback starts.",
                         color = PlayzTextSecondary,
                         fontSize = 14.sp,
-                        modifier = Modifier.padding(20.dp)
+                        modifier = Modifier.padding(22.dp)
                     )
                 } else {
                     // Exact PlayZ Top Tab Strip: VIDEO | AUDIO | TEXT
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(PlayzToolbar)
-                            .padding(vertical = 14.dp),
+                            .background(Color(0xFF121A27))
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         availableTabs.forEach { type ->
@@ -138,16 +137,27 @@ fun TrackSelectionDialog(
                                 C.TRACK_TYPE_AUDIO -> "AUDIO"
                                 else -> "TEXT"
                             }
-                            Text(
-                                text = tabLabel,
-                                color = if (isTabSelected) PlayzPrimary else PlayzNavInactive,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.7.sp,
-                                modifier = Modifier
-                                    .clickable { selectedTab = type }
-                                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                            )
+                            FocusSurface(
+                                onClick = { selectedTab = type },
+                                shape = RoundedCornerShape(6.dp),
+                                containerColor = Color.Transparent,
+                                focusedContainerColor = PlayzPrimary,
+                                showRing = false,
+                                focusScale = 1f
+                            ) { focused ->
+                                Text(
+                                    text = tabLabel,
+                                    color = when {
+                                        focused -> Color.White
+                                        isTabSelected -> PlayzPrimary
+                                        else -> PlayzNavInactive
+                                    },
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.7.sp,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
 
@@ -156,9 +166,11 @@ fun TrackSelectionDialog(
                     val listState = rememberLazyListState()
                     val listFocus = remember { FocusRequester() }
 
-                    LaunchedEffect(activeTab) {
-                        delay(60)
-                        runCatching { listFocus.requestFocus() }
+                    LaunchedEffect(activeTab, isTv) {
+                        if (isTv) {
+                            delay(60)
+                            runCatching { listFocus.requestFocus() }
+                        }
                     }
 
                     LazyColumn(
@@ -168,7 +180,6 @@ fun TrackSelectionDialog(
                             .heightIn(max = rememberDialogListMaxHeight(280.dp))
                             .padding(vertical = 6.dp)
                     ) {
-                        // Row 1: None
                         item(key = "none_$activeTab") {
                             PlayzTrackRadioRow(
                                 label = "None",
@@ -185,13 +196,12 @@ fun TrackSelectionDialog(
                             )
                         }
 
-                        // Row 2: Auto
                         item(key = "auto_$activeTab") {
                             PlayzTrackRadioRow(
                                 label = "Auto",
                                 selected = isAuto,
                                 useCheckbox = false,
-                                modifier = Modifier.focusRequester(listFocus),
+                                focusRequester = if (isTv) listFocus else null,
                                 onClick = {
                                     player.trackSelectionParameters = player.trackSelectionParameters
                                         .buildUpon()
@@ -203,7 +213,6 @@ fun TrackSelectionDialog(
                             )
                         }
 
-                        // Individual quality / audio / text tracks
                         itemsIndexed(options, key = { i, _ -> "${activeTab}_$i" }) { _, option ->
                             PlayzTrackRadioRow(
                                 label = option.title,
@@ -228,28 +237,42 @@ fun TrackSelectionDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    Text(
-                        text = "CANCEL",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .clickable(onClick = onDismiss)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = "OK",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clickable(onClick = onDismiss)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
+                    FocusSurface(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(6.dp),
+                        containerColor = Color.Transparent,
+                        focusedContainerColor = PlayzPrimary,
+                        showRing = false,
+                        focusScale = 1f
+                    ) { _ ->
+                        Text(
+                            text = "CANCEL",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    FocusSurface(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(6.dp),
+                        containerColor = Color.Transparent,
+                        focusedContainerColor = PlayzPrimary,
+                        showRing = false,
+                        focusScale = 1f
+                    ) { _ ->
+                        Text(
+                            text = "OK",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }
@@ -262,43 +285,55 @@ private fun PlayzTrackRadioRow(
     selected: Boolean,
     useCheckbox: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    focusRequester: FocusRequester? = null
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            color = PlayzTextPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        if (useCheckbox) {
-            Checkbox(
-                checked = selected,
-                onCheckedChange = { onClick() },
-                colors = CheckboxDefaults.colors(
-                    checkedColor = PlayzPrimary,
-                    checkmarkColor = Color.White,
-                    uncheckedColor = Color.White.copy(alpha = 0.78f)
-                )
+    FocusSurface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(0.dp),
+        containerColor = Color.Transparent,
+        focusedContainerColor = PlayzPrimary.copy(alpha = 0.28f),
+        showRing = false,
+        focusScale = 1f,
+        focusRequester = focusRequester,
+        contentAlignment = Alignment.CenterStart,
+        propagateMinConstraints = true
+    ) { _ ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = PlayzTextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-        } else {
-            RadioButton(
-                selected = selected,
-                onClick = onClick,
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = PlayzPrimary,
-                    unselectedColor = Color.White.copy(alpha = 0.78f)
+            if (useCheckbox) {
+                Checkbox(
+                    checked = selected,
+                    onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = PlayzPrimary,
+                        checkmarkColor = Color.White,
+                        uncheckedColor = Color.White.copy(alpha = 0.8f)
+                    )
                 )
-            )
+            } else {
+                RadioButton(
+                    selected = selected,
+                    onClick = null,
+                    colors = RadioButtonDefaults.colors(
+                        selectedColor = PlayzPrimary,
+                        unselectedColor = Color.White.copy(alpha = 0.8f)
+                    )
+                )
+            }
         }
     }
 }

@@ -59,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,16 +91,16 @@ import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzSurface
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzWhite
-import com.streambd.iptv.ui.theme.SemanticLive
 import com.streambd.iptv.ui.theme.SemanticRating
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import java.util.Locale
 import kotlin.math.roundToInt
 
-private val TimelineRowHeight = 44.dp
+private val TimelineRowHeight = 36.dp
 private const val LIVE_WINDOW_MAX_MS = 10 * 60 * 1000L
-private const val LIVE_EDGE_TOLERANCE_MS = 30 * 1000L
+private const val LIVE_EDGE_TOLERANCE_MS = 15 * 1000L
 
 enum class PlayerGestureKind { Brightness, Volume }
 
@@ -775,7 +776,7 @@ fun PlayerSeekBar(
     onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    activeColor: Color = PlayerOnDark,
+    activeColor: Color = Color(0xFFFF0000),
     commitOnRelease: Boolean = false,
     showThumb: Boolean = true,
     onScrubPreviewMs: ((Long?) -> Unit)? = null
@@ -786,13 +787,18 @@ fun PlayerSeekBar(
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableStateOf(0f) }
 
+    val latestDuration by rememberUpdatedState(durationMs)
+    val latestOnSeekTo by rememberUpdatedState(onSeekTo)
+    val latestOnPreview by rememberUpdatedState(onScrubPreviewMs)
+    val latestCommitOnRelease by rememberUpdatedState(commitOnRelease)
+
     val rawFraction = if (dragging) dragFraction
     else (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
 
     val animate = !dragging && !reduceMotion
     val displayedFraction by animateFloatAsState(
         targetValue = rawFraction,
-        animationSpec = if (animate) tween(250, easing = FastOutSlowInEasing) else snap(),
+        animationSpec = if (animate) tween(220, easing = FastOutSlowInEasing) else snap(),
         label = "seekBarFraction"
     )
     val bufferedFraction = (bufferedMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
@@ -801,37 +807,46 @@ fun PlayerSeekBar(
         modifier = modifier
             .height(TimelineRowHeight)
             .then(
-                if (enabled && durationMs > 0L) {
+                if (enabled) {
                     Modifier
-                        .pointerInput(durationMs, commitOnRelease) {
+                        .pointerInput(enabled) {
                             detectTapGestures { offset ->
+                                val dur = latestDuration
+                                if (dur <= 0L) return@detectTapGestures
                                 val f = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                onSeekTo((f * durationMs).toLong())
+                                latestOnSeekTo((f * dur).toLong())
                             }
                         }
-                        .pointerInput(durationMs, commitOnRelease) {
+                        .pointerInput(enabled) {
                             detectHorizontalDragGestures(
                                 onDragStart = { offset ->
+                                    val dur = latestDuration
+                                    if (dur <= 0L) return@detectHorizontalDragGestures
                                     dragging = true
                                     dragFraction = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                    onScrubPreviewMs?.invoke((dragFraction * durationMs).toLong())
+                                    latestOnPreview?.invoke((dragFraction * dur).toLong())
                                 },
                                 onDragEnd = {
-                                    if (commitOnRelease) onSeekTo((dragFraction * durationMs).toLong())
+                                    val dur = latestDuration
+                                    if (dragging && dur > 0L) {
+                                        latestOnSeekTo((dragFraction * dur).toLong())
+                                    }
                                     dragging = false
-                                    onScrubPreviewMs?.invoke(null)
+                                    latestOnPreview?.invoke(null)
                                 },
                                 onDragCancel = {
                                     dragging = false
-                                    onScrubPreviewMs?.invoke(null)
+                                    latestOnPreview?.invoke(null)
                                 },
                                 onHorizontalDrag = { change, _ ->
+                                    val dur = latestDuration
+                                    if (!dragging || dur <= 0L) return@detectHorizontalDragGestures
                                     change.consume()
                                     dragFraction =
                                         (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                    val target = (dragFraction * durationMs).toLong()
-                                    onScrubPreviewMs?.invoke(target)
-                                    if (!commitOnRelease) onSeekTo(target)
+                                    val target = (dragFraction * dur).toLong()
+                                    latestOnPreview?.invoke(target)
+                                    if (!latestCommitOnRelease) latestOnSeekTo(target)
                                 }
                             )
                         }
@@ -839,7 +854,7 @@ fun PlayerSeekBar(
             ),
         contentAlignment = Alignment.Center
     ) {
-        val trackHeight = if (dragging) 4.dp else 2.5.dp
+        val trackHeight = if (dragging) 4.dp else 2.8.dp
         val thumbRadius = if (dragging) 7.5.dp else 5.5.dp
         val density = LocalDensity.current
         val trackWidthPx = with(density) { maxWidth.toPx() }
@@ -905,10 +920,10 @@ fun PlayerSeekBar(
                     .offset {
                         IntOffset(
                             x = (centerX - bubbleHalfPx).toInt(),
-                            y = (-34.dp.toPx()).toInt()
+                            y = (-30.dp.toPx()).toInt()
                         )
                     }
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(PlayerToolbarSurface)
                     .padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
@@ -923,6 +938,14 @@ fun PlayerSeekBar(
     }
 }
 
+/**
+ * Exact PlayZ TV Seekbar for BOTH Live & VOD (Screenshots 14 & 15):
+ *  • Whenever `duration > 0` (VOD movies OR Live HLS sliding DVR window like `00:13 / 00:24`):
+ *    shows real `MM:SS` position | red filled + white buffered track + white thumb | `MM:SS` duration,
+ *    with smooth scrub without drag cancellations.
+ *  • When `duration <= 0` (continuous non-DVR live stream):
+ *    shows pulsing red `LIVE` badge | full red live bar | elapsed time (or `LIVE`).
+ */
 @Composable
 fun PlayerTimeline(
     progress: PlayerProgress,
@@ -932,119 +955,129 @@ fun PlayerTimeline(
     liveStream: Boolean = false,
     commitOnRelease: Boolean = false
 ) {
-    val rawPos = progress.position
-    val rawDur = progress.duration
-    val rawBuf = progress.buffered
+    val rawPos = progress.position.coerceAtLeast(0L)
+    val rawDur = progress.duration.coerceAtLeast(0L)
+    val rawBuf = progress.buffered.coerceAtLeast(0L)
     val tv = LocalDeviceProfile.current.isTv
 
     var previewMs by remember { mutableStateOf<Long?>(null) }
 
     val isLiveHint = liveStream || progress.isLiveStream
-    val hasTimeshift = isLiveHint && seekable && rawDur > 30_000L
-    val isLive = isLiveHint || !seekable || rawDur <= 0L
-
-    val windowStart = if (hasTimeshift) (rawDur - LIVE_WINDOW_MAX_MS).coerceAtLeast(0L) else 0L
+    val hasDuration = rawDur > 0L
+    val isLiveLongWindow = isLiveHint && hasDuration && rawDur > LIVE_WINDOW_MAX_MS
+    val windowStart = if (isLiveLongWindow) (rawDur - LIVE_WINDOW_MAX_MS).coerceAtLeast(0L) else 0L
     val displayPos = ((previewMs ?: rawPos) - windowStart).coerceAtLeast(0L)
-    val displayDur = if (hasTimeshift) (rawDur - windowStart).coerceAtLeast(1L) else rawDur
+    val displayDur = if (isLiveLongWindow) (rawDur - windowStart).coerceAtLeast(1L) else rawDur
     val displayBuf = (rawBuf - windowStart).coerceAtLeast(0L)
 
-    val behindMs = (rawDur - (previewMs ?: rawPos)).coerceAtLeast(0L)
-    val atLiveEdge = behindMs <= LIVE_EDGE_TOLERANCE_MS
-
-    // Exact PlayZ TV bright crimson-red timeline track (`#FF0000`) for both Live & VOD
+    val canScrub = hasDuration && (seekable || !isLiveHint)
     val activeTrackColor = Color(0xFFFF0000)
 
     Row(
-        modifier = modifier.height(32.dp),
+        modifier = modifier.height(TimelineRowHeight),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = formatPlayerTime(if (isLive && !hasTimeshift) rawPos else (previewMs ?: rawPos)),
-            color = PlayerOnDark,
-            style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
-        Spacer(Modifier.width(8.dp))
-
-        if (isLive) {
-            if (hasTimeshift) {
-                PlayerSeekBar(
-                    positionMs = displayPos,
-                    durationMs = displayDur,
-                    bufferedMs = displayBuf,
-                    onSeekTo = { offsetMs ->
-                        val target = windowStart + offsetMs
-                        progress.overridePosition(target)
-                        onSeekTo(target)
-                    },
-                    enabled = true,
-                    activeColor = activeTrackColor,
-                    commitOnRelease = commitOnRelease,
-                    showThumb = true,
-                    onScrubPreviewMs = { offset ->
-                        progress.holdPosition = offset != null
-                        previewMs = offset?.let { windowStart + it }
-                    },
-                    modifier = Modifier.weight(1f)
+        if (hasDuration) {
+            Text(
+                text = formatPlayerTime(displayPos.coerceAtMost(displayDur)),
+                color = PlayerOnDark,
+                style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(activeTrackColor)
                 )
-            } else {
-                PlayerSeekBar(
-                    positionMs = 1L,
-                    durationMs = 1L,
-                    bufferedMs = 1L,
-                    onSeekTo = {},
-                    enabled = false,
-                    activeColor = activeTrackColor,
-                    showThumb = true,
-                    modifier = Modifier.weight(1f)
+                Text(
+                    text = "LIVE",
+                    color = Color(0xFFFF4444),
+                    style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
             }
-        } else {
+        }
+
+        Spacer(Modifier.width(10.dp))
+
+        if (hasDuration) {
             PlayerSeekBar(
-                positionMs = rawPos,
-                durationMs = rawDur,
-                bufferedMs = rawBuf,
-                onSeekTo = { target ->
+                positionMs = displayPos.coerceAtMost(displayDur),
+                durationMs = displayDur,
+                bufferedMs = displayBuf.coerceAtMost(displayDur),
+                onSeekTo = { offsetMs ->
+                    val target = (windowStart + offsetMs).coerceIn(0L, rawDur)
                     progress.overridePosition(target)
                     onSeekTo(target)
                 },
-                enabled = true,
+                enabled = canScrub,
                 activeColor = activeTrackColor,
                 commitOnRelease = commitOnRelease,
                 showThumb = true,
-                onScrubPreviewMs = { target ->
-                    progress.holdPosition = target != null
-                    previewMs = target
+                onScrubPreviewMs = { offset ->
+                    progress.holdPosition = offset != null
+                    previewMs = offset?.let { windowStart + it }
                 },
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            PlayerSeekBar(
+                positionMs = 1L,
+                durationMs = 1L,
+                bufferedMs = 1L,
+                onSeekTo = {},
+                enabled = false,
+                activeColor = activeTrackColor,
+                showThumb = false,
                 modifier = Modifier.weight(1f)
             )
         }
 
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(10.dp))
 
-        if (isLive && hasTimeshift && !atLiveEdge) {
-            FocusSurface(
-                onClick = { onSeekTo(rawDur) },
-                shape = RoundedCornerShape(6.dp),
-                containerColor = PlayerButtonSurface,
-                focusedContainerColor = PlayerButtonFocused,
-                focusScale = 1.05f
-            ) { focused ->
+        if (hasDuration) {
+            val behindMs = (rawDur - (previewMs ?: rawPos)).coerceAtLeast(0L)
+            if (isLiveHint && canScrub && behindMs > LIVE_EDGE_TOLERANCE_MS && rawDur > 45_000L) {
+                FocusSurface(
+                    onClick = {
+                        progress.overridePosition(rawDur)
+                        onSeekTo(rawDur)
+                    },
+                    shape = RoundedCornerShape(6.dp),
+                    containerColor = Color(0x40FF0000),
+                    focusedContainerColor = PlayerButtonFocused,
+                    focusScale = 1.05f
+                ) { focused ->
+                    Text(
+                        text = "GO LIVE",
+                        color = if (focused) Color(0xFF111318) else Color(0xFFFF5252),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+            } else {
                 Text(
-                    text = "LIVE",
-                    color = if (focused) Color(0xFF111318) else SemanticLive,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    text = formatPlayerTime(displayDur),
+                    color = PlayerOnDark,
+                    style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
                 )
             }
-        } else {
+        } else if (rawPos > 0L) {
             Text(
-                text = if (isLive && rawDur <= 0L) "LIVE" else formatPlayerTime(rawDur),
-                color = if (isLive && rawDur <= 0L) Color(0xFFFF4444) else PlayerOnDark,
-                style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
+                text = formatPlayerTime(rawPos),
+                color = PlayerOnDarkSecondary,
+                style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
                 maxLines = 1
             )
         }
@@ -1052,13 +1085,13 @@ fun PlayerTimeline(
 }
 
 fun formatPlayerTime(ms: Long): String {
-    if (ms <= 0L) return "0:00"
+    if (ms <= 0L) return "00:00"
     val totalSec = ms / 1000L
     val hours = totalSec / 3600L
     val mins = (totalSec % 3600L) / 60L
     val secs = totalSec % 60L
-    return if (hours > 0L) String.format("%d:%02d:%02d", hours, mins, secs)
-    else String.format("%d:%02d", mins, secs)
+    return if (hours > 0L) String.format(Locale.US, "%d:%02d:%02d", hours, mins, secs)
+    else String.format(Locale.US, "%02d:%02d", mins, secs)
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,6 +33,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
  * StreamBD — PlayZ TV Midnight Navy Glass Theme:
  *  • Midnight Glass gradient (#1A1F2F → #131A2A → #0E1524) + Royal Electric Blue (#3A5BFE)
  *  • Floating capsule bottom bar (#1E2638) + bordered cards (#121A27 / #33FFFFFF)
+ *  • Unified Jost typography via both MaterialTheme.typography and LocalTextStyle
  */
 @Composable
 fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
@@ -81,8 +83,13 @@ fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
-            shapes = AppShapes,
-            content = content
-        )
+            shapes = AppShapes
+        ) {
+            CompositionLocalProvider(
+                LocalTextStyle provides Typography.bodyMedium
+            ) {
+                content()
+            }
+        }
     }
 }

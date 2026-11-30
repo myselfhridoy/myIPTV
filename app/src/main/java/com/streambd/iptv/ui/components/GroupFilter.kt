@@ -1,16 +1,11 @@
 package com.streambd.iptv.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,13 +23,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,17 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzSurface
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 
 /**
- * Exact PlayZ TV Group Filter Row (Screenshots 8, 9, 10):
- *  • Flat `☰ Choose` button on left (white icon + text, no border!)
- *  • Horizontal pill chips (`All`, `Family`, `Movies`, `Sports`):
- *      - Selected = **SOLID `#3A5BFE` Royal Blue fill + white text**
- *      - Unselected = transparent with `1dp` `#33FFFFFF` pill border
+ * Exact PlayZ TV Horizontal Group Filter Row (Screenshots 7–10, full Android TV D-pad focus support):
+ *  • Flat `☰ Choose` action on left opening Screenshot 3 searchable dialog
+ *  • Scrollable rounded group pills where active pill uses solid `#3A5BFE` Royal Electric Blue fill
  */
 @Composable
 fun GroupChipsRow(
@@ -62,82 +56,88 @@ fun GroupChipsRow(
     onShowAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val valid = groups.filter { it.isNotBlank() }
-    if (valid.size <= 1) return
+    if (groups.size <= 1) return
 
-    Row(
+    val listState = rememberLazyListState()
+    val selectedIndex = groups.indexOf(selectedGroup)
+
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex >= 0) {
+            listState.animateScrollToItem(selectedIndex)
+        }
+    }
+
+    LazyRow(
+        state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .restoreFocus()
-            .padding(top = 8.dp, bottom = 6.dp),
+            .restoreFocus(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Exact PlayZ flat `☰ Choose` trigger (Screenshots 8, 9, 10)
-        Row(
-            modifier = Modifier
-                .padding(start = 12.dp, end = 6.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onShowAll)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.List,
-                contentDescription = "Choose group",
-                tint = Color.White,
-                modifier = Modifier.size(21.dp)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = "Choose",
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        LazyRow(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            itemsIndexed(
-                items = valid.take(16),
-                key = { index, group -> "chip_${index}_$group" }
-            ) { _, group ->
-                val isSelected = selectedGroup == group
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(100.dp))
-                        .background(if (isSelected) PlayzPrimary else Color.Transparent)
-                        .border(
-                            width = 1.dp,
-                            color = if (isSelected) PlayzPrimary else PlayzCardStroke,
-                            shape = RoundedCornerShape(100.dp)
-                        )
-                        .clickable { onSelect(group) }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center
+        item(key = "choose_btn") {
+            FocusSurface(
+                onClick = onShowAll,
+                shape = RoundedCornerShape(10.dp),
+                containerColor = Color.Transparent,
+                focusedContainerColor = PlayzPrimary,
+                ringColor = PlayzPrimary,
+                focusScale = 1f
+            ) { _ ->
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.List,
+                        contentDescription = "Choose group",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
                     Text(
-                        text = group,
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1
+                        text = "Choose",
+                        color = PlayzTextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
+            }
+        }
+
+        itemsIndexed(
+            items = groups,
+            key = { index, group -> "grp_${index}_$group" }
+        ) { _, group ->
+            val isSelected = group == selectedGroup
+            FocusSurface(
+                onClick = { onSelect(group) },
+                shape = RoundedCornerShape(100.dp),
+                containerColor = if (isSelected) PlayzPrimary else PlayzCardBg,
+                focusedContainerColor = PlayzPrimary,
+                restingBorderColor = if (isSelected) PlayzPrimary else PlayzCardStroke,
+                ringColor = Color.White,
+                focusScale = 1f
+            ) { _ ->
+                Text(
+                    text = group,
+                    color = Color.White,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp)
+                )
             }
         }
     }
 }
 
 /**
- * Exact PlayZ TV Searchable `Choose` Group Picker Dialog (Screenshot 11):
- *  • Rounded `#17212B` dialog (`16dp` corners)
- *  • Top outlined `🔍 Search` field (`12dp` corners)
- *  • Clean divider-separated rows with `PlaylistPlay` icon + group name (`#3A5BFE` when selected!)
+ * Exact PlayZ TV Searchable Group Picker Dialog (Screenshot 3, full Android TV D-pad focus support):
+ *  • `#17212B` rounded `14dp` surface
+ *  • Outlined rounded `Search` bar at top
+ *  • Divider-separated rows with white `PlaylistPlay` icon + group name (`#3A5BFE` when selected)
  */
 @Composable
 fun GroupPickerDialog(
@@ -146,13 +146,15 @@ fun GroupPickerDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    val filtered = remember(groups, searchQuery) {
-        if (searchQuery.isBlank()) groups
-        else groups.filter { it.contains(searchQuery, ignoreCase = true) }
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(groups, query) {
+        if (query.isBlank()) groups
+        else groups.filter { it.contains(query, ignoreCase = true) }
     }
     val selectedIndex = filtered.indexOf(selectedGroup).coerceAtLeast(0)
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = (selectedIndex - 2).coerceAtLeast(0)
+    )
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -161,43 +163,50 @@ fun GroupPickerDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 32.dp),
-            shape = RoundedCornerShape(16.dp),
+                .padding(horizontal = 16.dp, vertical = 28.dp),
+            shape = RoundedCornerShape(14.dp),
             color = PlayzSurface,
-            shadowElevation = 18.dp
+            shadowElevation = 20.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
+                AppSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = "Search",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                ) {
-                    AppSearchField(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        placeholder = "Search",
-                        autoFocus = false
-                    )
-                }
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp)
+                )
 
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 460.dp)
+                        .heightIn(max = rememberDialogListMaxHeight(460.dp))
+                        .padding(bottom = 10.dp)
                 ) {
                     itemsIndexed(
                         items = filtered,
-                        key = { index, group -> "modal_${index}_$group" }
-                    ) { index, group ->
-                        val isSelected = selectedGroup == group
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        key = { index, group -> "pick_${index}_$group" }
+                    ) { idx, group ->
+                        val isSelected = group == selectedGroup
+                        FocusSurface(
+                            onClick = { onSelect(group) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (isSelected) Modifier.initialFocus() else Modifier),
+                            shape = RoundedCornerShape(0.dp),
+                            containerColor = Color.Transparent,
+                            focusedContainerColor = PlayzPrimary,
+                            showRing = false,
+                            focusScale = 1f,
+                            contentAlignment = Alignment.CenterStart,
+                            propagateMinConstraints = true
+                        ) { focused ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onSelect(group) }
-                                    .then(if (index == selectedIndex) Modifier.initialFocus() else Modifier)
-                                    .padding(horizontal = 18.dp, vertical = 15.dp),
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -209,23 +218,26 @@ fun GroupPickerDialog(
                                 Spacer(Modifier.width(18.dp))
                                 Text(
                                     text = group,
-                                    color = if (isSelected) PlayzPrimary else PlayzTextPrimary,
-                                    fontSize = 15.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = when {
+                                        focused -> Color.White
+                                        isSelected -> PlayzPrimary
+                                        else -> PlayzTextPrimary
+                                    },
+                                    fontSize = 15.5.sp,
+                                    fontWeight = if (isSelected || focused) FontWeight.SemiBold else FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            if (index < filtered.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.7.dp,
-                                    color = Color(0xFF283548)
-                                )
-                            }
+                        }
+                        if (idx < filtered.lastIndex) {
+                            HorizontalDivider(
+                                color = Color(0xFF243242),
+                                thickness = 0.8.dp
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
             }
         }
     }

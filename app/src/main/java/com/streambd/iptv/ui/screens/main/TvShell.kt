@@ -210,7 +210,10 @@ fun TvShell(
                         danger = false,
                         expanded = railFocused,
                         focusRequester = tabRequesters[tab],
-                        onClick = { onTabSelected(tab) }
+                        onClick = {
+                            onTabSelected(tab)
+                            runCatching { contentFocusRequester.requestFocus() }
+                        }
                     )
                 }
 

@@ -2,33 +2,27 @@ package com.streambd.iptv.ui.screens.stream
 
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -43,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -66,11 +59,8 @@ import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
-import com.streambd.iptv.ui.theme.PlayzCardBg
-import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzLiveRed
 import com.streambd.iptv.ui.theme.PlayzPrimary
-import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzToolbar
@@ -306,6 +296,9 @@ fun StreamScreen(
         PremiumDialogScaffold(
             title = "Stream URL Required",
             subtitle = "Please enter or paste a valid M3U8, MPD, or MP4 stream link.",
+            icon = Icons.Filled.ErrorOutline,
+            iconBgColor = PlayzLiveRed,
+            outlined = true,
             onDismiss = { showEmptyUrlErrorDialog = false },
             hasBody = false,
             actions = {
@@ -318,6 +311,7 @@ fun StreamScreen(
         PremiumDialogScaffold(
             title = "Custom User-Agent",
             subtitle = "Enter the exact User-Agent header value",
+            outlined = false,
             onDismiss = { showCustomUaDialog = false },
             actions = {
                 PremiumButton("CANCEL", { showCustomUaDialog = false })
@@ -346,15 +340,15 @@ fun StreamScreen(
     if (showUserAgentDropdown) {
         PremiumDialogScaffold(
             title = "Select User-Agent",
+            outlined = false,
             onDismiss = { showUserAgentDropdown = false },
             scrollContent = false
         ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 340.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .heightIn(max = 380.dp)
+                    .padding(bottom = 12.dp)
             ) {
                 itemsIndexed(
                     items = USER_AGENTS,
@@ -381,15 +375,15 @@ fun StreamScreen(
     if (showDrmSchemeDropdown) {
         PremiumDialogScaffold(
             title = "Select DRM Scheme",
+            outlined = false,
             onDismiss = { showDrmSchemeDropdown = false },
             scrollContent = false
         ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 340.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .heightIn(max = 380.dp)
+                    .padding(bottom = 12.dp)
             ) {
                 itemsIndexed(
                     items = DRM_SCHEMES,
@@ -414,6 +408,7 @@ fun StreamScreen(
             title = "Stream History",
             subtitle = if (historyUrls.isEmpty()) "No recent streams yet"
             else "${historyUrls.size} recent stream${if (historyUrls.size > 1) "s" else ""}",
+            outlined = false,
             onDismiss = { showHistoryDialog = false },
             scrollContent = false
         ) {
@@ -421,7 +416,7 @@ fun StreamScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 24.dp),
+                        .padding(horizontal = 24.dp, vertical = 22.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -434,35 +429,37 @@ fun StreamScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 380.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .heightIn(max = 400.dp)
+                        .padding(bottom = 12.dp)
                 ) {
                     itemsIndexed(
                         items = historyUrls.toList(),
                         key = { index, item -> "hist_${index}_${item.url}" }
                     ) { _, item ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             TvFocusableItem(
                                 onClick = { playFromHistory(item) },
+                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column {
                                     Text(
                                         text = hostLabelOf(item.url),
                                         color = PlayzTextPrimary,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = item.url,
                                         color = PlayzTextSecondary,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 12.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -508,13 +505,16 @@ fun StreamScreen(
                     modifier = Modifier.weight(1f)
                 )
 
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable { showHistoryDialog = true },
-                    contentAlignment = Alignment.Center
-                ) {
+                FocusSurface(
+                    onClick = { showHistoryDialog = true },
+                    modifier = Modifier.size(38.dp),
+                    shape = CircleShape,
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = PlayzPrimary,
+                    ringColor = Color.White,
+                    showRing = false,
+                    focusScale = 1f
+                ) { _ ->
                     Icon(
                         imageVector = Icons.Filled.History,
                         contentDescription = "Stream history",
@@ -605,69 +605,25 @@ fun StreamScreen(
                             )
                         }
                     }
-
-                    // Compact 1-tap Recent Streams strip if history exists
-                    if (historyUrls.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Recent Streams",
-                            color = PlayzTextSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            itemsIndexed(
-                                items = historyUrls.take(6),
-                                key = { idx, item -> "rec_${idx}_${item.url}" }
-                            ) { _, item ->
-                                FocusSurface(
-                                    onClick = { playFromHistory(item) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    containerColor = PlayzCardBg,
-                                    focusedContainerColor = PlayzTabActiveGlow,
-                                    restingBorderColor = PlayzCardStroke,
-                                    ringColor = PlayzPrimary
-                                ) { _ ->
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.PlayArrow,
-                                            contentDescription = null,
-                                            tint = PlayzPrimary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = hostLabelOf(item.url),
-                                            color = PlayzTextPrimary,
-                                            fontSize = 12.5.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
 
-        // Exact PlayZ TV Screenshot 20 Floating Circular Play Button (`#283246` + `#3A5BFE` ring)
-        Box(
+        // Exact PlayZ TV Screenshot 20 Floating Circular Play Button (`#283246` + `#3A5BFE` ring, TV-focusable!)
+        FocusSurface(
+            onClick = handlePlay,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = d.bottomBarClearance + 14.dp)
                 .size(58.dp)
-                .shadow(12.dp, CircleShape)
-                .clip(CircleShape)
-                .background(Color(0xFF2B3548))
-                .border(1.5.dp, PlayzPrimary, CircleShape)
-                .clickable(onClick = handlePlay),
-            contentAlignment = Alignment.Center
-        ) {
+                .shadow(12.dp, CircleShape),
+            shape = CircleShape,
+            containerColor = Color(0xFF2B3548),
+            focusedContainerColor = PlayzPrimary,
+            restingBorderColor = PlayzPrimary,
+            ringColor = Color.White,
+            focusScale = 1.06f
+        ) { _ ->
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
                 contentDescription = "Play stream",

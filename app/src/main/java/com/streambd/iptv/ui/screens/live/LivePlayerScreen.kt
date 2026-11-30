@@ -418,20 +418,22 @@ fun LivePlayerScreen(
         onDispose { exoPlayer.removeListener(listener) }
     }
 
-    LaunchedEffect(showOverlay, isPlaying, isLocked) {
+    LaunchedEffect(showOverlay, isPlaying, isLocked, progress.holdPosition) {
         if (showOverlay) {
-            delay(100)
-            try {
-                if (isLocked) unlockFocusRequester.requestFocus()
-                else playPauseFocusRequester.requestFocus()
-            } catch (_: Exception) {}
-        }
-        if (showOverlay && isPlaying) {
-            delay(if (portraitLayout) 3000 else 5000)
-            showOverlay = false
-        } else if (!showOverlay) {
+            if (isTvDevice) {
+                delay(100)
+                runCatching {
+                    if (isLocked) unlockFocusRequester.requestFocus()
+                    else playPauseFocusRequester.requestFocus()
+                }
+            }
+            if ((isPlaying || isLocked) && !progress.holdPosition) {
+                delay(if (portraitLayout) 3000 else 5000)
+                if (!progress.holdPosition) showOverlay = false
+            }
+        } else if (isTvDevice) {
             delay(300)
-            try { mainFocusRequester.requestFocus() } catch (_: Exception) {}
+            runCatching { mainFocusRequester.requestFocus() }
         }
     }
 
@@ -517,11 +519,12 @@ fun LivePlayerScreen(
                     .focusRequester(mainFocusRequester)
                     .focusable()
                     .pointerInput(Unit) { detectTapGestures(onTap = { showOverlay = !showOverlay }) }
-                    .pointerInput(isLocked) {
+                    .pointerInput(isLocked, showOverlay) {
+                        if (isLocked || showOverlay) return@pointerInput
                         var totalDrag = 0f
                         detectHorizontalDragGestures(
                             onDragEnd = {
-                                if (!isLocked) {
+                                if (!isLocked && !showOverlay) {
                                     if (totalDrag > 150f) viewModel.tuneToPrevChannel()
                                     else if (totalDrag < -150f) viewModel.tuneToNextChannel()
                                 }

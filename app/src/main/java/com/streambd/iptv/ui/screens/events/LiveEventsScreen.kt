@@ -3,8 +3,6 @@ package com.streambd.iptv.ui.screens.events
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,7 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
@@ -66,6 +63,7 @@ import com.streambd.iptv.data.models.SportzfyStream
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppSearchField
 import com.streambd.iptv.ui.components.EmptyState
+import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.ShimmerBox
 import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.components.restoreFocus
@@ -82,6 +80,7 @@ import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.viewmodels.LiveEventsViewModel
 import com.streambd.iptv.ui.viewmodels.MainViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -113,6 +112,15 @@ fun LiveEventsScreen(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
+
+    // Shared 1-second live clock so every match countdown / elapsed timer ticks automatically!
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
 
     var streamPicker by remember {
         mutableStateOf<Pair<SportzfyEvent, List<SportzfyStream>>?>(null)
@@ -219,13 +227,16 @@ fun LiveEventsScreen(
                     modifier = Modifier.weight(1f)
                 )
 
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable { eventsViewModel.fetchEvents() },
-                    contentAlignment = Alignment.Center
-                ) {
+                FocusSurface(
+                    onClick = { eventsViewModel.fetchEvents() },
+                    modifier = Modifier.size(38.dp),
+                    shape = CircleShape,
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = PlayzPrimary,
+                    ringColor = Color.White,
+                    showRing = false,
+                    focusScale = 1f
+                ) { _ ->
                     Icon(
                         imageVector = Icons.Filled.Refresh,
                         contentDescription = "Refresh events",
@@ -236,24 +247,27 @@ fun LiveEventsScreen(
 
                 Spacer(Modifier.width(4.dp))
 
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            if (searchOpen) {
-                                searchQuery = ""
-                                searchOpen = false
-                            } else {
-                                searchOpen = true
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
+                FocusSurface(
+                    onClick = {
+                        if (searchOpen) {
+                            searchQuery = ""
+                            searchOpen = false
+                        } else {
+                            searchOpen = true
+                        }
+                    },
+                    modifier = Modifier.size(38.dp),
+                    shape = CircleShape,
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = PlayzPrimary,
+                    ringColor = Color.White,
+                    showRing = false,
+                    focusScale = 1f
+                ) { focused ->
                     Icon(
                         imageVector = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
                         contentDescription = if (searchOpen) "Close search" else "Search matches",
-                        tint = if (searchOpen) PlayzPrimary else Color.White,
+                        tint = if (searchOpen && !focused) PlayzPrimary else Color.White,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -314,33 +328,34 @@ fun LiveEventsScreen(
                     }
                     val leadIcon = if (isSelected && status != EventStatus.Live) Icons.Filled.Check else status.icon
 
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(100.dp))
-                            .background(if (isSelected) PlayzTabActiveGlow else PlayzCardBg)
-                            .border(
-                                width = if (isSelected) 1.4.dp else 1.dp,
-                                color = if (isSelected) PlayzPrimary else PlayzCardStroke,
-                                shape = RoundedCornerShape(100.dp)
+                    FocusSurface(
+                        onClick = { selectedStatus = status },
+                        shape = RoundedCornerShape(100.dp),
+                        containerColor = if (isSelected) PlayzTabActiveGlow else PlayzCardBg,
+                        focusedContainerColor = PlayzPrimary,
+                        restingBorderColor = if (isSelected) PlayzPrimary else PlayzCardStroke,
+                        ringColor = Color.White,
+                        focusScale = 1f
+                    ) { focused ->
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = leadIcon,
+                                contentDescription = null,
+                                tint = if (focused) Color.White else iconTint,
+                                modifier = Modifier.size(16.dp)
                             )
-                            .clickable { selectedStatus = status }
-                            .padding(horizontal = 13.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = leadIcon,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = label,
-                            color = PlayzTextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1
-                        )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = label,
+                                color = if (focused) Color.White else PlayzTextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected || focused) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -377,6 +392,7 @@ fun LiveEventsScreen(
                             PlayzMatchCard(
                                 event = ev,
                                 isTv = isTv,
+                                nowMs = nowMs,
                                 onClick = { openEvent(ev) },
                                 modifier = if (idx == 0) Modifier.initialFocus() else Modifier
                             )
@@ -402,6 +418,7 @@ fun LiveEventsScreen(
                             PlayzMatchCard(
                                 event = ev,
                                 isTv = isTv,
+                                nowMs = nowMs,
                                 onClick = { openEvent(ev) },
                                 modifier = if (idx == 0 && isTv) Modifier.initialFocus() else Modifier
                             )
@@ -421,7 +438,7 @@ fun LiveEventsScreen(
         }
     }
 
-    // Exact PlayZ TV Screenshot 3 `"Multiple links available"` Picker Dialog
+    // Exact PlayZ TV Screenshot 2 `"Multiple links available"` Picker Dialog (with TV D-pad focus!)
     streamPicker?.let { (event, streams) ->
         Dialog(
             onDismissRequest = { streamPicker = null },
@@ -431,9 +448,9 @@ fun LiveEventsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 28.dp),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(6.dp),
                 color = PlayzSurface,
-                shadowElevation = 18.dp
+                shadowElevation = 20.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
@@ -454,25 +471,37 @@ fun LiveEventsScreen(
                             items = streams,
                             key = { idx, s -> "st_${idx}_${s.stream_url}" }
                         ) { idx, stream ->
-                            Row(
+                            FocusSurface(
+                                onClick = {
+                                    streamPicker = null
+                                    play(event, stream, streams)
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        streamPicker = null
-                                        play(event, stream, streams)
-                                    }
-                                    .then(if (idx == 0) Modifier.initialFocus() else Modifier)
-                                    .padding(horizontal = 24.dp, vertical = 15.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stream.label?.takeIf { it.isNotBlank() } ?: "SERVER ${idx + 1}",
-                                    color = PlayzTextPrimary,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                    .then(if (idx == 0) Modifier.initialFocus() else Modifier),
+                                shape = RoundedCornerShape(0.dp),
+                                containerColor = Color.Transparent,
+                                focusedContainerColor = PlayzPrimary,
+                                showRing = false,
+                                focusScale = 1f,
+                                contentAlignment = Alignment.CenterStart,
+                                propagateMinConstraints = true
+                            ) { focused ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 15.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stream.label?.takeIf { it.isNotBlank() } ?: "SERVER ${idx + 1}",
+                                        color = if (focused) Color.White else PlayzTextPrimary,
+                                        fontSize = 16.sp,
+                                        fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }

@@ -39,7 +39,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +67,7 @@ import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
+import kotlinx.coroutines.delay
 
 /**
  * Exact PlayZ TV Portrait Below-Video Player Pane (Screenshots 4 & 14):
@@ -312,6 +316,13 @@ fun PortraitListPane(
             val listState = rememberLazyListState(
                 initialFirstVisibleItemIndex = (currentIndex - 1).coerceAtLeast(0)
             )
+            var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(1000L)
+                    nowMs = System.currentTimeMillis()
+                }
+            }
             LaunchedEffect(currentIndex) {
                 if (currentIndex >= 0) listState.animateScrollToItem((currentIndex - 1).coerceAtLeast(0))
             }
@@ -343,6 +354,7 @@ fun PortraitListPane(
                     PlayzMatchCard(
                         event = pseudoEvent,
                         isTv = device.isTv,
+                        nowMs = nowMs,
                         onClick = { onSelect(entry) }
                     )
                 }

@@ -56,6 +56,7 @@ fun AppNavigation(
     tmdbViewModel: TmdbViewModel,
     playlistViewModel: PlaylistViewModel,
     playlistChannelsViewModel: PlaylistChannelsViewModel,
+    hasUpdateAvailable: Boolean = false,
     onCheckUpdate: () -> Unit = {}
 ) {
     val navController = rememberNavController()
@@ -196,7 +197,13 @@ fun AppNavigation(
                 )
             }
             composable(Routes.MAIN) {
-                MainScreen(mainViewModel, tmdbViewModel, navController, onCheckUpdate)
+                MainScreen(
+                    mainViewModel = mainViewModel,
+                    tmdbViewModel = tmdbViewModel,
+                    navController = navController,
+                    hasUpdateAvailable = hasUpdateAvailable,
+                    onCheckUpdate = onCheckUpdate
+                )
             }
             composable(Routes.LIVE_CATEGORY_CHANNELS) {
                 LiveCategoryChannelsScreen(mainViewModel, navController)

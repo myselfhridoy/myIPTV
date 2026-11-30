@@ -10,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,11 +30,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.PlaylistPlay
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -82,6 +81,7 @@ import com.streambd.iptv.ui.screens.stream.readClipboardText
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
 import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzLiveRed
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzSurface
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
@@ -171,21 +171,24 @@ fun PlaylistsScreen(
             }
         }
 
-        // Exact PlayZ TV Royal Blue Circular `+` FAB (Screenshot 18)
-        FloatingActionButton(
+        // Exact PlayZ TV Royal Blue Circular `+` FAB (Screenshot 18, TV D-pad focusable!)
+        FocusSurface(
             onClick = openAddDialog,
             shape = CircleShape,
             containerColor = PlayzPrimary,
-            contentColor = Color.White,
+            focusedContainerColor = Color(0xFF5673FF),
+            ringColor = Color.White,
+            focusScale = 1.08f,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
                 .padding(end = 20.dp, bottom = 22.dp)
                 .size(56.dp)
-        ) {
+        ) { _ ->
             Icon(
                 imageVector = Icons.Filled.Add,
                 contentDescription = "Add playlist",
+                tint = Color.White,
                 modifier = Modifier.size(26.dp)
             )
         }
@@ -217,6 +220,9 @@ fun PlaylistsScreen(
         PremiumDialogScaffold(
             title = "Delete Playlist",
             subtitle = "“${target.title}” will be removed from this device.",
+            icon = Icons.Filled.Delete,
+            iconBgColor = PlayzLiveRed,
+            outlined = true,
             onDismiss = { playlistToDelete = null },
             hasBody = false,
             actions = {
@@ -278,13 +284,16 @@ fun PlaylistCard(
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(12.dp))
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onEdit),
-                contentAlignment = Alignment.Center
-            ) {
+            FocusSurface(
+                onClick = onEdit,
+                modifier = Modifier.size(36.dp),
+                shape = CircleShape,
+                containerColor = Color.Transparent,
+                focusedContainerColor = PlayzPrimary,
+                ringColor = Color.White,
+                showRing = false,
+                focusScale = 1f
+            ) { _ ->
                 Icon(
                     imageVector = Icons.Filled.Edit,
                     contentDescription = "Edit ${playlist.title}",
@@ -359,9 +368,9 @@ fun PlaylistDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 24.dp),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(6.dp),
             color = PlayzSurface,
-            shadowElevation = 18.dp
+            shadowElevation = 20.dp
         ) {
             Column(
                 modifier = Modifier
@@ -457,7 +466,7 @@ fun PlaylistDialog(
                     }
                 }
 
-                // Exact PlayZ Screenshot 19 Action Row (`DELETE` left, `CANCEL` `UPDATE` right)
+                // Exact PlayZ Screenshot 5 Action Row (`DELETE` left, `CANCEL` `UPDATE` right — TV D-pad focusable!)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -465,39 +474,38 @@ fun PlaylistDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (onDelete != null) {
-                        Text(
+                        PremiumButton(
                             text = "DELETE",
-                            color = PlayzPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable(onClick = onDelete)
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                            onClick = onDelete
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    Text(
+                    PremiumButton(
                         text = "CANCEL",
-                        color = PlayzPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onDismiss)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                        onClick = onDismiss
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (playlist == null) "SAVE" else "UPDATE",
-                        color = if (canSave) PlayzPrimary else PlayzTextSecondary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(enabled = canSave, onClick = save)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
+                    Spacer(Modifier.width(4.dp))
+                    FocusSurface(
+                        onClick = { if (canSave) save() },
+                        shape = RoundedCornerShape(8.dp),
+                        containerColor = Color.Transparent,
+                        focusedContainerColor = if (canSave) PlayzPrimary else Color.Transparent,
+                        showRing = false,
+                        focusScale = 1f
+                    ) { focused ->
+                        Text(
+                            text = if (playlist == null) "SAVE" else "UPDATE",
+                            color = when {
+                                !canSave -> PlayzTextSecondary
+                                focused -> Color.White
+                                else -> PlayzPrimary
+                            },
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
         }

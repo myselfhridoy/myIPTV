@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -20,9 +23,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -30,23 +35,31 @@ import com.streambd.iptv.ui.components.PremiumButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.TvFocusableItem
 import com.streambd.iptv.ui.navigation.AppMenuItem
+import com.streambd.iptv.ui.theme.PlayzLiveRed
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.PlaylistViewModel
 import com.streambd.iptv.utils.AnalyticsLogger
 
+/** Exact PlayZ TV Screenshot 1 Alert Dialog Style (`1.5dp #3A5BFE` border + circular icon + blue text actions). */
 @Composable
 fun ExitDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
     PremiumDialogScaffold(
-        title = "Exit StreamBD",
-        subtitle = "Are you sure you want to close the app?",
+        title = "Exit Application",
+        subtitle = "Are you sure you want to close StreamBD?",
+        icon = Icons.AutoMirrored.Outlined.ExitToApp,
+        iconBgColor = PlayzLiveRed,
+        outlined = true,
         onDismiss = onDismiss,
         hasBody = false,
         actions = {
-            PremiumButton("Cancel", onDismiss)
-            PremiumButton("Exit", onConfirm, primary = true)
+            PremiumButton("CANCEL", onDismiss)
+            PremiumButton("EXIT", onConfirm, primary = true)
         }
     )
 }
@@ -54,10 +67,15 @@ fun ExitDialog(
 @Composable
 fun CopyrightDialog(onDismiss: () -> Unit) {
     PremiumDialogScaffold(
-        title = "Copyright & Disclaimer",
-        subtitle = "Legal notice",
+        title = "Copyright Information",
+        icon = Icons.Outlined.Copyright,
+        iconBgColor = PlayzPrimary,
+        outlined = true,
         onDismiss = onDismiss,
-        contentMaxHeight = 360.dp
+        contentMaxHeight = 340.dp,
+        actions = {
+            PremiumButton("OK", onDismiss, primary = true)
+        }
     ) {
         Text(
             text = "We do not host, manage, or upload any of the channels " +
@@ -68,9 +86,9 @@ fun CopyrightDialog(onDismiss: () -> Unit) {
                 "content infringes upon your copyright, please contact the original " +
                 "content hosts directly.\n\n" +
                 "© 2026 StreamBD. All rights reserved.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            color = Color(0xFFEDF2F7),
+            fontSize = 14.sp,
+            lineHeight = 21.sp
         )
     }
 }
@@ -82,13 +100,14 @@ fun MoreDialog(
     onItemClick: (AppMenuItem) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     PremiumDialogScaffold(
         title = "More Options",
+        outlined = false,
+        scrollContent = false,
         onDismiss = onDismiss,
         maxWidth = 360.dp
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(bottom = 10.dp)) {
             items.forEach { item ->
                 TvFocusableItem(
                     onClick = { onItemClick(item) },
@@ -97,15 +116,15 @@ fun MoreDialog(
                     Icon(
                         imageVector = item.icon,
                         contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
+                        tint = Color.White,
                         modifier = Modifier.size(21.dp)
                     )
                     Spacer(Modifier.width(14.dp))
                     Text(
                         text = labelOf(item),
-                        color = scheme.onSurface,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
+                        color = PlayzTextPrimary,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Normal
                     )
                 }
             }
@@ -119,9 +138,7 @@ fun TvModeConfigDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val appContext = LocalContext.current.applicationContext
-
     val categories by mainViewModel.liveCategories.collectAsState()
 
     val playlistVmFactory = remember {
@@ -145,11 +162,14 @@ fun TvModeConfigDialog(
     PremiumDialogScaffold(
         title = "TV Mode Configuration",
         subtitle = "Select playlists to include in TV Mode",
+        icon = Icons.Filled.LiveTv,
+        iconBgColor = PlayzPrimary,
+        outlined = true,
         onDismiss = onDismiss,
-        contentMaxHeight = 380.dp,
+        contentMaxHeight = 360.dp,
         actions = {
-            PremiumButton("Cancel", onDismiss)
-            PremiumButton("Save & Restart", {
+            PremiumButton("CANCEL", onDismiss)
+            PremiumButton("SAVE & RESTART", {
                 AnalyticsLogger.logSettingsChanged(
                     context = appContext,
                     key = "tv_mode",
@@ -160,7 +180,7 @@ fun TvModeConfigDialog(
             }, primary = true)
         }
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column {
             CheckRow(
                 label = "Live Events (Default)",
                 checked = includeEvents,
@@ -180,13 +200,14 @@ fun TvModeConfigDialog(
             }
 
             if (userPlaylists.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "User Playlists",
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "USER PLAYLISTS",
+                    color = PlayzTextSecondary,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 14.dp)
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                 )
                 userPlaylists.forEach { playlist ->
                     val isChecked = selectedCategories.contains(playlist.title)
@@ -210,25 +231,25 @@ private fun CheckRow(
     checked: Boolean,
     onToggle: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     TvFocusableItem(
         onClick = onToggle,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 6.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Checkbox(
             checked = checked,
             onCheckedChange = null,
             colors = CheckboxDefaults.colors(
-                checkedColor = scheme.primary,
-                checkmarkColor = scheme.onPrimary,
-                uncheckedColor = scheme.onSurfaceVariant
+                checkedColor = PlayzPrimary,
+                checkmarkColor = Color.White,
+                uncheckedColor = Color.White.copy(alpha = 0.78f)
             )
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = label,
-            color = scheme.onSurface,
-            style = MaterialTheme.typography.bodyMedium
+            color = PlayzTextPrimary,
+            fontSize = 14.5.sp
         )
     }
 }
