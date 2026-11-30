@@ -278,10 +278,11 @@ private fun FlixooVodSourceRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (stream.type.isNotBlank()) {
+                val typeLabel = stream.type?.trim()?.takeIf { it.isNotEmpty() }
+                if (typeLabel != null) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = stream.type.uppercase(),
+                        text = typeLabel.uppercase(),
                         color = Color.White.copy(alpha = 0.55f),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
