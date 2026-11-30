@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Source
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.HorizontalDivider
@@ -38,22 +39,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.streambd.iptv.data.models.StreamSource
 import com.streambd.iptv.ui.components.EqualizerBars
 import com.streambd.iptv.ui.components.FocusSurface
-import com.streambd.iptv.ui.theme.FlixooBar
-import com.streambd.iptv.ui.theme.FlixooBlack
-import com.streambd.iptv.ui.theme.FlixooDivider
-import com.streambd.iptv.ui.theme.FlixooGlass16
-import com.streambd.iptv.ui.theme.FlixooGlass20
-import com.streambd.iptv.ui.theme.FlixooPrimary
-import com.streambd.iptv.ui.theme.FlixooSurface
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /**
- * Exact Flixoo Pure Dark Portrait VOD Source Pane:
- *  • Pure `#000000` canvas, ZERO duplicate Fullscreen button
- *  • Bold white movie/episode title + compact `Audio & Subtitles` pill
- *  • Quick Flixoo horizontal `#D50055` server chips + full source list below
+ * Exact PlayZ TV Portrait VOD Source Pane:
+ *  • Midnight Navy Glass canvas (`PlayzAppGlassBrush`), ZERO duplicate Fullscreen button
+ *  • PlayZ `7.dp` horizontal outlined server chips (`✓ Server 1` with `#3A5BFE` active stroke)
+ *  • Bordered server list below (null-safe `stream.type`)
  */
 @Composable
 fun PortraitSourcePane(
@@ -83,134 +86,149 @@ fun PortraitSourcePane(
 
     Column(
         modifier = modifier
-            .background(FlixooBlack)
+            .background(PlayzAppGlassBrush)
             .navigationBarsPadding()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+        if (streams.size > 1) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PlayzToolbar.copy(alpha = 0.65f))
+                    .padding(vertical = 9.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = mediaTitle ?: "Now Playing",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (!mediaSubtitle.isNullOrBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = mediaSubtitle,
-                            color = Color.White.copy(alpha = 0.56f),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                if (onOpenTracks != null) {
-                    Spacer(Modifier.width(10.dp))
+                itemsIndexed(
+                    items = streams.take(8),
+                    key = { idx, s -> "chip_${idx}_${s.url}" }
+                ) { idx, stream ->
+                    val isActive = idx == currentIndex
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(FlixooGlass16)
-                            .clickable(onClick = onOpenTracks)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Tune,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "Tracks",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-
-            // Quick Flixoo horizontal Server switcher strip
-            if (streams.size > 1) {
-                Spacer(Modifier.height(12.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(
-                        items = streams.take(8),
-                        key = { idx, s -> "chip_${idx}_${s.url}" }
-                    ) { idx, stream ->
-                        val isActive = idx == currentIndex
-                        Box(
-                            modifier = Modifier
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (isActive) FlixooPrimary else FlixooGlass20)
-                                .clickable { onSelectStream(stream) }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Server ${idx + 1}",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (isActive) PlayzTabActiveGlow else PlayzCardBg)
+                            .border(
+                                width = if (isActive) 1.5.dp else 1.dp,
+                                color = if (isActive) PlayzPrimary else PlayzCardStroke,
+                                shape = RoundedCornerShape(7.dp)
                             )
+                            .clickable { onSelectStream(stream) }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isActive) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
                         }
+                        Text(
+                            text = "Server ${idx + 1}",
+                            color = PlayzTextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
+                        )
                     }
                 }
             }
+            HorizontalDivider(color = PlayzCardStroke, thickness = 0.7.dp)
         }
-
-        HorizontalDivider(
-            color = FlixooDivider,
-            thickness = 0.8.dp,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(PlayzCardBg)
+                .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = mediaTitle ?: "Now Playing",
+                    color = PlayzTextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!mediaSubtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = mediaSubtitle,
+                        color = PlayzTextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenTracks != null) {
+                Spacer(Modifier.width(10.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(PlayzToolbar)
+                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(8.dp))
+                        .clickable(onClick = onOpenTracks)
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Tune,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "Tracks",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = "Available Servers",
-                color = Color.White,
+                color = PlayzTextPrimary,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "${streams.size} sources",
-                color = FlixooPrimary,
+                color = PlayzPrimary,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
         }
 
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             itemsIndexed(
                 items = streams,
                 key = { index, s -> "$index|${s.url}" }
             ) { index, stream ->
-                FlixooVodSourceRow(
+                PlayzVodSourceRow(
                     stream = stream,
                     index = index,
                     isCurrent = index == currentIndex,
@@ -222,41 +240,38 @@ fun PortraitSourcePane(
 }
 
 @Composable
-private fun FlixooVodSourceRow(
+private fun PlayzVodSourceRow(
     stream: StreamSource,
     index: Int,
     isCurrent: Boolean,
     onClick: () -> Unit
 ) {
-    val rowShape = RoundedCornerShape(8.dp)
+    val rowShape = RoundedCornerShape(10.dp)
     val providerTitle = stream.provider.ifBlank { "Server ${index + 1}" }
     val qualityText = stream.quality.ifBlank { "Auto" }
 
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (isCurrent) Modifier.border(1.dp, FlixooPrimary, rowShape)
-                else Modifier
-            ),
+        modifier = Modifier.fillMaxWidth(),
         shape = rowShape,
-        containerColor = if (isCurrent) FlixooPrimary.copy(alpha = 0.14f) else FlixooSurface,
-        focusedContainerColor = FlixooBar,
+        containerColor = if (isCurrent) PlayzTabActiveGlow else PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = if (isCurrent) PlayzPrimary else PlayzCardStroke,
+        ringColor = PlayzPrimary,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (isCurrent) FlixooPrimary else FlixooGlass16),
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isCurrent) PlayzPrimary else PlayzToolbar),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -272,7 +287,7 @@ private fun FlixooVodSourceRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = providerTitle,
-                    color = Color.White,
+                    color = PlayzTextPrimary,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
@@ -283,7 +298,7 @@ private fun FlixooVodSourceRow(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = typeLabel.uppercase(),
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = PlayzTextSecondary,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -294,14 +309,14 @@ private fun FlixooVodSourceRow(
             Spacer(Modifier.width(8.dp))
 
             if (isCurrent) {
-                EqualizerBars(color = FlixooPrimary)
+                EqualizerBars(color = PlayzPrimary)
                 Spacer(Modifier.width(8.dp))
             }
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(if (isCurrent) FlixooPrimary else FlixooGlass20)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isCurrent) PlayzPrimary else PlayzToolbar)
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
@@ -316,7 +331,7 @@ private fun FlixooVodSourceRow(
 }
 
 /**
- * Clean Flixoo Portrait Stream Info Pane for direct network URLs.
+ * PlayZ TV Portrait Stream Info Pane for direct network URLs.
  */
 @Composable
 fun PortraitStreamInfoPane(
@@ -327,23 +342,24 @@ fun PortraitStreamInfoPane(
 ) {
     Column(
         modifier = modifier
-            .background(FlixooBlack)
+            .background(PlayzAppGlassBrush)
             .navigationBarsPadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(FlixooSurface)
-                .padding(16.dp)
+                .background(PlayzCardBg)
+                .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
+                .padding(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stream.provider.ifBlank { "Network Stream" },
-                        color = Color.White,
+                        color = PlayzTextPrimary,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -353,7 +369,7 @@ fun PortraitStreamInfoPane(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = stream.quality,
-                            color = Color.White.copy(alpha = 0.6f),
+                            color = PlayzTextSecondary,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -362,8 +378,8 @@ fun PortraitStreamInfoPane(
                     Spacer(Modifier.width(10.dp))
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(FlixooPrimary)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(PlayzPrimary)
                             .clickable(onClick = onOpenTracks)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -390,19 +406,20 @@ fun PortraitStreamInfoPane(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(FlixooSurface)
-                .padding(16.dp)
+                .background(PlayzCardBg)
+                .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
+                .padding(14.dp)
         ) {
             Text(
                 text = "Stream URL",
-                color = Color.White.copy(alpha = 0.56f),
+                color = PlayzTextSecondary,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = stream.url,
-                color = Color.White,
+                color = PlayzTextPrimary,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis

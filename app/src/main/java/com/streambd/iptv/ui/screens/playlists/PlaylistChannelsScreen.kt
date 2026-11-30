@@ -27,18 +27,10 @@ import com.streambd.iptv.ui.components.GroupPickerDialog
 import com.streambd.iptv.ui.components.SearchableTopBar
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
-import androidx.compose.material3.MaterialTheme
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.PlaylistChannelsViewModel
 
-/**
- * Channels of one user playlist. Same logic as before (load, group filter,
- * search, hand-off to the player); UI now uses the shared top bar, group
- * chips, channel browser and skeleton — identical to Live categories.
- *
- * Note: as before, the player receives the group-filtered list
- * (`displayedChannels`), not the search-filtered one.
- */
 @Composable
 fun PlaylistChannelsScreen(
     playlistTitle: String,
@@ -93,7 +85,7 @@ fun PlaylistChannelsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(PlayzAppGlassBrush)
     ) {
         SearchableTopBar(
             title = playlistTitle,

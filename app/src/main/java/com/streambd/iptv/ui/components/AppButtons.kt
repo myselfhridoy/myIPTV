@@ -23,15 +23,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.FlixooGlass20
-import com.streambd.iptv.ui.theme.FlixooPrimary
-import com.streambd.iptv.ui.theme.FlixooPrimaryBright
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzPrimaryBright
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzToolbar
 
 enum class AppButtonStyle { Primary, Secondary, Outline, Text }
 enum class AppButtonSize { Regular, Compact }
 
 /**
- * Exact Flixoo `CustomElevatedButton` (`8.dp` corners, `#D50055` primary & `white 20%` secondary).
+ * PlayZ TV Royal Electric Blue & Midnight Outlined Action Button.
  */
 @Composable
 fun AppButton(
@@ -45,34 +48,29 @@ fun AppButton(
     focusRequester: FocusRequester? = null
 ) {
     val d = AppTheme.dimens
-    val btnShape = RoundedCornerShape(8.dp)
+    val btnShape = RoundedCornerShape(10.dp)
 
     val container = when (style) {
-        AppButtonStyle.Primary   -> FlixooPrimary
-        AppButtonStyle.Secondary -> FlixooGlass20
-        AppButtonStyle.Outline   -> Color.Transparent
+        AppButtonStyle.Primary   -> PlayzPrimary
+        AppButtonStyle.Secondary -> PlayzToolbar
+        AppButtonStyle.Outline   -> PlayzCardBg
         AppButtonStyle.Text      -> Color.Transparent
     }
     val focusedContainer = when (style) {
-        AppButtonStyle.Primary   -> FlixooPrimaryBright
-        AppButtonStyle.Secondary -> FlixooPrimary
-        AppButtonStyle.Outline   -> FlixooGlass20
-        AppButtonStyle.Text      -> FlixooGlass20
+        AppButtonStyle.Primary   -> PlayzPrimaryBright
+        AppButtonStyle.Secondary -> PlayzPrimary
+        AppButtonStyle.Outline   -> PlayzTabActiveGlow
+        AppButtonStyle.Text      -> PlayzTabActiveGlow
     }
     val restingContent = when (style) {
         AppButtonStyle.Primary   -> Color.White
         AppButtonStyle.Secondary -> Color.White
         AppButtonStyle.Outline   -> Color.White
-        AppButtonStyle.Text      -> FlixooPrimary
+        AppButtonStyle.Text      -> PlayzPrimary
     }
-    val focusedContent = when (style) {
-        AppButtonStyle.Primary   -> Color.White
-        AppButtonStyle.Secondary -> Color.White
-        AppButtonStyle.Outline   -> Color.White
-        AppButtonStyle.Text      -> Color.White
-    }
+    val focusedContent = Color.White
     val restingBorder = when (style) {
-        AppButtonStyle.Outline -> Color.White.copy(alpha = 0.28f)
+        AppButtonStyle.Outline, AppButtonStyle.Secondary -> PlayzCardStroke
         else -> Color.Transparent
     }
 
@@ -88,6 +86,7 @@ fun AppButton(
         containerColor = if (enabled) container else container.copy(alpha = 0.35f),
         focusedContainerColor = focusedContainer,
         restingBorderColor = restingBorder,
+        ringColor = PlayzPrimary,
         focusRequester = focusRequester,
         role = Role.Button
     ) { focused ->
@@ -135,7 +134,8 @@ fun AppIconButton(
         modifier = modifier.size(AppTheme.dimens.minTouchTarget),
         shape = CircleShape,
         containerColor = containerColor,
-        focusedContainerColor = FlixooPrimary,
+        focusedContainerColor = PlayzPrimary,
+        ringColor = PlayzPrimary,
         focusRequester = focusRequester,
         role = Role.Button
     ) { focused ->

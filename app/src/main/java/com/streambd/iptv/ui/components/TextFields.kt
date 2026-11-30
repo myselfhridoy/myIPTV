@@ -28,13 +28,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.streambd.iptv.ui.theme.FlixooBlack
-import com.streambd.iptv.ui.theme.FlixooPrimary
-import com.streambd.iptv.ui.theme.FlixooSurface
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /**
- * Exact Flixoo `CustomModifiedTextField` (`6.dp–8.dp` radius, `#000000` fill,
- * `white 28%` unfocused border, `#D50055` focused border) with TV D-pad button mode.
+ * Exact PlayZ TV Outlined TextInputLayout (`fragment_ns.xml`):
+ *  • `#121A27` dark-navy fill, `#33FFFFFF` resting border, `#3A5BFE` focused border
  */
 @Composable
 fun AppTextField(
@@ -72,12 +75,12 @@ fun AppTextField(
         onValueChange = onValueChange,
         label = { Text(label, style = MaterialTheme.typography.labelMedium) },
         placeholder = placeholder?.let {
-            { Text(it, color = Color.White.copy(alpha = 0.45f)) }
+            { Text(it, color = PlayzTextSecondary) }
         },
         singleLine = singleLine,
         maxLines = maxLines,
         trailingIcon = trailingIcon,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
         keyboardOptions = KeyboardOptions(
             keyboardType = keyboardType,
             imeAction = imeAction
@@ -89,14 +92,14 @@ fun AppTextField(
         ),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Color.White,
-            unfocusedTextColor = Color.White,
-            focusedContainerColor = FlixooBlack,
-            unfocusedContainerColor = FlixooBlack,
-            focusedBorderColor = FlixooPrimary,
-            unfocusedBorderColor = Color.White.copy(alpha = 0.28f),
-            focusedLabelColor = FlixooPrimary,
-            unfocusedLabelColor = Color.White.copy(alpha = 0.62f),
-            cursorColor = FlixooPrimary
+            unfocusedTextColor = PlayzTextPrimary,
+            focusedContainerColor = PlayzCardBg,
+            unfocusedContainerColor = PlayzCardBg,
+            focusedBorderColor = PlayzPrimary,
+            unfocusedBorderColor = PlayzCardStroke,
+            focusedLabelColor = PlayzPrimary,
+            unfocusedLabelColor = PlayzTextSecondary,
+            cursorColor = PlayzPrimary
         ),
         modifier = modifier.fillMaxWidth()
     )
@@ -146,35 +149,35 @@ private fun TvTextField(
         FocusSurface(
             onClick = { isEditing = true },
             modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp),
-            containerColor = FlixooSurface,
-            focusedContainerColor = Color(0xFF222222),
-            restingBorderColor = Color.White.copy(alpha = 0.28f),
-            ringColor = FlixooPrimary,
+            shape = RoundedCornerShape(10.dp),
+            containerColor = PlayzCardBg,
+            focusedContainerColor = PlayzToolbar,
+            restingBorderColor = PlayzCardStroke,
+            ringColor = PlayzPrimary,
             focusScale = 1f,
             contentAlignment = Alignment.CenterStart,
             propagateMinConstraints = true
         ) { _ ->
             Row(
-                modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     if (value.isEmpty()) {
                         Text(
                             text = label,
-                            color = Color.White.copy(alpha = 0.55f),
+                            color = PlayzTextSecondary,
                             style = MaterialTheme.typography.bodyLarge
                         )
                     } else {
                         Text(
                             text = label,
-                            color = FlixooPrimary,
+                            color = PlayzPrimary,
                             style = MaterialTheme.typography.labelSmall
                         )
                         Text(
                             text = value,
-                            color = Color.White,
+                            color = PlayzTextPrimary,
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

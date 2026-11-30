@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,10 +33,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +61,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.Channel
@@ -79,24 +79,26 @@ import com.streambd.iptv.ui.components.ShimmerBox
 import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.FlixooBar
-import com.streambd.iptv.ui.theme.FlixooBlack
-import com.streambd.iptv.ui.theme.FlixooDivider
-import com.streambd.iptv.ui.theme.FlixooGlass10
-import com.streambd.iptv.ui.theme.FlixooGlass20
-import com.streambd.iptv.ui.theme.FlixooPrimary
-import com.streambd.iptv.ui.theme.FlixooSurface
-import com.streambd.iptv.ui.theme.FlixooWhiteCard
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzSurface
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
+import com.streambd.iptv.ui.theme.PlayzWhite
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 
 private const val INITIAL_ALL_FETCH_COUNT = 6
 
 /**
- * Exact Flixoo Pure Dark Live TV Screen (`tv_channels_view_all_screen.dart`):
- *  • Flixoo top bar: translucent pill (`[☰ Live TV]`) + circular Search & Filter buttons
- *  • Flixoo `#222222` Filter Dialog (`Categories` chips with `#D50055` border + `Reset` & `Apply`)
- *  • Quick horizontal `6.dp` Flixoo category filter pills (`All` + every playlist category)
- *  • Exact Flixoo 3-column crisp `#FFFFFF` white rounded channel logo card grid on `#000000` black
+ * Exact PlayZ TV Live Channels Screen (`fragment_channel.xml` + `item_channel.xml`):
+ *  • Flat `#1E2638` PlayZ Top Toolbar (`Live TV` + Search)
+ *  • Exact PlayZ `[☰ Choose]` Category Picker chip + Horizontal Outlined Category Pills (`CustomChipStyle`)
+ *  • Signature PlayZ 3-Column Dark-Navy (`#121A27`) Bordered Grid with `66dp` Circular White Logo Badges
+ *  • Midnight Navy Glass Gradient Canvas (`PlayzAppGlassBrush`)
  */
 @Composable
 fun LiveTvScreen(
@@ -127,7 +129,6 @@ fun LiveTvScreen(
         GridCells.Adaptive(minSize = d.channelCardWidth)
     }
 
-    // Auto-populate the first few categories in "All" mode so channels appear immediately
     LaunchedEffect(categories, selectedCategoryName) {
         if (selectedCategoryName == null) {
             categories.take(INITIAL_ALL_FETCH_COUNT).forEach { cat ->
@@ -144,7 +145,6 @@ fun LiveTvScreen(
         }
     }
 
-    // When search opens, fetch remaining categories in background
     LaunchedEffect(searchOpen, categories) {
         if (searchOpen && categories.isNotEmpty()) {
             viewModel.loadAllCategoriesForSearch()
@@ -172,7 +172,6 @@ fun LiveTvScreen(
         navController.navigate(Routes.LIVE_PLAYER) { launchSingleTop = true }
     }
 
-    // All loaded channels (deduplicated) for "All" mode and global search
     val allLoadedChannels = remember(allChannelsMap, categories) {
         val seen = HashSet<String>()
         buildList {
@@ -185,7 +184,6 @@ fun LiveTvScreen(
         }
     }
 
-    // Selected category channels & sub-groups
     val selectedCategoryChannels = remember(allChannelsMap, selectedCategoryName) {
         selectedCategoryName?.let { allChannelsMap[it] }
     }
@@ -221,17 +219,15 @@ fun LiveTvScreen(
     val unloadedCount = remember(categories, allChannelsMap) {
         categories.count { allChannelsMap[it.name] == null }
     }
-    val isFilterActive = selectedCategoryName != null || selectedSubGroup != "All"
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(FlixooBlack)
+            .background(PlayzAppGlassBrush)
     ) {
-        // 1. Exact Flixoo Top Bar
-        FlixooLiveTopBar(
-            title = selectedCategoryName ?: "All TV Channels",
-            isFiltered = isFilterActive,
+        // 1. Exact PlayZ TV `#1E2638` Flat Toolbar
+        PlayzLiveTopBar(
+            title = selectedCategoryName ?: "Live TV",
             searchOpen = searchOpen,
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },
@@ -244,7 +240,7 @@ fun LiveTvScreen(
                     searchOpen = true
                 }
             },
-            onPillClick = {
+            onNavClick = {
                 when {
                     selectedCategoryName != null -> {
                         selectedCategoryName = null
@@ -253,120 +249,117 @@ fun LiveTvScreen(
                     onMenuClick != null && !isTv -> onMenuClick()
                 }
             },
-            showBackInPill = selectedCategoryName != null,
-            showMenuInPill = selectedCategoryName == null && onMenuClick != null && !isTv,
-            onOpenFilter = { showFilterModal = true }
+            showBack = selectedCategoryName != null,
+            showMenu = selectedCategoryName == null && onMenuClick != null && !isTv
         )
 
-        // Subtle Flixoo progress bar while searching/loading all categories
+        // Search category preload progress bar
         AnimatedVisibility(visible = searchOpen && searchLoadProgress != null) {
             val progress = searchLoadProgress
-            Column(
+            LinearProgressIndicator(
+                progress = {
+                    if (progress != null && progress.second > 0) {
+                        (progress.first.toFloat() / progress.second.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                },
+                color = PlayzPrimary,
+                trackColor = PlayzToolbar,
+                strokeCap = StrokeCap.Round,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = d.screenPaddingH, vertical = 6.dp)
+                    .height(3.dp)
+            )
+        }
+
+        // 2. Exact PlayZ TV `[☰ Choose]` + Horizontal Category Pills (`fragment_channel.xml`)
+        if (categories.isNotEmpty() && !searchOpen) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                LinearProgressIndicator(
-                    progress = {
-                        if (progress != null && progress.second > 0) {
-                            (progress.first.toFloat() / progress.second.toFloat()).coerceIn(0f, 1f)
-                        } else 0f
-                    },
-                    color = FlixooPrimary,
-                    trackColor = FlixooGlass10,
-                    strokeCap = StrokeCap.Round,
+                // PlayZ `btnSelectPlaylist` ("Choose")
+                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(50))
-                )
+                        .padding(start = 12.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (selectedCategoryName != null) PlayzTabActiveGlow else PlayzCardBg)
+                        .border(
+                            width = 1.dp,
+                            color = if (selectedCategoryName != null) PlayzPrimary else PlayzCardStroke,
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                        .clickable { showFilterModal = true }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.FilterList,
+                        contentDescription = "Choose category",
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Choose",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                LazyRow(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item(key = "cat_all") {
+                        CategoryChip(
+                            label = "All",
+                            selected = selectedCategoryName == null,
+                            onClick = {
+                                selectedCategoryName = null
+                                selectedSubGroup = "All"
+                            }
+                        )
+                    }
+                    items(categories, key = { it.name }) { cat ->
+                        CategoryChip(
+                            label = cat.name,
+                            selected = selectedCategoryName == cat.name,
+                            onClick = {
+                                selectedCategoryName = cat.name
+                                selectedSubGroup = "All"
+                            }
+                        )
+                    }
+                }
             }
         }
 
-        // 2. Horizontal Flixoo Category Filter Pills (`6.dp` radius)
-        if (categories.isNotEmpty() && !searchOpen) {
+        // Optional sub-group chips inside a chosen playlist category
+        if (!searchOpen && subGroups.isNotEmpty()) {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                item(key = "cat_all") {
+                items(subGroups, key = { "sub_$it" }) { grp ->
                     CategoryChip(
-                        label = "All",
-                        selected = selectedCategoryName == null,
-                        onClick = {
-                            selectedCategoryName = null
-                            selectedSubGroup = "All"
-                        }
-                    )
-                }
-                items(categories, key = { it.name }) { cat ->
-                    CategoryChip(
-                        label = cat.name,
-                        selected = selectedCategoryName == cat.name,
-                        onClick = {
-                            selectedCategoryName = cat.name
-                            selectedSubGroup = "All"
-                        }
+                        label = grp,
+                        selected = selectedSubGroup == grp,
+                        onClick = { selectedSubGroup = grp }
                     )
                 }
             }
         }
 
-        // Active Filter summary bar (exact Flixoo `Filtered` + `Clear All` row)
-        if (!searchOpen && (selectedCategoryName != null || subGroups.isNotEmpty())) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (selectedCategoryName != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = d.screenPaddingH, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "${selectedCategoryName} (${visibleChannels.size})",
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "Clear All",
-                            color = Color.White.copy(alpha = 0.55f),
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .clickable {
-                                    selectedCategoryName = null
-                                    selectedSubGroup = "All"
-                                }
-                                .padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-
-                if (subGroups.isNotEmpty()) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(subGroups, key = { "sub_$it" }) { grp ->
-                            CategoryChip(
-                                label = grp,
-                                selected = selectedSubGroup == grp,
-                                onClick = { selectedSubGroup = grp }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Main Content: Flixoo 3-Column Crisp White Channel Card Grid
+        // 3. Exact PlayZ TV 3-Column Circular-White-Logo Channel Grid
         val isCategoryLoading = selectedCategoryName != null && selectedCategoryChannels == null
         when {
             (isLoading && categories.isEmpty()) || isCategoryLoading ||
                 (selectedCategoryName == null && allLoadedChannels.isEmpty() && categories.isNotEmpty()) -> {
-                FlixooLiveGridSkeleton(columns = gridColumns)
+                PlayzLiveGridSkeleton(columns = gridColumns)
             }
 
             visibleChannels.isEmpty() -> {
@@ -386,22 +379,21 @@ fun LiveTvScreen(
                     columns = gridColumns,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = d.screenPaddingH,
-                        end = d.screenPaddingH,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = 6.dp,
                         bottom = d.bottomBarClearance
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Compact Continue Watching bar when user has a recent channel
                     val resume = lastSelectedChannel
                     if (!searchOpen && selectedCategoryName == null && resume != null) {
                         item(
                             key = "continue_watching",
                             span = { GridItemSpan(maxLineSpan) }
                         ) {
-                            FlixooResumeChannelBanner(
+                            PlayzResumeChannelBanner(
                                 channel = resume,
                                 onClick = { openChannel(resume, visibleChannels) }
                             )
@@ -410,7 +402,7 @@ fun LiveTvScreen(
 
                     itemsIndexed(
                         items = visibleChannels,
-                        key = { idx, ch -> "flixoo_ch_${idx}_${ch.name}_${ch.url}" }
+                        key = { idx, ch -> "playz_ch_${idx}_${ch.name}_${ch.url}" }
                     ) { idx, channel ->
                         ChannelCard(
                             name = channel.name,
@@ -420,7 +412,6 @@ fun LiveTvScreen(
                         )
                     }
 
-                    // Load remaining categories CTA if viewing "All" and more exist
                     if (!searchOpen && selectedCategoryName == null && unloadedCount > 0) {
                         item(
                             key = "load_more_categories",
@@ -434,8 +425,9 @@ fun LiveTvScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(FlixooGlass20)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(PlayzCardBg)
+                                        .border(1.dp, PlayzPrimary, RoundedCornerShape(10.dp))
                                         .clickable { viewModel.loadAllCategoriesForSearch() }
                                         .padding(horizontal = 20.dp, vertical = 10.dp)
                                 ) {
@@ -454,9 +446,8 @@ fun LiveTvScreen(
         }
     }
 
-    // 4. Exact Flixoo Filter Modal (`TvChannelsBottomSheetContent`)
     if (showFilterModal && categories.isNotEmpty()) {
-        FlixooCategoryFilterDialog(
+        PlayzCategoryPickerDialog(
             categories = categories,
             currentCategory = selectedCategoryName,
             onReset = {
@@ -475,144 +466,97 @@ fun LiveTvScreen(
 }
 
 @Composable
-private fun FlixooLiveTopBar(
+private fun PlayzLiveTopBar(
     title: String,
-    isFiltered: Boolean,
     searchOpen: Boolean,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onToggleSearch: () -> Unit,
-    onPillClick: () -> Unit,
-    showBackInPill: Boolean,
-    showMenuInPill: Boolean,
-    onOpenFilter: () -> Unit
+    onNavClick: () -> Unit,
+    showBack: Boolean,
+    showMenu: Boolean
 ) {
-    val d = AppTheme.dimens
-
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(FlixooBlack)
+            .background(PlayzToolbar)
             .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (searchOpen) {
+        if (searchOpen) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleSearch),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Close search",
+                    tint = Color.White,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                AppSearchField(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    placeholder = "Search channels…",
+                    autoFocus = true
+                )
+            }
+        } else {
+            if (showBack || showMenu) {
                 Box(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(FlixooGlass20)
-                        .clickable(onClick = onToggleSearch),
+                        .clickable(onClick = onNavClick),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Close search",
+                        imageVector = if (showBack) Icons.AutoMirrored.Filled.ArrowBack else Icons.Filled.Menu,
+                        contentDescription = if (showBack) "All channels" else "Menu",
                         tint = Color.White,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-                Spacer(Modifier.width(10.dp))
-                Box(modifier = Modifier.weight(1f)) {
-                    AppSearchField(
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        placeholder = "Search channels…",
-                        autoFocus = true
-                    )
-                }
-            } else {
-                // Exact Flixoo left translucent rounded pill
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(100.dp))
-                        .background(FlixooGlass20)
-                        .clickable(onClick = onPillClick)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (showBackInPill) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "All channels",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                    } else if (showMenuInPill) {
-                        Icon(
-                            imageVector = Icons.Filled.Menu,
-                            contentDescription = "Menu",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        text = title,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Spacer(Modifier.width(6.dp))
+            }
 
-                Spacer(Modifier.weight(1f))
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
 
-                // Flixoo circular Search icon button
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(FlixooGlass20)
-                        .clickable(onClick = onToggleSearch),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = "Search channels",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(Modifier.width(10.dp))
-
-                // Flixoo circular Filter button (turns `#D50055` when filter active)
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(if (isFiltered) FlixooPrimary else FlixooGlass20)
-                        .clickable(onClick = onOpenFilter),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Tune,
-                        contentDescription = "Filter categories",
-                        tint = Color.White,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleSearch),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = "Search channels",
+                    tint = Color.White,
+                    modifier = Modifier.size(21.dp)
+                )
             }
         }
-
-        HorizontalDivider(
-            color = FlixooDivider,
-            thickness = 0.8.dp,
-            modifier = Modifier.padding(horizontal = d.screenPaddingH)
-        )
     }
 }
 
 @Composable
-private fun FlixooResumeChannelBanner(
+private fun PlayzResumeChannelBanner(
     channel: Channel,
     onClick: () -> Unit
 ) {
@@ -620,9 +564,10 @@ private fun FlixooResumeChannelBanner(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
-        containerColor = FlixooSurface,
-        focusedContainerColor = FlixooBar,
-        restingBorderColor = Color.White.copy(alpha = 0.10f)
+        containerColor = PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = PlayzCardStroke,
+        ringColor = PlayzPrimary
     ) { _ ->
         Row(
             modifier = Modifier
@@ -633,8 +578,9 @@ private fun FlixooResumeChannelBanner(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(FlixooWhiteCard),
+                    .clip(CircleShape)
+                    .background(PlayzWhite)
+                    .border(1.dp, PlayzCardStroke, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 RemoteImage(
@@ -643,10 +589,10 @@ private fun FlixooResumeChannelBanner(
                     contentScale = ContentScale.Fit,
                     describe = false,
                     sizeHint = ImageSizeHint.Logo,
-                    fallbackColor = Color(0xFF1F1F24),
+                    fallbackColor = Color(0xFF121A27),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(5.dp)
+                        .padding(6.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -658,14 +604,14 @@ private fun FlixooResumeChannelBanner(
                     LiveBadge()
                     Text(
                         text = "Continue Watching",
-                        color = Color.White.copy(alpha = 0.62f),
+                        color = PlayzTextSecondary,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = channel.name,
-                    color = Color.White,
+                    color = PlayzTextPrimary,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -677,7 +623,7 @@ private fun FlixooResumeChannelBanner(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(FlixooPrimary),
+                    .background(PlayzPrimary),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -693,7 +639,7 @@ private fun FlixooResumeChannelBanner(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FlixooCategoryFilterDialog(
+private fun PlayzCategoryPickerDialog(
     categories: List<LiveCategory>,
     currentCategory: String?,
     onReset: () -> Unit,
@@ -706,8 +652,9 @@ private fun FlixooCategoryFilterDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(FlixooBar)
+                .clip(RoundedCornerShape(16.dp))
+                .background(PlayzSurface)
+                .border(1.dp, PlayzCardStroke, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
             Row(
@@ -716,16 +663,16 @@ private fun FlixooCategoryFilterDialog(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Filter Channels",
-                    color = Color.White,
+                    text = "Choose Category",
+                    color = PlayzTextPrimary,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
                 Box(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(FlixooGlass10)
+                        .background(PlayzToolbar)
                         .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
@@ -738,33 +685,25 @@ private fun FlixooCategoryFilterDialog(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = "Categories",
-                color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
+                    .height(230.dp)
                     .verticalScroll(rememberScrollState())
             ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val allSelected = draftCategory == null
-                    FlixooFilterChip(
+                    CategoryChip(
                         label = "All Channels",
-                        selected = allSelected,
+                        selected = draftCategory == null,
                         onClick = { draftCategory = null }
                     )
                     categories.forEach { cat ->
-                        FlixooFilterChip(
+                        CategoryChip(
                             label = cat.name,
                             selected = draftCategory == cat.name,
                             onClick = { draftCategory = cat.name }
@@ -774,43 +713,43 @@ private fun FlixooCategoryFilterDialog(
             }
 
             Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = FlixooDivider, thickness = 0.8.dp)
+            HorizontalDivider(color = PlayzCardStroke, thickness = 0.8.dp)
             Spacer(Modifier.height(14.dp))
 
-            // Exact Flixoo `Reset` + `Apply` dual button row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(FlixooGlass20)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(PlayzToolbar)
+                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
                         .clickable(onClick = onReset),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Reset",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
+                        color = PlayzTextPrimary,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium
                     )
                 }
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(FlixooPrimary)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(PlayzPrimary)
                         .clickable { onApply(draftCategory) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Apply",
                         color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -820,59 +759,21 @@ private fun FlixooCategoryFilterDialog(
 }
 
 @Composable
-private fun FlixooFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (selected) FlixooPrimary.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f))
-            .border(
-                width = 1.dp,
-                color = if (selected) FlixooPrimary else Color.White.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(6.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-    ) {
-        Text(
-            text = label,
-            color = Color.White,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun FlixooLiveGridSkeleton(columns: GridCells) {
-    val d = AppTheme.dimens
+private fun PlayzLiveGridSkeleton(columns: GridCells) {
     LazyVerticalGrid(
         columns = columns,
-        contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         userScrollEnabled = false
     ) {
         items(12) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                ShimmerBox(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1.06f),
-                    shape = RoundedCornerShape(8.dp)
-                )
-                Spacer(Modifier.height(6.dp))
-                ShimmerBox(
-                    modifier = Modifier
-                        .fillMaxWidth(0.75f)
-                        .height(11.dp),
-                    shape = RoundedCornerShape(4.dp)
-                )
-            }
+            ShimmerBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(112.dp),
+                shape = RoundedCornerShape(10.dp)
+            )
         }
     }
 }

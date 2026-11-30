@@ -84,6 +84,12 @@ import com.streambd.iptv.ui.theme.PlayerButtonSurface
 import com.streambd.iptv.ui.theme.PlayerOnDark
 import com.streambd.iptv.ui.theme.PlayerOnDarkSecondary
 import com.streambd.iptv.ui.theme.PlayerToolbarSurface
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzSurface
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzWhite
 import com.streambd.iptv.ui.theme.SemanticLive
 import com.streambd.iptv.ui.theme.SemanticRating
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
@@ -283,19 +289,19 @@ fun PlayerGlassActionPill(
 }
 
 /**
- * Seamless full-frame cinema dimmer when player controls are visible.
- * Uses one continuous vertical gradient across 100% of the video frame so
- * there is NEVER a harsh transparent band or cut line across the center.
+ * PlayZ TV seamless full-frame controller scrim (`player_controller.xml` `#6E000000` base):
+ * Continuous single-layer dark wash across 100% of the video frame so there is NEVER a
+ * clear horizontal band across the middle when controls are shown.
  */
 @Composable
 fun PlayerScrim(modifier: Modifier = Modifier) {
     val fullBrush = remember {
         Brush.verticalGradient(
-            0.00f to Color(0xBA06070A),
-            0.28f to Color(0x7306070A),
-            0.50f to Color(0x5E06070A),
-            0.72f to Color(0x7806070A),
-            1.00f to Color(0xD406070A)
+            0.00f to Color(0x9E000000),
+            0.25f to Color(0x73000000),
+            0.50f to Color(0x6E000000),
+            0.75f to Color(0x78000000),
+            1.00f to Color(0xB8000000)
         )
     }
     Box(
@@ -401,7 +407,6 @@ fun FullscreenChannelDrawer(
     modifier: Modifier = Modifier
 ) {
     val isTv = LocalDeviceProfile.current.isTv
-    val scheme = MaterialTheme.colorScheme
     val drawerWidth = if (isTv) 360.dp else 308.dp
     val drawerShape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
 
@@ -438,7 +443,7 @@ fun FullscreenChannelDrawer(
                 .width(drawerWidth)
                 .fillMaxHeight()
                 .clip(drawerShape)
-                .background(PlayerToolbarSurface)
+                .background(PlayzSurface)
         ) {
             Row(
                 modifier = Modifier
@@ -471,13 +476,13 @@ fun FullscreenChannelDrawer(
                 )
             }
 
-            HorizontalDivider(thickness = 1.dp, color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(thickness = 1.dp, color = PlayzCardStroke)
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 itemsIndexed(
                     items = entries,
@@ -487,9 +492,11 @@ fun FullscreenChannelDrawer(
                     FocusSurface(
                         onClick = { onSelect(entry) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = expressiveGroupShape(index, entries.size, outer = 18.dp, inner = 6.dp),
-                        containerColor = if (isCurrent) scheme.primaryContainer else Color(0xFF1E212B),
+                        shape = RoundedCornerShape(10.dp),
+                        containerColor = if (isCurrent) PlayzTabActiveGlow else PlayzCardBg,
                         focusedContainerColor = PlayerButtonFocused,
+                        restingBorderColor = if (isCurrent) PlayzPrimary else PlayzCardStroke,
+                        ringColor = PlayzPrimary,
                         showRing = false,
                         focusScale = 1f,
                         focusRequester = if (index == currentIndex) selectedFocusRequester else null,
@@ -498,12 +505,10 @@ fun FullscreenChannelDrawer(
                     ) { focused ->
                         val fg = when {
                             focused -> Color(0xFF111318)
-                            isCurrent -> scheme.onPrimaryContainer
                             else -> PlayerOnDark
                         }
                         val sub = when {
                             focused -> Color(0xB3111318)
-                            isCurrent -> scheme.onPrimaryContainer.copy(alpha = 0.78f)
                             else -> PlayerOnDarkSecondary
                         }
 
@@ -513,9 +518,9 @@ fun FullscreenChannelDrawer(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 48.dp, height = 32.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFF282C38))
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(PlayzWhite)
                                     .padding(4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -525,6 +530,7 @@ fun FullscreenChannelDrawer(
                                     contentScale = ContentScale.Fit,
                                     describe = false,
                                     sizeHint = ImageSizeHint.Icon,
+                                    fallbackColor = Color(0xFF121A27),
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -551,7 +557,7 @@ fun FullscreenChannelDrawer(
                             if (isCurrent) {
                                 Spacer(Modifier.width(8.dp))
                                 EqualizerBars(
-                                    color = fg,
+                                    color = if (focused) Color(0xFF111318) else PlayzPrimary,
                                     barCount = 3,
                                     barWidth = 2.5.dp,
                                     maxHeight = 12.dp,
@@ -945,7 +951,7 @@ fun PlayerTimeline(
     val behindMs = (rawDur - (previewMs ?: rawPos)).coerceAtLeast(0L)
     val atLiveEdge = behindMs <= LIVE_EDGE_TOLERANCE_MS
 
-    val activeTrackColor = if (isLive) SemanticLive else PlayerOnDark
+    val activeTrackColor = if (isLive) SemanticLive else PlayzPrimary
 
     Row(
         modifier = modifier.height(TimelineRowHeight),

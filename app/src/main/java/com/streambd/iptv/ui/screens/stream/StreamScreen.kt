@@ -2,6 +2,7 @@ package com.streambd.iptv.ui.screens.stream
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,11 +32,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,11 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.StreamSource
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
@@ -68,6 +69,15 @@ import com.streambd.iptv.ui.components.TvFocusableItem
 import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzLiveRed
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.utils.M3UParser
@@ -80,11 +90,11 @@ private fun hostLabelOf(url: String): String =
         ?: url.take(28)
 
 /**
- * Ground-up Direct Stream Screen:
- *  • Clean spacious header (`Stream` — NEVER clips!) + `History` pill
- *  • Quick-Play Hero Card with instant URL input + Crimson `Play Stream` button right up top
- *  • Inline Recent Streams horizontal shelf (1-tap replay without opening a dialog!)
- *  • Collapsible Advanced Headers & DRM card below
+ * Exact PlayZ TV Network Stream Screen (`fragment_ns.xml`):
+ *  • Flat `#1E2638` PlayZ Toolbar + History button
+ *  • Midnight Navy Glass canvas (`PlayzAppGlassBrush`)
+ *  • `#121A27` + `#33FFFFFF` bordered PlayZ Stream card + Royal Blue `#3A5BFE` Play CTA
+ *  • Inline Recent Streams strip + collapsible Headers & DRM section
  */
 @Composable
 fun StreamScreen(
@@ -294,7 +304,6 @@ fun StreamScreen(
         startPlayback(newItem)
     }
 
-    val scheme = MaterialTheme.colorScheme
     val d = AppTheme.dimens
     val isTv = LocalDeviceProfile.current.isTv
 
@@ -425,7 +434,7 @@ fun StreamScreen(
                 ) {
                     Text(
                         text = "Links you play will appear here for 1-tap replay.",
-                        color = scheme.onSurfaceVariant,
+                        color = PlayzTextSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -452,7 +461,7 @@ fun StreamScreen(
                                 Column {
                                     Text(
                                         text = hostLabelOf(item.url),
-                                        color = scheme.onSurface,
+                                        color = PlayzTextPrimary,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -460,7 +469,7 @@ fun StreamScreen(
                                     )
                                     Text(
                                         text = item.url,
-                                        color = scheme.onSurfaceVariant,
+                                        color = PlayzTextSecondary,
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -474,7 +483,7 @@ fun StreamScreen(
                                     historyUrls.remove(item)
                                     persistHistory()
                                 },
-                                tint = scheme.error,
+                                tint = PlayzLiveRed,
                                 modifier = Modifier.size(40.dp)
                             )
                         }
@@ -502,79 +511,71 @@ fun StreamScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(scheme.background)
+            .background(PlayzAppGlassBrush)
     ) {
-        // ── Exact Flixoo Top Bar ──
+        // ── Exact PlayZ TV `#1E2638` Flat Toolbar ──
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(PlayzToolbar)
                 .statusBarsPadding()
-                .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(Color.White.copy(alpha = 0.18f))
-                    .then(
-                        if (onMenuClick != null && !isTv) Modifier.clickable(onClick = onMenuClick)
-                        else Modifier
-                    )
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (onMenuClick != null && !isTv) {
+            if (onMenuClick != null && !isTv) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onMenuClick),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        imageVector = Icons.Default.Menu,
+                        imageVector = Icons.Filled.Menu,
                         contentDescription = "Menu",
                         tint = Color.White,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(22.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
                 }
-                Text(
-                    text = "Network Stream",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium
-                )
+                Spacer(Modifier.width(6.dp))
             }
 
-            Spacer(Modifier.weight(1f))
+            Text(
+                text = "Network Stream",
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
 
             FocusSurface(
                 onClick = { showHistoryDialog = true },
-                shape = RoundedCornerShape(100.dp),
-                containerColor = Color.White.copy(alpha = 0.18f),
-                focusedContainerColor = scheme.primary
+                shape = RoundedCornerShape(18.dp),
+                containerColor = PlayzCardBg,
+                focusedContainerColor = PlayzPrimary,
+                restingBorderColor = PlayzCardStroke,
+                ringColor = PlayzPrimary
             ) { _ ->
                 Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Default.History,
+                        imageVector = Icons.Filled.History,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = if (historyUrls.isEmpty()) "History" else "History (${historyUrls.size})",
                         color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
             }
         }
-
-        HorizontalDivider(
-            color = Color.White.copy(alpha = 0.16f),
-            thickness = 0.8.dp,
-            modifier = Modifier.padding(horizontal = d.screenPaddingH)
-        )
-        Spacer(Modifier.height(6.dp))
 
         Box(
             modifier = Modifier
@@ -587,30 +588,31 @@ fun StreamScreen(
                     .widthIn(max = 640.dp)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 6.dp, bottom = d.bottomBarClearance),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(top = 12.dp, bottom = d.bottomBarClearance),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // ── Flixoo Quick-Play Hero Card ──
+                // ── PlayZ Network Streamer Card (`fragment_ns.xml`) ──
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = d.screenPaddingH)
+                        .padding(horizontal = 12.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(scheme.surfaceContainerLow)
-                        .padding(16.dp),
+                        .background(PlayzCardBg)
+                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp))
+                        .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Column {
                         Text(
                             text = "Play Direct Stream",
-                            color = scheme.onSurface,
+                            color = PlayzTextPrimary,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "M3U8 · MPD · MP4 · Pipe Headers (|referer=...)",
-                            color = scheme.onSurfaceVariant,
+                            color = PlayzTextSecondary,
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -631,7 +633,7 @@ fun StreamScreen(
                         if (notes.isNotEmpty()) {
                             Text(
                                 text = "Detected: " + notes.joinToString(" · "),
-                                color = scheme.primary,
+                                color = PlayzPrimary,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -646,32 +648,32 @@ fun StreamScreen(
                     )
                 }
 
-                // ── NEW Inline Recent Streams Shelf (1-tap replay right on screen!) ──
+                // ── Inline Recent Streams Shelf ──
                 if (historyUrls.isNotEmpty()) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = d.screenPaddingH),
+                                .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = "Recent Streams",
-                                color = scheme.onBackground,
+                                color = PlayzTextPrimary,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "Tap to play",
-                                color = scheme.onSurfaceVariant,
+                                color = PlayzTextSecondary,
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
                         Spacer(Modifier.height(8.dp))
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = d.screenPaddingH),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             itemsIndexed(
                                 items = historyUrls.take(8),
@@ -680,29 +682,31 @@ fun StreamScreen(
                                 FocusSurface(
                                     onClick = { playFromHistory(item) },
                                     modifier = Modifier.width(208.dp),
-                                    shape = RoundedCornerShape(18.dp),
-                                    containerColor = scheme.surfaceContainerLow,
-                                    focusedContainerColor = scheme.surfaceContainerHigh,
+                                    shape = RoundedCornerShape(12.dp),
+                                    containerColor = PlayzCardBg,
+                                    focusedContainerColor = PlayzTabActiveGlow,
+                                    restingBorderColor = PlayzCardStroke,
+                                    ringColor = PlayzPrimary,
                                     contentAlignment = Alignment.CenterStart,
                                     propagateMinConstraints = true
                                 ) { _ ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(12.dp),
+                                            .padding(11.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .size(34.dp)
                                                 .clip(CircleShape)
-                                                .background(scheme.primary.copy(alpha = 0.14f)),
+                                                .background(PlayzTabActiveGlow),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Filled.PlayArrow,
                                                 contentDescription = null,
-                                                tint = scheme.primary,
+                                                tint = PlayzPrimary,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -710,7 +714,7 @@ fun StreamScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = hostLabelOf(item.url),
-                                                color = scheme.onSurface,
+                                                color = PlayzTextPrimary,
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
@@ -723,7 +727,11 @@ fun StreamScreen(
                                                     add(item.drmScheme.uppercase())
                                                 }
                                             }.joinToString(" · ").ifEmpty { "Direct URL" }
-                                            M3TonalLabel(text = tag)
+                                            M3TonalLabel(
+                                                text = tag,
+                                                containerColor = PlayzToolbar,
+                                                contentColor = PlayzTextSecondary
+                                            )
                                         }
                                     }
                                 }
@@ -732,13 +740,14 @@ fun StreamScreen(
                     }
                 }
 
-                // ── Advanced Headers & DRM Section ──
+                // ── Advanced Headers & DRM Card (`fragment_ns.xml` dropdown style) ──
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = d.screenPaddingH)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(scheme.surfaceContainerLow)
+                        .padding(horizontal = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(PlayzCardBg)
+                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp))
                         .padding(14.dp)
                 ) {
                     CollapsibleSection(

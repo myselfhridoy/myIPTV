@@ -16,11 +16,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
 
-/** Material 3 Tonal Select Field (Light & Dark Material You). */
+/** PlayZ TV Outlined Dropdown Card (`fragment_ns.xml` `#3A5BFE` focused border). */
 @Composable
 fun SelectField(
     label: String,
@@ -28,14 +34,14 @@ fun SelectField(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scheme = MaterialTheme.colorScheme
-
     FocusSurface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        containerColor = scheme.surfaceContainerHigh,
-        focusedContainerColor = scheme.secondaryContainer,
+        shape = RoundedCornerShape(10.dp),
+        containerColor = PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = PlayzPrimary.copy(alpha = 0.65f),
+        ringColor = PlayzPrimary,
         focusScale = 1.0f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
@@ -43,20 +49,19 @@ fun SelectField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
-                    color = if (focused) scheme.onSecondaryContainer.copy(alpha = 0.8f)
-                    else scheme.onSurfaceVariant,
+                    color = if (focused) Color.White.copy(alpha = 0.85f) else PlayzTextSecondary,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1
                 )
                 Text(
                     text = value,
-                    color = if (focused) scheme.onSecondaryContainer else scheme.onSurface,
+                    color = PlayzTextPrimary,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -67,7 +72,7 @@ fun SelectField(
             Icon(
                 imageVector = Icons.Default.ArrowDropDown,
                 contentDescription = null,
-                tint = if (focused) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                tint = if (focused) Color.White else PlayzTextSecondary,
                 modifier = Modifier.size(20.dp)
             )
         }

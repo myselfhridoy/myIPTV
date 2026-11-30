@@ -1,6 +1,7 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,17 +24,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
+import com.streambd.iptv.ui.theme.PlayzWhite
 
 /**
- * Material 3 Expressive Bento Category Card:
- *  • Harmonious rotating M3 tonal container accents (primary / secondary / tertiary)
- *  • Expressive squircle logo container + bold editorial title + channel count subtitle
- *  • Zero fake glass borders or neon glows — works effortlessly in Light & Dark Material You!
+ * PlayZ TV Category Tile (`item_category.xml` style):
+ *  • `#121A27` midnight card, `12.dp` corners, `1.dp` `#33FFFFFF` border (`#3A5BFE` on focus)
+ *  • Clean circular white logo badge (`#FFFFFF`) or Royal Blue monogram badge + channel count
  */
 @Composable
 fun CategoryTile(
@@ -45,31 +54,19 @@ fun CategoryTile(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
     val isTv = LocalDeviceProfile.current.isTv
-    val cardShape = RoundedCornerShape(24.dp)
-
-    // Harmonious M3 tonal family per category name (deterministic, vibrant, Material You native!)
-    val bucket = (name.hashCode() and 0x7fffffff) % 3
-    val badgeBg = when (bucket) {
-        0 -> scheme.primaryContainer
-        1 -> scheme.secondaryContainer
-        else -> scheme.tertiaryContainer
-    }
-    val badgeFg = when (bucket) {
-        0 -> scheme.onPrimaryContainer
-        1 -> scheme.onSecondaryContainer
-        else -> scheme.onTertiaryContainer
-    }
+    val cardShape = RoundedCornerShape(12.dp)
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(if (isTv) 144.dp else 132.dp),
+            .height(if (isTv) 132.dp else 118.dp),
         shape = cardShape,
-        containerColor = scheme.surfaceContainerLow,
-        focusedContainerColor = scheme.surfaceContainerHigh,
+        containerColor = PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = PlayzCardStroke,
+        ringColor = PlayzPrimary,
         focusRequester = focusRequester,
         onFocused = onFocused,
         contentAlignment = Alignment.TopStart,
@@ -78,7 +75,7 @@ fun CategoryTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -88,9 +85,10 @@ fun CategoryTile(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(if (isTv) 54.dp else 48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(badgeBg),
+                        .size(if (isTv) 50.dp else 44.dp)
+                        .clip(CircleShape)
+                        .background(if (!logoUrl.isNullOrBlank()) PlayzWhite else PlayzTabActiveGlow)
+                        .border(1.dp, PlayzCardStroke, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     if (!logoUrl.isNullOrBlank()) {
@@ -100,14 +98,15 @@ fun CategoryTile(
                             contentScale = ContentScale.Fit,
                             describe = false,
                             sizeHint = ImageSizeHint.Icon,
+                            fallbackColor = Color(0xFF121A27),
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(8.dp)
+                                .padding(7.dp)
                         )
                     } else {
                         Text(
                             text = name.take(2).uppercase(),
-                            color = badgeFg,
+                            color = PlayzPrimary,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -116,16 +115,16 @@ fun CategoryTile(
 
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
-                        .background(scheme.surfaceContainerHigh),
+                        .background(PlayzToolbar),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        tint = PlayzTextSecondary,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -133,8 +132,8 @@ fun CategoryTile(
             Column {
                 Text(
                     text = name,
-                    color = scheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
+                    color = PlayzTextPrimary,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -143,8 +142,8 @@ fun CategoryTile(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = "$channelCount channels",
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium,
+                        color = PlayzTextSecondary,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1
                     )
                 }

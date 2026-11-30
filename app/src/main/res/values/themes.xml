@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Pure OLED Black Flixoo base with transparent edge-to-edge system bars. -->
+    <!-- PlayZ TV Midnight Navy Glass base with transparent edge-to-edge system bars. -->
     <style name="Theme.StreamBDPlayer" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:colorBackground">@color/window_background</item>

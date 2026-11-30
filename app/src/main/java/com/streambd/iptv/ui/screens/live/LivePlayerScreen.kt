@@ -840,6 +840,10 @@ fun LivePlayerScreen(
                             currentSourceUrl = url
                         }
                     },
+                    onRefresh = {
+                        failedSourceUrls = emptySet()
+                        playerViewModel.retryResolution(channel, currentSourceUrl)
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()

@@ -2,6 +2,7 @@ package com.streambd.iptv.ui.screens.main
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -54,17 +56,23 @@ import com.streambd.iptv.ui.components.AppNavigationRail
 import com.streambd.iptv.ui.navigation.AppMenuItem
 import com.streambd.iptv.ui.navigation.MainTab
 import com.streambd.iptv.ui.navigation.MenuSection
-import com.streambd.iptv.ui.theme.FlixooBlack
-import com.streambd.iptv.ui.theme.FlixooDivider
-import com.streambd.iptv.ui.theme.FlixooPrimary
-import com.streambd.iptv.ui.theme.FlixooRed
-import com.streambd.iptv.ui.theme.FlixooSurface
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzBgBottom
+import com.streambd.iptv.ui.theme.PlayzBottomScrimBrush
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzLiveRed
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 import kotlinx.coroutines.launch
 
 /**
- * Flixoo Pure Dark Mobile & Tablet Shell.
- * Phones dock the Flixoo `#222222` expanding-pill bottom bar cleanly below content
- * (zero overlap); tablets/landscape render the left Flixoo Navigation Rail.
+ * Exact PlayZ TV Mobile & Tablet Shell (`activity_main.xml`):
+ *  • Midnight glass vertical gradient canvas (`bg_app_glass.xml`)
+ *  • Phones float PlayZ TV's `#1E2638` pill bottom nav over the `bottom_blur_back` fade scrim
+ *  • Tablets & landscape phones render PlayZ TV's left Navigation Rail
  */
 @Composable
 fun MobileShell(
@@ -95,7 +103,7 @@ fun MobileShell(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
-        scrimColor = Color.Black.copy(alpha = 0.65f),
+        scrimColor = Color.Black.copy(alpha = 0.62f),
         drawerContent = {
             MobileDrawerSheet(
                 items = drawerItems,
@@ -115,7 +123,7 @@ fun MobileShell(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(FlixooBlack)
+                    .background(PlayzAppGlassBrush)
             ) {
                 AppNavigationRail(
                     selected = selectedTab,
@@ -132,22 +140,28 @@ fun MobileShell(
                 }
             }
         } else {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(FlixooBlack)
+                    .background(PlayzAppGlassBrush)
             ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     content(openMenu)
                 }
 
+                // Exact `bottom_blur_back.xml` scrim fading smoothly behind the floating pill bar
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(98.dp)
+                        .background(PlayzBottomScrimBrush)
+                )
+
                 AppBottomBar(
                     selected = selectedTab,
-                    onSelected = onTabSelected
+                    onSelected = onTabSelected,
+                    modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
         }
@@ -161,15 +175,17 @@ private fun MobileDrawerSheet(
     onItemClick: (AppMenuItem) -> Unit,
     onLogoSecretTap: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val grouped = remember(items) { items.groupBy { it.section } }
-
     var secretClicks by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
 
+    val cardGrad = remember {
+        Brush.linearGradient(listOf(Color(0xFF2D1D64), Color(0xFF1E4D9B)))
+    }
+
     ModalDrawerSheet(
-        drawerContainerColor = Color(0xFF0D0D0D),
-        drawerContentColor = Color.White,
+        drawerContainerColor = PlayzBgBottom,
+        drawerContentColor = PlayzTextPrimary,
         drawerShape = RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp),
         modifier = Modifier.width(292.dp)
     ) {
@@ -179,14 +195,15 @@ private fun MobileDrawerSheet(
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 14.dp, vertical = 14.dp)
         ) {
-            // Flixoo Brand Header
+            // PlayZ TV Gradient Brand Card (`bg_gradient_card.xml`)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(FlixooSurface)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(cardGrad)
+                    .border(1.dp, PlayzCardStroke, RoundedCornerShape(14.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -205,14 +222,15 @@ private fun MobileDrawerSheet(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(FlixooPrimary),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(PlayzToolbar)
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = PlayzPrimary,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -223,24 +241,23 @@ private fun MobileDrawerSheet(
                             withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
                                 append("Stream")
                             }
-                            withStyle(SpanStyle(color = FlixooPrimary, fontWeight = FontWeight.ExtraBold)) {
+                            withStyle(SpanStyle(color = Color(0xFF8AB4FF), fontWeight = FontWeight.ExtraBold)) {
                                 append("BD")
                             }
                         },
-                        fontSize = 20.sp,
-                        letterSpacing = (-0.4).sp
+                        fontSize = 20.sp
                     )
                     Text(
-                        text = "v${BuildConfig.VERSION_NAME} · OTT Player",
-                        color = scheme.onSurfaceVariant,
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        color = Color.White.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
 
             Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = FlixooDivider, thickness = 0.8.dp)
-            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = PlayzCardStroke, thickness = 0.8.dp)
+            Spacer(Modifier.height(10.dp))
 
             MenuSection.entries.forEach { section ->
                 val sectionItems = grouped[section].orEmpty()
@@ -248,40 +265,43 @@ private fun MobileDrawerSheet(
 
                 Text(
                     text = section.name.uppercase(),
-                    color = scheme.onSurfaceVariant,
+                    color = PlayzTextSecondary,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
-                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+                    modifier = Modifier.padding(start = 6.dp, top = 8.dp, bottom = 6.dp)
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     sectionItems.forEach { item ->
                         val isDanger = item.danger
-                        val fgColor = if (isDanger) FlixooRed else Color.White
-                        val iconBg = if (isDanger) FlixooRed.copy(alpha = 0.16f)
-                        else Color.White.copy(alpha = 0.08f)
+                        val fgColor = if (isDanger) PlayzLiveRed else PlayzTextPrimary
+                        val rowShape = RoundedCornerShape(12.dp)
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(FlixooSurface)
+                                .clip(rowShape)
+                                .background(PlayzCardBg)
+                                .border(1.dp, PlayzCardStroke, rowShape)
                                 .clickable { onItemClick(item) }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                .padding(horizontal = 12.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(iconBg),
+                                    .background(
+                                        if (isDanger) PlayzLiveRed.copy(alpha = 0.16f)
+                                        else PlayzPrimary.copy(alpha = 0.16f)
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = null,
-                                    tint = if (isDanger) FlixooRed else FlixooPrimary,
+                                    tint = if (isDanger) PlayzLiveRed else PlayzPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -289,7 +309,7 @@ private fun MobileDrawerSheet(
                             Text(
                                 text = labelOf(item),
                                 color = fgColor,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f)
                             )

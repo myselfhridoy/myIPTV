@@ -21,9 +21,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,29 +43,32 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.streambd.iptv.ui.components.EqualizerBars
 import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.LiveBadge
 import com.streambd.iptv.ui.components.RemoteImage
-import com.streambd.iptv.ui.theme.FlixooBar
-import com.streambd.iptv.ui.theme.FlixooBlack
-import com.streambd.iptv.ui.theme.FlixooDivider
-import com.streambd.iptv.ui.theme.FlixooGlass16
-import com.streambd.iptv.ui.theme.FlixooGlass20
-import com.streambd.iptv.ui.theme.FlixooPrimary
-import com.streambd.iptv.ui.theme.FlixooSurface
-import com.streambd.iptv.ui.theme.FlixooWhiteCard
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
+import com.streambd.iptv.ui.theme.PlayzWhite
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 
 /**
- * Exact Flixoo `LiveTvPlayerScreen` Below-Video Pane (`live_tv_player_screen.dart`):
- *  • Pure `#000000` canvas
- *  • Flixoo `● LIVE` (`#D50055`) badge + compact Quality pill (ZERO duplicate Fullscreen!)
- *  • Bold white channel name + crisp `#FFFFFF` mini logo tile
- *  • Signature Flixoo **Inline Horizontal Server Pills** (`#D50055` active / `white 20%` inactive)
- *    so users can switch servers in ONE TAP without opening any popup!
- *  • Crisp white-logo channel switcher list below with `#D50055` active accent
+ * Exact PlayZ TV Portrait Player Below-Video Pane (`activity_player.xml` + `item_link.xml` + `refresh_button_back.xml`):
+ *  • Midnight Navy Glass canvas (`PlayzAppGlassBrush`)
+ *  • Signature PlayZ TV Server Bar right below video:
+ *      - Circular Refresh button (`#121A27` + `#33FFFFFF` stroke)
+ *      - Horizontal `7.dp` PlayZ Server Chips (`✓ Server` with `1.5.dp` `#3A5BFE` active stroke!)
+ *  • Compact Now-Playing bordered card (`CircleShape` white channel logo + title + Live badge + Quality button;
+ *    ZERO duplicate Fullscreen or Sources buttons!)
+ *  • Scrollable PlayZ Midnight bordered channels/events list below
  */
 @Composable
 fun PortraitListPane(
@@ -79,7 +85,8 @@ fun PortraitListPane(
     @Suppress("UNUSED_PARAMETER") onFullscreen: (() -> Unit)? = null,
     sources: Map<String, String> = emptyMap(),
     currentSourceUrl: String? = null,
-    onSelectSource: ((String) -> Unit)? = null
+    onSelectSource: ((String) -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null
 ) {
     val currentIndex = remember(currentKey, entries) {
         entries.indexOfFirst { it.key == currentKey }
@@ -96,197 +103,237 @@ fun PortraitListPane(
 
     Column(
         modifier = modifier
-            .background(FlixooBlack)
+            .background(PlayzAppGlassBrush)
             .navigationBarsPadding()
     ) {
-        // 1. Exact Flixoo Live Info + Inline Server Chips Block
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            // Top badge row: `● LIVE` on left + compact `Quality` pill on right
+        // 1. Exact PlayZ TV Server Chip Strip + Oval Refresh Button (`activity_player.xml`)
+        if (sourceList.isNotEmpty() || onRefresh != null || (hasSources && onOpenSources != null)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PlayzToolbar.copy(alpha = 0.65f))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (current?.live != false) {
-                    LiveBadge()
+                if (onRefresh != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(PlayzCardBg)
+                            .border(1.dp, PlayzCardStroke, CircleShape)
+                            .clickable(onClick = onRefresh),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = "Reload stream",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Spacer(Modifier.width(8.dp))
-                }
-                val sub = current?.subtitle ?: fallbackSubtitle
-                if (!sub.isNullOrBlank()) {
-                    Text(
-                        text = sub,
-                        color = Color.White.copy(alpha = 0.56f),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                } else {
-                    Spacer(Modifier.weight(1f))
                 }
 
-                if (onOpenTracks != null) {
-                    Spacer(Modifier.width(8.dp))
+                if (sourceList.isNotEmpty() && onSelectSource != null) {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(sourceList, key = { "${it.key}|${it.value}" }) { (label, url) ->
+                            val isActive = url == currentSourceUrl
+                            Row(
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(if (isActive) PlayzTabActiveGlow else PlayzCardBg)
+                                    .border(
+                                        width = if (isActive) 1.5.dp else 1.dp,
+                                        color = if (isActive) PlayzPrimary else PlayzCardStroke,
+                                        shape = RoundedCornerShape(7.dp)
+                                    )
+                                    .clickable { onSelectSource(url) }
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (isActive) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                }
+                                Text(
+                                    text = label,
+                                    color = PlayzTextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                } else if (hasSources && onOpenSources != null) {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(FlixooGlass16)
-                            .clickable(onClick = onOpenTracks)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(PlayzTabActiveGlow)
+                            .border(1.5.dp, PlayzPrimary, RoundedCornerShape(7.dp))
+                            .clickable(onClick = onOpenSources)
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Tune,
+                            imageVector = Icons.Filled.Dns,
                             contentDescription = null,
                             tint = Color.White,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Quality",
+                            text = "Switch Server",
                             color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
+            HorizontalDivider(color = PlayzCardStroke, thickness = 0.7.dp)
+        }
 
-            Spacer(Modifier.height(12.dp))
-
-            // Channel logo + Bold Title
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val logoUrl = current?.imageUrl
-                if (!logoUrl.isNullOrBlank()) {
-                    Box(
+        // 2. PlayZ Now-Playing Info Banner Card (`item_details_container`)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(PlayzCardBg)
+                .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val logoUrl = current?.imageUrl
+            if (!logoUrl.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(PlayzWhite)
+                        .border(1.dp, PlayzCardStroke, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    RemoteImage(
+                        url = logoUrl,
+                        label = current.title,
+                        contentScale = ContentScale.Fit,
+                        sizeHint = ImageSizeHint.Logo,
+                        describe = false,
+                        fallbackColor = Color(0xFF121A27),
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(FlixooWhiteCard),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        RemoteImage(
-                            url = logoUrl,
-                            label = current.title,
-                            contentScale = ContentScale.Fit,
-                            sizeHint = ImageSizeHint.Logo,
-                            describe = false,
-                            fallbackColor = Color(0xFF1F1F24),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(5.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
+                            .fillMaxSize()
+                            .padding(5.dp)
+                    )
                 }
+                Spacer(Modifier.width(10.dp))
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = current?.title ?: fallbackTitle,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    color = PlayzTextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
-
-            // Exact Flixoo Inline Horizontal Server Switcher Chips
-            if (sourceList.isNotEmpty() && onSelectSource != null) {
-                Spacer(Modifier.height(14.dp))
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(sourceList, key = { "${it.key}|${it.value}" }) { (label, url) ->
-                        val isActive = url == currentSourceUrl
-                        Box(
-                            modifier = Modifier
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (isActive) FlixooPrimary else FlixooGlass20)
-                                .clickable { onSelectSource(url) }
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            } else if (hasSources && onOpenSources != null) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(3.dp))
                 Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(FlixooPrimary)
-                        .clickable(onClick = onOpenSources)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    if (current?.live != false) {
+                        LiveBadge()
+                    }
+                    val sub = current?.subtitle ?: fallbackSubtitle
+                    if (!sub.isNullOrBlank()) {
+                        Text(
+                            text = sub,
+                            color = PlayzTextSecondary,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            if (onOpenTracks != null) {
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(PlayzToolbar)
+                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(8.dp))
+                        .clickable(onClick = onOpenTracks)
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Icon(
-                        imageVector = Icons.Filled.Dns,
+                        imageVector = Icons.Filled.Tune,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                     Text(
-                        text = "Switch Source",
+                        text = "Quality",
                         color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
         }
 
-        HorizontalDivider(
-            color = FlixooDivider,
-            thickness = 0.8.dp,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
-
-        // 2. Channel List Header
+        // 3. Playlist / Related Channels Section Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = heading,
-                color = Color.White,
+                color = PlayzTextPrimary,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "${entries.size} channels",
-                color = FlixooPrimary,
+                color = PlayzPrimary,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
         }
 
-        // 3. Flixoo Related / Playlist Channels List
+        // 4. PlayZ Bordered Channel List
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             itemsIndexed(
                 items = entries,
                 key = { idx, e -> "$idx|${e.key}" }
             ) { _, entry ->
-                FlixooPortraitChannelRow(
+                PlayzPortraitChannelRow(
                     entry = entry,
                     isCurrent = entry.key == currentKey,
                     onClick = { onSelect(entry) }
@@ -297,24 +344,21 @@ fun PortraitListPane(
 }
 
 @Composable
-private fun FlixooPortraitChannelRow(
+private fun PlayzPortraitChannelRow(
     entry: PlayerListEntry,
     isCurrent: Boolean,
     onClick: () -> Unit
 ) {
-    val rowShape = RoundedCornerShape(8.dp)
+    val rowShape = RoundedCornerShape(10.dp)
 
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (isCurrent) Modifier.border(1.dp, FlixooPrimary, rowShape)
-                else Modifier
-            ),
+        modifier = Modifier.fillMaxWidth(),
         shape = rowShape,
-        containerColor = if (isCurrent) FlixooPrimary.copy(alpha = 0.14f) else FlixooSurface,
-        focusedContainerColor = FlixooBar,
+        containerColor = if (isCurrent) PlayzTabActiveGlow else PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = if (isCurrent) PlayzPrimary else PlayzCardStroke,
+        ringColor = PlayzPrimary,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
@@ -324,12 +368,12 @@ private fun FlixooPortraitChannelRow(
                 .padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Crisp white Flixoo channel tile
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(FlixooWhiteCard),
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(PlayzWhite)
+                    .border(1.dp, PlayzCardStroke, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 RemoteImage(
@@ -338,7 +382,7 @@ private fun FlixooPortraitChannelRow(
                     contentScale = ContentScale.Fit,
                     sizeHint = ImageSizeHint.Logo,
                     describe = false,
-                    fallbackColor = Color(0xFF1F1F24),
+                    fallbackColor = Color(0xFF121A27),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(5.dp)
@@ -350,7 +394,7 @@ private fun FlixooPortraitChannelRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = entry.title,
-                    color = Color.White,
+                    color = PlayzTextPrimary,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
@@ -360,7 +404,7 @@ private fun FlixooPortraitChannelRow(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = entry.subtitle,
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = PlayzTextSecondary,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -371,7 +415,7 @@ private fun FlixooPortraitChannelRow(
             Spacer(Modifier.width(8.dp))
 
             if (isCurrent) {
-                EqualizerBars(color = FlixooPrimary)
+                EqualizerBars(color = PlayzPrimary)
             } else if (entry.live) {
                 LiveBadge()
             }

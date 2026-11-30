@@ -3,6 +3,7 @@ package com.streambd.iptv.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -13,10 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,15 +31,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.FlixooBlack
-import com.streambd.iptv.ui.theme.FlixooDivider
-import com.streambd.iptv.ui.theme.FlixooGlass20
-import com.streambd.iptv.ui.theme.FlixooPrimary
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /**
- * Exact Flixoo `HomeTitleContent` Section Header:
- * Bold white title on left + `#D50055` magenta `"View All"` link on right.
+ * PlayZ TV Section Header (white title on left + `#3A5BFE` Royal Blue action on right).
  */
 @Composable
 fun SectionHeader(
@@ -57,7 +58,7 @@ fun SectionHeader(
     ) {
         Text(
             text = title,
-            color = Color.White,
+            color = PlayzTextPrimary,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -70,7 +71,7 @@ fun SectionHeader(
             Spacer(Modifier.width(d.spaceSm))
             Text(
                 text = actionLabel,
-                color = FlixooPrimary,
+                color = PlayzPrimary,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
@@ -83,9 +84,8 @@ fun SectionHeader(
 }
 
 /**
- * Exact Flixoo Top App Bar (`tv_channels_view_all_screen.dart`):
- *  • Pure `#000000` background + subtle bottom hairline divider
- *  • Flixoo translucent pill back/title badge (`white 20%`, full pill radius)
+ * Exact PlayZ TV Top Toolbar (`activity_main.xml` MaterialToolbar):
+ *  • Flat `#1E2638` (`toolbar_color`) bar with crisp `20sp` white title & white action icons
  */
 @Composable
 fun AppTopBar(
@@ -98,109 +98,67 @@ fun AppTopBar(
 ) {
     val d = AppTheme.dimens
 
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(FlixooBlack)
+            .background(PlayzToolbar)
             .statusBarsPadding()
+            .heightIn(min = d.topBarHeight)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = d.topBarHeight)
-                .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            when {
-                leading != null -> {
-                    leading()
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = title,
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(
-                                text = subtitle,
-                                color = Color.White.copy(alpha = 0.56f),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-                onBack != null -> {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(100.dp))
-                            .background(FlixooGlass20)
-                            .clickable(onClick = onBack)
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = title,
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                }
-                else -> {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = title,
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(
-                                text = subtitle,
-                                color = Color.White.copy(alpha = 0.56f),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
+        when {
+            leading != null -> {
+                leading()
+                Spacer(Modifier.width(8.dp))
             }
+            onBack != null -> {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+        }
 
-            if (actions != null) {
-                Spacer(Modifier.width(10.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    content = actions
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    color = PlayzTextSecondary,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        HorizontalDivider(
-            color = FlixooDivider,
-            thickness = 0.8.dp,
-            modifier = Modifier.padding(horizontal = d.screenPaddingH)
-        )
+
+        if (actions != null) {
+            Spacer(Modifier.width(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                content = actions
+            )
+        }
     }
 }

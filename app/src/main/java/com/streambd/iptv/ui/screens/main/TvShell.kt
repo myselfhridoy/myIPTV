@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,14 +52,22 @@ import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.navigation.AppMenuItem
 import com.streambd.iptv.ui.navigation.MainTab
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzLiveRed
+import com.streambd.iptv.ui.theme.PlayzNavBorder
+import com.streambd.iptv.ui.theme.PlayzNavInactive
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 
 private val RailCollapsedWidth = 76.dp
 private val RailExpandedWidth = 236.dp
 
 /**
- * Material 3 Expressive Collapsible Navigation Rail for Android TV.
- * Zero glass borders — clean tonal `surfaceContainerLow` rail that expands
- * over content on focus without triggering content relayout.
+ * PlayZ TV Midnight Navy Glass Collapsible Navigation Rail for Android TV.
  */
 @Composable
 fun TvShell(
@@ -68,7 +77,6 @@ fun TvShell(
     onExitRequested: () -> Unit,
     content: @Composable (openMenu: () -> Unit) -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     val reduceMotion = LocalDeviceProfile.current.reduceMotion
 
     var railFocused by remember { mutableStateOf(false) }
@@ -110,7 +118,7 @@ fun TvShell(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(scheme.background)
+            .background(PlayzAppGlassBrush)
     ) {
         Box(
             modifier = Modifier
@@ -125,12 +133,12 @@ fun TvShell(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.48f))
+                    .background(Color.Black.copy(alpha = 0.52f))
                     .zIndex(1f)
             )
         }
 
-        val railShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+        val railShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -138,7 +146,8 @@ fun TvShell(
                 .fillMaxHeight()
                 .zIndex(2f)
                 .clip(railShape)
-                .background(scheme.surfaceContainerLow)
+                .background(PlayzToolbar)
+                .border(1.dp, PlayzNavBorder, railShape)
                 .onFocusChanged { state -> railFocused = state.hasFocus }
                 .padding(horizontal = 10.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -153,13 +162,13 @@ fun TvShell(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(scheme.primaryContainer),
+                        .background(PlayzPrimary),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.LiveTv,
                         contentDescription = "StreamBD",
-                        tint = scheme.onPrimaryContainer,
+                        tint = Color.White,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -168,7 +177,7 @@ fun TvShell(
                     Column {
                         Text(
                             text = "StreamBD",
-                            color = scheme.onSurface,
+                            color = PlayzTextPrimary,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -176,7 +185,7 @@ fun TvShell(
                         )
                         Text(
                             text = "v${BuildConfig.VERSION_NAME}",
-                            color = scheme.onSurfaceVariant,
+                            color = PlayzTextSecondary,
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1
                         )
@@ -208,7 +217,7 @@ fun TvShell(
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider(
                     thickness = 1.dp,
-                    color = scheme.outlineVariant.copy(alpha = 0.5f),
+                    color = PlayzCardStroke,
                     modifier = Modifier.padding(horizontal = 6.dp)
                 )
                 Spacer(Modifier.height(8.dp))
@@ -239,16 +248,14 @@ private fun TvRailItem(
     focusRequester: FocusRequester?,
     onClick: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
-
     FocusSurface(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp),
         shape = RoundedCornerShape(24.dp),
-        containerColor = if (selected) scheme.secondaryContainer else Color.Transparent,
-        focusedContainerColor = if (danger) scheme.error else scheme.primary,
+        containerColor = if (selected) PlayzTabActiveGlow else Color.Transparent,
+        focusedContainerColor = if (danger) PlayzLiveRed else PlayzPrimary,
         showRing = false,
         focusScale = 1.0f,
         focusRequester = focusRequester,
@@ -256,11 +263,10 @@ private fun TvRailItem(
         propagateMinConstraints = true
     ) { focused ->
         val fg = when {
-            focused && danger -> scheme.onError
-            focused -> scheme.onPrimary
-            danger -> scheme.error
-            selected -> scheme.onSecondaryContainer
-            else -> scheme.onSurfaceVariant
+            focused -> Color.White
+            danger -> PlayzLiveRed
+            selected -> PlayzPrimary
+            else -> PlayzNavInactive
         }
 
         Row(
@@ -278,7 +284,7 @@ private fun TvRailItem(
                 Spacer(Modifier.width(14.dp))
                 Text(
                     text = label,
-                    color = fg,
+                    color = if (selected && !focused) PlayzTextPrimary else fg,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,

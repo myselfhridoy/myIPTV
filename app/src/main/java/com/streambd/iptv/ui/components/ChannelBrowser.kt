@@ -15,9 +15,9 @@ import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.AppTheme
 
 /**
- * Exact Flixoo 3-Column White Rounded Channel Grid (`tv_channels_view_all_screen.dart`):
- *  • Phone portrait: crisp 3-column grid (`crossAxisCount: 3`, `10.dp` spacing)
- *  • Tablet / Landscape / TV: adaptive multi-column white logo tiles with TV focus
+ * Exact PlayZ TV 3-Column Circular-Logo Channel Grid (`fragment_channel.xml` + `item_channel.xml`):
+ *  • Phone portrait: crisp 3-column midnight-bordered grid with white circular logo badges
+ *  • Tablet / Landscape / TV: adaptive multi-column cards with `#3A5BFE` focus ring
  */
 @Composable
 fun ChannelBrowser(
@@ -43,11 +43,11 @@ fun ChannelBrowser(
         contentPadding = PaddingValues(
             start = d.screenPaddingH,
             end = d.screenPaddingH,
-            top = 12.dp,
+            top = 10.dp,
             bottom = 32.dp
         ),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         itemsIndexed(
             items = channels,

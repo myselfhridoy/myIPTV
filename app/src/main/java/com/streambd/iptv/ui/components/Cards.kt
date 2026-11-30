@@ -1,6 +1,7 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,10 +39,15 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
-import com.streambd.iptv.ui.theme.FlixooAmber
-import com.streambd.iptv.ui.theme.FlixooPrimary
-import com.streambd.iptv.ui.theme.FlixooSurface
-import com.streambd.iptv.ui.theme.FlixooWhiteCard
+import com.streambd.iptv.ui.theme.PlayzAmber
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzLiveRed
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzWhite
 
 /**
  * Decode-size buckets for Coil so posters, logos and backdrops are never
@@ -50,16 +56,16 @@ import com.streambd.iptv.ui.theme.FlixooWhiteCard
 enum class ImageSizeHint { Auto, Icon, Logo, Poster, Backdrop }
 
 /**
- * Exact Flixoo `● LIVE` Badge (`live_tv_player_screen.dart`):
- * Compact `#D50055` rounded-4dp badge with a crisp `6.dp` white live dot + `"LIVE"`.
+ * Crisp PlayZ TV Live Indicator (`#F44336` broadcast dot + `"LIVE"`).
  */
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(FlixooPrimary)
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .clip(RoundedCornerShape(6.dp))
+            .background(PlayzLiveRed.copy(alpha = 0.16f))
+            .border(1.dp, PlayzLiveRed.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -67,31 +73,31 @@ fun LiveBadge(modifier: Modifier = Modifier) {
             modifier = Modifier
                 .size(6.dp)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(PlayzLiveRed)
         )
         Text(
-            text = "LIVE",
-            color = Color.White,
+            text = "Live",
+            color = PlayzLiveRed,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.6.sp,
             maxLines = 1
         )
     }
 }
 
-/** Crisp Flixoo Rating Badge (`★ 8.4`). */
+/** Crisp PlayZ TV Rating Badge (`★ 8.4`). */
 @Composable
 fun RatingBadge(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xCC000000))
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xCC0E1524))
+            .border(1.dp, PlayzCardStroke, RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(
             text = "★ $text",
-            color = FlixooAmber,
+            color = PlayzAmber,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -100,10 +106,12 @@ fun RatingBadge(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Exact Flixoo Live TV Channel Card (`FeaturedTvChannelsContentContainer`):
- *  • Pure `#FFFFFF` crisp white rounded square tile (`8.dp` radius) on `#000000` black
- *  • Makes every Bangladeshi & international TV channel logo ultra-clean and readable
- *  • Optional crisp 1-line white channel name underneath + `#D50055` TV focus ring
+ * Exact PlayZ TV Channel Card (`item_channel.xml`):
+ *  • Midnight-navy `#121A27` card (`10.dp` corners) with crisp `1.dp` `#33FFFFFF` border
+ *    (lights up in `#3A5BFE` on TV D-pad focus!)
+ *  • Signature PlayZ TV **68dp Circular White Logo Badge** (`CircleShape`, `#FFFFFF` fill +
+ *    thin `#33FFFFFF` circular ring) framing every TV logo uniformly
+ *  • Crisp centered 1-line white channel name underneath
  */
 @Composable
 fun ChannelCard(
@@ -118,76 +126,86 @@ fun ChannelCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val tileShape = RoundedCornerShape(8.dp)
+    val cardShape = RoundedCornerShape(10.dp)
 
-    Column(
+    FocusSurface(
+        onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier.semantics(mergeDescendants = true) {},
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        FocusSurface(
-            onClick = onClick,
-            onLongClick = onLongClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1.06f),
-            shape = tileShape,
-            containerColor = FlixooWhiteCard,
-            focusedContainerColor = FlixooWhiteCard,
-            ringColor = FlixooPrimary,
-            focusRequester = focusRequester,
-            onFocused = onFocused,
-            contentAlignment = Alignment.Center
-        ) { _ ->
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                RemoteImage(
-                    url = logoUrl,
-                    label = name,
-                    contentScale = ContentScale.Fit,
-                    describe = !showTitle,
-                    sizeHint = ImageSizeHint.Logo,
-                    fallbackColor = Color(0xFF1F1F24),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(11.dp)
-                )
-                if (isLive) {
-                    LiveBadge(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(5.dp)
-                    )
-                }
-            }
-        }
-
-        if (showTitle) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = name,
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+        shape = cardShape,
+        containerColor = PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = PlayzCardStroke,
+        ringColor = PlayzPrimary,
+        focusRequester = focusRequester,
+        onFocused = onFocused,
+        contentAlignment = Alignment.Center,
+        propagateMinConstraints = true
+    ) { _ ->
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 2.dp)
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    color = Color.White.copy(alpha = 0.52f),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                // Signature PlayZ TV Circular White Channel Logo Badge (item_channel.xml)
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp)
+                        .size(66.dp)
+                        .clip(CircleShape)
+                        .background(PlayzWhite)
+                        .border(1.dp, PlayzCardStroke, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    RemoteImage(
+                        url = logoUrl,
+                        label = name,
+                        contentScale = ContentScale.Fit,
+                        describe = !showTitle,
+                        sizeHint = ImageSizeHint.Logo,
+                        fallbackColor = Color(0xFF121A27),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(8.dp)
+                    )
+                }
+
+                if (showTitle) {
+                    Spacer(Modifier.height(7.dp))
+                    Text(
+                        text = name,
+                        color = PlayzTextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            color = PlayzTextSecondary,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            if (isLive) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(PlayzLiveRed)
                 )
             }
         }
@@ -195,9 +213,7 @@ fun ChannelCard(
 }
 
 /**
- * Exact Flixoo Movie / Series Poster Card (`MovieContentContainer`):
- *  • Sharp-modern `6.dp` corners (`2:3` poster aspect)
- *  • Top-right compact badge (`★ rating`) + crisp 1-line white title below
+ * PlayZ TV Midnight-Bordered Movie / Series Poster Card (`10.dp` corners + `1.dp` `#33FFFFFF` border).
  */
 @Composable
 fun PosterCard(
@@ -210,7 +226,7 @@ fun PosterCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val posterShape = RoundedCornerShape(6.dp)
+    val posterShape = RoundedCornerShape(10.dp)
 
     Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
         FocusSurface(
@@ -219,9 +235,10 @@ fun PosterCard(
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f),
             shape = posterShape,
-            containerColor = FlixooSurface,
-            focusedContainerColor = Color(0xFF222222),
-            ringColor = FlixooPrimary,
+            containerColor = PlayzCardBg,
+            focusedContainerColor = PlayzTabActiveGlow,
+            restingBorderColor = PlayzCardStroke,
+            ringColor = PlayzPrimary,
             focusRequester = focusRequester,
             onFocused = onFocused
         ) { _ ->
@@ -239,10 +256,10 @@ fun PosterCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(5.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(FlixooPrimary)
-                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(PlayzPrimary)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "★ $rating",
@@ -258,21 +275,21 @@ fun PosterCard(
         Spacer(Modifier.height(6.dp))
         Text(
             text = title,
-            color = Color.White,
+            color = PlayzTextPrimary,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 1.dp)
+            modifier = Modifier.padding(horizontal = 2.dp)
         )
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
-                color = Color.White.copy(alpha = 0.56f),
+                color = PlayzTextSecondary,
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 1.dp)
+                modifier = Modifier.padding(horizontal = 2.dp)
             )
         }
     }
@@ -315,7 +332,7 @@ fun RemoteImage(
                 .apply {
                     when (sizeHint) {
                         ImageSizeHint.Icon -> size(128, 128)
-                        ImageSizeHint.Logo -> if (lowEnd) size(240, 180) else size(320, 240)
+                        ImageSizeHint.Logo -> if (lowEnd) size(200, 200) else size(280, 280)
                         ImageSizeHint.Poster -> if (lowEnd) size(240, 360) else size(340, 510)
                         ImageSizeHint.Backdrop -> if (lowEnd) size(720, 405) else size(1080, 608)
                         ImageSizeHint.Auto -> {}

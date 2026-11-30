@@ -1,5 +1,6 @@
 package com.streambd.iptv.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -30,11 +31,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzSurface
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /**
- * Clean Cinema Crimson Dialog (`28.dp` `surfaceContainerHigh`).
- * Set [hasBody] = false for simple confirmation dialogs (e.g. Exit App) so
- * there is NEVER an empty divider gap between the subtitle and action buttons.
+ * Exact PlayZ TV Rounded Dialog (`rounded_dialog_bg.xml`):
+ *  • `#17212B` (`bg_surface`) container, `16.dp` corners, thin `1.dp` `#33FFFFFF` border
+ *  • Zero dead divider gaps when [hasBody] = false (e.g. Exit confirmation)
  */
 @Composable
 fun PremiumDialogScaffold(
@@ -48,8 +54,7 @@ fun PremiumDialogScaffold(
     actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val dialogShape = RoundedCornerShape(14.dp)
+    val dialogShape = RoundedCornerShape(16.dp)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -61,27 +66,27 @@ fun PremiumDialogScaffold(
                 .padding(horizontal = 20.dp, vertical = 24.dp)
                 .widthIn(max = maxWidth),
             shape = dialogShape,
-            color = scheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            shadowElevation = 12.dp
+            color = PlayzSurface,
+            border = BorderStroke(1.dp, PlayzCardStroke),
+            shadowElevation = 14.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = 24.dp,
-                            end = 14.dp,
-                            top = 20.dp,
-                            bottom = if (hasBody) 14.dp else 18.dp
+                            start = 20.dp,
+                            end = 12.dp,
+                            top = 18.dp,
+                            bottom = if (hasBody) 12.dp else 16.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = title,
-                            color = scheme.onSurface,
-                            style = MaterialTheme.typography.headlineSmall,
+                            color = PlayzTextPrimary,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -90,7 +95,7 @@ fun PremiumDialogScaffold(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = subtitle,
-                                color = scheme.onSurfaceVariant,
+                                color = PlayzTextSecondary,
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis
@@ -102,7 +107,7 @@ fun PremiumDialogScaffold(
                         icon = Icons.Default.Close,
                         contentDescription = "Close",
                         onClick = onDismiss,
-                        containerColor = scheme.surfaceContainerHighest,
+                        containerColor = PlayzToolbar,
                         size = 36.dp,
                         iconSize = 18.dp
                     )
@@ -110,8 +115,8 @@ fun PremiumDialogScaffold(
 
                 if (hasBody) {
                     HorizontalDivider(
-                        thickness = 1.dp,
-                        color = scheme.outlineVariant.copy(alpha = 0.55f)
+                        thickness = 0.8.dp,
+                        color = PlayzCardStroke
                     )
 
                     if (scrollContent) {
@@ -120,12 +125,14 @@ fun PremiumDialogScaffold(
                                 .fillMaxWidth()
                                 .heightIn(max = contentMaxHeight)
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
                             content = content
                         )
                     } else {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = contentMaxHeight),
                             content = content
                         )
                     }
@@ -134,25 +141,18 @@ fun PremiumDialogScaffold(
                 if (actions != null) {
                     if (hasBody) {
                         HorizontalDivider(
-                            thickness = 1.dp,
-                            color = scheme.outlineVariant.copy(alpha = 0.55f)
+                            thickness = 0.8.dp,
+                            color = PlayzCardStroke
                         )
                     }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(
-                                start = 20.dp,
-                                end = 20.dp,
-                                top = if (hasBody) 14.dp else 4.dp,
-                                bottom = 18.dp
-                            ),
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                         content = actions
                     )
-                } else if (hasBody) {
-                    Spacer(Modifier.height(10.dp))
                 }
             }
         }

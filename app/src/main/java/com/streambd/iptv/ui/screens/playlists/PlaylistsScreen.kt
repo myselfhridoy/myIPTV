@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -71,6 +73,14 @@ import com.streambd.iptv.ui.components.headersToEntries
 import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.components.rememberIsTv
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzLiveRed
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.viewmodels.PlaylistViewModel
 import com.streambd.iptv.utils.PlaylistSpec
 import java.net.URLEncoder
@@ -86,7 +96,6 @@ fun PlaylistsScreen(
     var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
 
     val d = AppTheme.dimens
-    val scheme = MaterialTheme.colorScheme
 
     val openAddDialog = {
         playlistToEdit = null
@@ -96,7 +105,7 @@ fun PlaylistsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(scheme.background)
+            .background(PlayzAppGlassBrush)
     ) {
         AppTopBar(
             title = "Playlists",
@@ -105,8 +114,8 @@ fun PlaylistsScreen(
             M3TonalIconButton(
                 icon = Icons.Filled.Add,
                 contentDescription = "Add playlist",
-                containerColor = scheme.primaryContainer,
-                contentColor = scheme.onPrimaryContainer,
+                containerColor = PlayzPrimary,
+                contentColor = Color.White,
                 onClick = openAddDialog
             )
         }
@@ -125,10 +134,10 @@ fun PlaylistsScreen(
                 contentPadding = PaddingValues(
                     start = d.screenPaddingH,
                     end = d.screenPaddingH,
-                    top = d.spaceSm,
+                    top = 10.dp,
                     bottom = 32.dp
                 ),
-                horizontalArrangement = Arrangement.spacedBy(d.gridGap),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxSize()
@@ -180,6 +189,7 @@ fun PlaylistsScreen(
             title = "Delete playlist",
             subtitle = "“${target.title}” will be removed from this device.",
             onDismiss = { playlistToDelete = null },
+            hasBody = false,
             actions = {
                 PremiumButton("Cancel", { playlistToDelete = null })
                 PremiumButton(
@@ -191,7 +201,7 @@ fun PlaylistsScreen(
                     primary = true
                 )
             }
-        ) {}
+        )
     }
 }
 
@@ -203,7 +213,6 @@ fun PlaylistCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scheme = MaterialTheme.colorScheme
     val spec = remember(playlist.url) { PlaylistSpec.parse(playlist.url.orEmpty()) }
     val subtitle = when {
         spec.isLocal -> "Local file"
@@ -215,37 +224,40 @@ fun PlaylistCard(
     FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        containerColor = scheme.surfaceContainerLow,
-        focusedContainerColor = scheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(12.dp),
+        containerColor = PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = PlayzCardStroke,
+        ringColor = PlayzPrimary,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
         Row(
-            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(scheme.primaryContainer),
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(PlayzTabActiveGlow)
+                    .border(1.dp, PlayzPrimary.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlaylistPlay,
                     contentDescription = null,
-                    tint = scheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp)
+                    tint = PlayzPrimary,
+                    modifier = Modifier.size(24.dp)
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = playlist.title,
-                    color = scheme.onSurface,
+                    color = PlayzTextPrimary,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -254,7 +266,7 @@ fun PlaylistCard(
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        color = scheme.onSurfaceVariant,
+                        color = PlayzTextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -266,13 +278,13 @@ fun PlaylistCard(
                 icon = Icons.Filled.Edit,
                 contentDescription = "Edit ${playlist.title}",
                 onClick = onEdit,
-                tint = scheme.onSurfaceVariant
+                tint = PlayzTextSecondary
             )
             AppIconButton(
                 icon = Icons.Filled.Delete,
                 contentDescription = "Delete ${playlist.title}",
                 onClick = onDelete,
-                tint = scheme.error
+                tint = PlayzLiveRed
             )
         }
     }
@@ -409,26 +421,26 @@ private fun LocalFileRow(
     onClear: () -> Unit,
     showChange: Boolean
 ) {
-    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerLow)
+            .clip(RoundedCornerShape(10.dp))
+            .background(PlayzCardBg)
+            .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
             .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = Icons.Filled.InsertDriveFile,
             contentDescription = null,
-            tint = scheme.primary,
+            tint = PlayzPrimary,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,
-                color = scheme.onSurface,
+                color = PlayzTextPrimary,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -436,7 +448,7 @@ private fun LocalFileRow(
             )
             Text(
                 text = "Local file",
-                color = scheme.onSurfaceVariant,
+                color = PlayzTextSecondary,
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -452,7 +464,7 @@ private fun LocalFileRow(
             icon = Icons.Default.Close,
             contentDescription = "Remove file",
             onClick = onClear,
-            tint = scheme.onSurfaceVariant,
+            tint = PlayzTextSecondary,
             modifier = Modifier.size(40.dp)
         )
     }

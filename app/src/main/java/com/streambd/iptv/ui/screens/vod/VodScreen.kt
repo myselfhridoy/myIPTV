@@ -3,6 +3,7 @@ package com.streambd.iptv.ui.screens.vod
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
@@ -61,12 +62,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,9 +85,15 @@ import com.streambd.iptv.ui.components.SectionHeader
 import com.streambd.iptv.ui.components.ShimmerBox
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
-import com.streambd.iptv.ui.theme.FlixooBlack
-import com.streambd.iptv.ui.theme.FlixooGlass20
-import com.streambd.iptv.ui.theme.FlixooPrimary
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzBgBottom
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -106,12 +109,10 @@ private fun TmdbMedia.ratingText(): String? =
     vote_average?.takeIf { it > 0 }?.let { String.format(Locale.US, "%.1f", it) }
 
 /**
- * Exact Flixoo Pure Dark Home / Media Screen (`home_screen.dart` + `HomeSlider`):
- *  • Full-bleed edge-to-edge Hero Slider with floating top bar, `#D50055` expanding pill dots,
- *    centered bold white movie title, and signature circular `#D50055` Play CTA
- *  • `Explore by Genre` + Flixoo `6.dp` horizontal filter pills
- *  • Horizontal poster shelves with `#D50055` `View All` opening a 3-column Flixoo grid
- *  • Clean Flixoo inline search overlay + full Android TV D-pad support
+ * PlayZ TV Midnight Navy Cinema / VOD Screen:
+ *  • Flat `#1E2638` PlayZ Toolbar + Midnight Glass gradient canvas (`PlayzAppGlassBrush`)
+ *  • Featured Backdrop Carousel Card with `#3A5BFE` indicator pills & Royal Blue Play CTA
+ *  • PlayZ Outlined Genre Pills (`CustomChipStyle`) + Bordered Poster Shelves (`#3A5BFE` View All)
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -241,7 +242,7 @@ fun VodScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(FlixooBlack)
+            .background(PlayzAppGlassBrush)
     ) {
         when {
             searchOpen -> {
@@ -249,15 +250,15 @@ fun VodScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(PlayzToolbar)
                             .statusBarsPadding()
-                            .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(FlixooGlass20)
                                 .clickable { clearSearch() },
                             contentAlignment = Alignment.Center
                         ) {
@@ -265,10 +266,10 @@ fun VodScreen(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Close search",
                                 tint = Color.White,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                         Box(modifier = Modifier.weight(1f)) {
                             AppSearchField(
                                 query = searchQuery,
@@ -313,7 +314,6 @@ fun VodScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(FlixooGlass20)
                                 .clickable { searchOpen = true },
                             contentAlignment = Alignment.Center
                         ) {
@@ -321,7 +321,7 @@ fun VodScreen(
                                 imageVector = Icons.Filled.Search,
                                 contentDescription = "Search",
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
@@ -333,11 +333,13 @@ fun VodScreen(
                         columns = columns,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            horizontal = d.screenPaddingH,
-                            vertical = 12.dp
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 12.dp,
+                            bottom = d.bottomBarClearance
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         gridItemsIndexed(
                             items = activeViewAllRow.list,
@@ -357,95 +359,64 @@ fun VodScreen(
             showInitialSkeleton -> VodSkeleton(isMobilePortrait = isMobilePortrait, cardWidth = cardWidth)
 
             !isTV -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = d.bottomBarClearance)
-                ) {
-                    // 1. Exact Flixoo Full-Bleed Edge-to-Edge Hero Slider
-                    if (heroItems.isNotEmpty() && selectedFilter == "All") {
-                        item(key = "flixoo_hero_slider") {
-                            FlixooHomeSlider(
-                                items = heroItems,
-                                isMobilePortrait = isMobilePortrait,
-                                onMenuClick = onMenuClick,
-                                onSearchClick = { searchOpen = true },
-                                onItemClick = handleItemClick
-                            )
-                        }
-                    } else {
-                        // Compact Flixoo top bar when filtered away from "All"
-                        item(key = "flixoo_filtered_header") {
-                            Row(
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // PlayZ `#1E2638` Flat Toolbar
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(PlayzToolbar)
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (onMenuClick != null) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .statusBarsPadding()
-                                    .padding(horizontal = d.screenPaddingH, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onMenuClick),
+                                contentAlignment = Alignment.Center
                             ) {
-                                if (onMenuClick != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(FlixooGlass20)
-                                            .clickable(onClick = onMenuClick),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Menu,
-                                            contentDescription = "Menu",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                }
-                                Text(
-                                    text = buildAnnotatedString {
-                                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
-                                            append("Stream")
-                                        }
-                                        withStyle(SpanStyle(color = FlixooPrimary, fontWeight = FontWeight.ExtraBold)) {
-                                            append("BD")
-                                        }
-                                    },
-                                    fontSize = 20.sp,
-                                    modifier = Modifier.weight(1f)
+                                Icon(
+                                    imageVector = Icons.Filled.Menu,
+                                    contentDescription = "Menu",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(FlixooGlass20)
-                                        .clickable { searchOpen = true },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Search,
-                                        contentDescription = "Search",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
                             }
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = "Movies & Shows",
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .clickable { searchOpen = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = "Search movies",
+                                tint = Color.White,
+                                modifier = Modifier.size(21.dp)
+                            )
                         }
                     }
 
-                    // 2. Exact Flixoo `Explore by Category` + `6.dp` Filter Pills
-                    if (filterGroups.isNotEmpty()) {
-                        item(key = "flixoo_genre_section") {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = "Explore Movies & Shows",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = d.screenPaddingH)
-                                )
-                                Spacer(Modifier.height(10.dp))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 10.dp, bottom = d.bottomBarClearance)
+                    ) {
+                        if (filterGroups.isNotEmpty()) {
+                            item(key = "playz_vod_filters") {
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = d.screenPaddingH),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     items(filterGroups, key = { it }) { group ->
@@ -456,22 +427,32 @@ fun VodScreen(
                                         )
                                     }
                                 }
+                                Spacer(Modifier.height(10.dp))
+                            }
+                        }
+
+                        if (heroItems.isNotEmpty() && selectedFilter == "All") {
+                            item(key = "playz_vod_hero") {
+                                PlayzVodHeroSlider(
+                                    items = heroItems,
+                                    isMobilePortrait = isMobilePortrait,
+                                    onItemClick = handleItemClick
+                                )
                                 Spacer(Modifier.height(14.dp))
                             }
                         }
-                    }
 
-                    // 3. Exact Flixoo Horizontal Poster Shelves with `#D50055` View All
-                    items(items = visibleRows, key = { it.key }) { row ->
-                        LazyMediaSection(
-                            title = row.title,
-                            mediaList = row.list,
-                            isMobilePortrait = isMobilePortrait,
-                            cardWidth = cardWidth,
-                            onViewAll = { viewAllRowKey = row.key },
-                            onClick = handleItemClick
-                        )
-                        Spacer(Modifier.height(14.dp))
+                        items(items = visibleRows, key = { it.key }) { row ->
+                            LazyMediaSection(
+                                title = row.title,
+                                mediaList = row.list,
+                                isMobilePortrait = isMobilePortrait,
+                                cardWidth = cardWidth,
+                                onViewAll = { viewAllRowKey = row.key },
+                                onClick = handleItemClick
+                            )
+                            Spacer(Modifier.height(14.dp))
+                        }
                     }
                 }
             }
@@ -493,15 +474,17 @@ fun VodScreen(
                     ) {
                         Text(
                             text = "Movies & Shows",
-                            color = Color.White,
+                            color = PlayzTextPrimary,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
                         FocusSurface(
                             onClick = { searchOpen = true },
-                            shape = RoundedCornerShape(8.dp),
-                            containerColor = FlixooGlass20,
-                            focusedContainerColor = FlixooPrimary
+                            shape = RoundedCornerShape(10.dp),
+                            containerColor = PlayzCardBg,
+                            focusedContainerColor = PlayzPrimary,
+                            restingBorderColor = PlayzCardStroke,
+                            ringColor = PlayzPrimary
                         ) { _ ->
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -561,222 +544,144 @@ fun VodScreen(
     }
 }
 
-/**
- * Exact Flixoo `HomeSlider` (`home_screen.dart` lines 1290-1410):
- *  • Tall full-bleed poster/backdrop carousel (`410.dp` on phones)
- *  • Floating Menu & Search translucent circle buttons at top
- *  • Centered Flixoo expanding `#D50055` indicator dots (`24dp` active / `8dp` inactive)
- *  • Centered bold white movie title + circular `#D50055` Play button
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FlixooHomeSlider(
+private fun PlayzVodHeroSlider(
     items: List<TmdbMedia>,
     isMobilePortrait: Boolean,
-    onMenuClick: (() -> Unit)?,
-    onSearchClick: () -> Unit,
     onItemClick: (TmdbMedia) -> Unit
 ) {
-    val d = AppTheme.dimens
-    val heroHeight = if (isMobilePortrait) 416.dp else 310.dp
+    val heroHeight = if (isMobilePortrait) 216.dp else 250.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
         if (items.size <= 1) return@LaunchedEffect
         while (true) {
-            delay(5200)
+            delay(5000)
             val next = (pagerState.currentPage + 1) % items.size
             pagerState.animateScrollToPage(next)
         }
     }
 
-    val topVignette = remember {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0f to Color(0xA6000000),
-                0.24f to Color.Transparent
-            )
-        )
-    }
     val bottomVignette = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
-                0.35f to Color.Transparent,
-                0.76f to Color(0xCC000000),
-                1f to FlixooBlack
+                0.20f to Color.Transparent,
+                0.70f to Color(0xBB0E1524),
+                1f to Color(0xEE0E1524)
             )
         )
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(heroHeight)
+            .padding(horizontal = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize()
-        ) { page ->
-            val media = items[page]
-            val imageUrl = if (isMobilePortrait) {
-                media.posterUrl.ifEmpty { media.backdropUrl }
-            } else {
-                media.backdropUrl.ifEmpty { media.posterUrl }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(heroHeight)
+                .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp))
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                val media = items[page]
+                val imageUrl = media.backdropUrl.ifEmpty { media.posterUrl }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { onItemClick(media) }
+                ) {
+                    RemoteImage(
+                        url = imageUrl,
+                        label = media.displayTitle,
+                        contentScale = ContentScale.Crop,
+                        describe = false,
+                        sizeHint = ImageSizeHint.Backdrop,
+                        allowRgb565 = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clickable { onItemClick(media) }
+                    .drawBehind { drawRect(bottomVignette) }
+            )
+
+            val activeMedia = items.getOrNull(pagerState.currentPage) ?: items.first()
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
-                RemoteImage(
-                    url = imageUrl,
-                    label = media.displayTitle,
-                    contentScale = ContentScale.Crop,
-                    describe = false,
-                    sizeHint = if (isMobilePortrait) ImageSizeHint.Poster else ImageSizeHint.Backdrop,
-                    allowRgb565 = true,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
-
-        // Top & bottom seamless pure-black cinema vignettes
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    drawRect(topVignette)
-                    drawRect(bottomVignette)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = activeMedia.displayTitle,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val meta = listOfNotNull(
+                        if (activeMedia.isMovie) "Movie" else "Series",
+                        activeMedia.displayDate.take(4).takeIf { it.length == 4 },
+                        activeMedia.ratingText()?.let { "★ $it" }
+                    ).joinToString("  ·  ")
+                    if (meta.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = meta,
+                            color = PlayzTextSecondary,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
                 }
-        )
-
-        // Floating transparent top bar (Menu + Brand + Search)
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onMenuClick != null) {
+                Spacer(Modifier.width(10.dp))
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable(onClick = onMenuClick),
+                        .background(PlayzPrimary)
+                        .clickable { onItemClick(activeMedia) },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Menu,
-                        contentDescription = "Menu",
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = "Play",
                         tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
-                Spacer(Modifier.width(10.dp))
-            }
-            Text(
-                text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
-                        append("Stream")
-                    }
-                    withStyle(SpanStyle(color = FlixooPrimary, fontWeight = FontWeight.ExtraBold)) {
-                        append("BD")
-                    }
-                },
-                fontSize = 20.sp,
-                letterSpacing = (-0.4).sp,
-                modifier = Modifier.weight(1f)
-            )
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(onClick = onSearchClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = "Search movies",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
             }
         }
 
-        // Exact Flixoo Bottom Centered Stack: Dots + Title + Circular `#D50055` Play CTA
-        val activeMedia = items.getOrNull(pagerState.currentPage) ?: items.first()
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Flixoo Expanding Pill Indicator Dots (`24dp` magenta active / `8dp` white 30%)
+        if (items.size > 1) {
+            Spacer(Modifier.height(8.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(items.size) { idx ->
                     val isCurrent = idx == pagerState.currentPage
                     Box(
                         modifier = Modifier
-                            .width(if (isCurrent) 24.dp else 8.dp)
-                            .height(7.dp)
+                            .width(if (isCurrent) 20.dp else 7.dp)
+                            .height(6.dp)
                             .clip(RoundedCornerShape(100.dp))
-                            .background(if (isCurrent) FlixooPrimary else Color.White.copy(alpha = 0.32f))
+                            .background(if (isCurrent) PlayzPrimary else PlayzCardStroke)
                     )
                 }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            Text(
-                text = activeMedia.displayTitle,
-                color = Color.White,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-
-            val meta = listOfNotNull(
-                if (activeMedia.isMovie) "Movie" else "Series",
-                activeMedia.displayDate.take(4).takeIf { it.length == 4 },
-                activeMedia.ratingText()?.let { "★ $it" }
-            ).joinToString("  ·  ")
-            if (meta.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = meta,
-                    color = Color.White.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Signature Flixoo Circular `#D50055` Play Button
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(FlixooPrimary)
-                    .clickable { onItemClick(activeMedia) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = "Play",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
-                )
             }
         }
     }
@@ -790,13 +695,13 @@ private fun TvHeroCard(
     onClick: () -> Unit,
     focusRequester: FocusRequester? = null
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     val scrim = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
                 0f to Color.Transparent,
-                0.45f to Color(0x40000000),
-                1f to Color(0xE6000000)
+                0.45f to Color(0x400E1524),
+                1f to Color(0xEE0E1524)
             )
         )
     }
@@ -807,9 +712,10 @@ private fun TvHeroCard(
             .width(width)
             .height(height),
         shape = shape,
-        containerColor = Color(0xFF141414),
-        focusedContainerColor = Color(0xFF222222),
-        ringColor = FlixooPrimary,
+        containerColor = PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = PlayzCardStroke,
+        ringColor = PlayzPrimary,
         focusRequester = focusRequester
     ) { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
@@ -835,22 +741,21 @@ private fun TvHeroCard(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = media.displayTitle,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = media.displayTitle,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
                 Spacer(Modifier.width(12.dp))
                 Box(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(FlixooPrimary),
+                        .background(PlayzPrimary),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -875,7 +780,7 @@ private fun LazyMediaSection(
     onClick: (TmdbMedia) -> Unit
 ) {
     val d = AppTheme.dimens
-    val spacing = if (isMobilePortrait) 9.dp else 12.dp
+    val spacing = if (isMobilePortrait) 8.dp else 12.dp
 
     Column {
         SectionHeader(
@@ -952,9 +857,9 @@ private fun SearchResultsGrid(
         isLoading && results.isEmpty() -> {
             LazyVerticalGrid(
                 columns = columns,
-                contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 userScrollEnabled = false
             ) {
                 items(9) { PosterCardSkeleton() }
@@ -974,13 +879,13 @@ private fun SearchResultsGrid(
                 columns = columns,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = d.screenPaddingH,
-                    end = d.screenPaddingH,
+                    start = 12.dp,
+                    end = 12.dp,
                     top = 8.dp,
                     bottom = d.bottomBarClearance
                 ),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 gridItemsIndexed(
                     items = results,
@@ -1004,17 +909,20 @@ private fun VodSkeleton(isMobilePortrait: Boolean, cardWidth: Dp) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(FlixooBlack)
+            .background(PlayzBgBottom)
+            .statusBarsPadding()
+            .padding(top = 56.dp)
     ) {
         ShimmerBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isMobilePortrait) 360.dp else 260.dp),
-            shape = RoundedCornerShape(0.dp)
+                .padding(horizontal = 12.dp)
+                .height(if (isMobilePortrait) 216.dp else 250.dp),
+            shape = RoundedCornerShape(12.dp)
         )
         Spacer(Modifier.height(16.dp))
         Row(
-            modifier = Modifier.padding(horizontal = d.screenPaddingH),
+            modifier = Modifier.padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             repeat(4) {
@@ -1022,19 +930,11 @@ private fun VodSkeleton(isMobilePortrait: Boolean, cardWidth: Dp) {
                     modifier = Modifier
                         .width(74.dp)
                         .height(32.dp),
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(18.dp)
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
-        ShimmerBox(
-            modifier = Modifier
-                .padding(horizontal = d.screenPaddingH)
-                .width(150.dp)
-                .height(18.dp),
-            shape = RoundedCornerShape(4.dp)
-        )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(18.dp))
         Row(
             modifier = Modifier.padding(horizontal = d.screenPaddingH),
             horizontalArrangement = Arrangement.spacedBy(10.dp)

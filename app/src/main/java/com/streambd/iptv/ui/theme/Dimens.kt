@@ -24,29 +24,29 @@ data class Dimens(
     val minTouchTarget: Dp,
     val focusScale: Float,
     val focusBorderWidth: Dp,
-    /** Bottom padding at the tail of scrollable lists. */
+    /** Bottom padding so scrollable lists glide cleanly above the PlayZ TV Floating Pill Nav. */
     val bottomBarClearance: Dp
 )
 
 val MobileDimens = Dimens(
-    screenPaddingH = 16.dp,
-    screenPaddingV = 10.dp,
-    topBarHeight = 58.dp,
-    gridGap = 10.dp,
+    screenPaddingH = 12.dp,
+    screenPaddingV = 8.dp,
+    topBarHeight = 56.dp,
+    gridGap = 8.dp,
     channelCardWidth = 104.dp,
     posterCardWidth = 114.dp,
     minTouchTarget = 48.dp,
     focusScale = 1.0f,
-    focusBorderWidth = 2.dp,
-    bottomBarClearance = 24.dp
+    focusBorderWidth = 1.5.dp,
+    bottomBarClearance = 96.dp
 )
 
 val TabletDimens = Dimens(
-    screenPaddingH = 22.dp,
-    screenPaddingV = 14.dp,
-    topBarHeight = 62.dp,
-    gridGap = 12.dp,
-    channelCardWidth = 132.dp,
+    screenPaddingH = 20.dp,
+    screenPaddingV = 12.dp,
+    topBarHeight = 60.dp,
+    gridGap = 10.dp,
+    channelCardWidth = 128.dp,
     posterCardWidth = 140.dp,
     minTouchTarget = 48.dp,
     focusScale = 1.0f,
@@ -55,15 +55,15 @@ val TabletDimens = Dimens(
 )
 
 val TvDimens = Dimens(
-    screenPaddingH = 36.dp,
-    screenPaddingV = 18.dp,
-    topBarHeight = 66.dp,
-    gridGap = 14.dp,
-    channelCardWidth = 146.dp,
+    screenPaddingH = 34.dp,
+    screenPaddingV = 16.dp,
+    topBarHeight = 64.dp,
+    gridGap = 12.dp,
+    channelCardWidth = 142.dp,
     posterCardWidth = 158.dp,
     minTouchTarget = 48.dp,
     focusScale = 1.045f,
-    focusBorderWidth = 2.5.dp,
+    focusBorderWidth = 2.dp,
     bottomBarClearance = 36.dp
 )
 

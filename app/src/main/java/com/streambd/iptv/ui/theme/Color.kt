@@ -2,128 +2,154 @@ package com.streambd.iptv.ui.theme
 
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /* =========================================================================
- * STREAMBD — FLIXOO PURE DARK OTT DESIGN SYSTEM
+ * STREAMBD — EXACT PLAYZ TV MIDNIGHT GLASS DESIGN SYSTEM
  *
- * Faithful token-for-token native Compose port of Flixoo's OTT UI palette:
- *  • Pure OLED Jet Black canvas (#000000)
- *  • Flixoo Hot Magenta-Crimson primary (#D50055)
- *  • Flixoo Dock / Elevated Charcoal (#222222 & #141414)
- *  • Crisp White channel tiles (#FFFFFF) & Amber rating highlights (#FFC526)
+ * Extracted token-for-token from PlayZ TV (playztv.apk):
+ *  • App Glass Gradient (bg_app_glass): #1A1F2F → #131A2A → #0E1524
+ *  • Toolbar & Floating Nav Pill:       #1E2638 (border #1E3650)
+ *  • Card / Event Background:           #121A27 (border #33FFFFFF)
+ *  • Primary Royal Electric Blue:       #3A5BFE (app_color / primary_color)
+ *  • Active Tab / Chip Halo:            #1F54A7E8 (tab_active_color)
+ *  • Dialog Surface (bg_surface):       #17212B
+ *  • Nav Inactive / Secondary Text:     #8A9BB5 / #94A3B8
+ *  • Badge & Live Red:                  #F44336 / #FF4444
  * ========================================================================= */
 
-val FlixooPrimary            = Color(0xFFD50055)
-val FlixooPrimaryBright      = Color(0xFFFF1A75)
-val FlixooBlack              = Color(0xFF000000)
-val FlixooSurface            = Color(0xFF141414)
-val FlixooBar                = Color(0xFF222222)
-val FlixooCardDark           = Color(0xFF191919)
-val FlixooWhiteCard          = Color(0xFFFFFFFF)
-val FlixooAmber              = Color(0xFFFFC526)
-val FlixooPurple             = Color(0xFF6C52EE)
-val FlixooRed                = Color(0xFFFF5E5E)
-val FlixooGreen              = Color(0xFF55AA00)
-val FlixooGlass10            = Color(0x1AFFFFFF)
-val FlixooGlass16            = Color(0x29FFFFFF)
-val FlixooGlass20            = Color(0x33FFFFFF)
-val FlixooDivider            = Color(0x29FFFFFF)
+val PlayzPrimary             = Color(0xFF3A5BFE)
+val PlayzPrimaryBright       = Color(0xFF5A7BFF)
+val PlayzBgTop               = Color(0xFF1A1F2F)
+val PlayzBgCenter            = Color(0xFF131A2A)
+val PlayzBgBottom            = Color(0xFF0E1524)
+val PlayzToolbar             = Color(0xFF1E2638)
+val PlayzNavBorder           = Color(0xFF1E3650)
+val PlayzCardBg              = Color(0xFF121A27)
+val PlayzSurface             = Color(0xFF17212B)
+val PlayzPlayerBg            = Color(0xFF141118)
+val PlayzCardStroke          = Color(0x33FFFFFF)
+val PlayzTabActiveGlow       = Color(0x1F54A7E8)
+val PlayzNavInactive         = Color(0xFF8A9BB5)
+val PlayzTextPrimary         = Color(0xFFF8FAFC)
+val PlayzTextSecondary       = Color(0xFF94A3B8)
+val PlayzTextMuted           = Color(0xFF64748B)
+val PlayzLiveRed             = Color(0xFFF44336)
+val PlayzBadgeRed            = Color(0xFFF44336)
+val PlayzWhite               = Color(0xFFFFFFFF)
+val PlayzAmber               = Color(0xFFECD540)
+val PlayzBottomFadeMid       = Color(0x661C2533)
+val PlayzBottomFadeEnd       = Color(0xFF1C2533)
+
+/** Exact `bg_app_glass.xml` vertical linear gradient (#1A1F2F → #131A2A → #0E1524). */
+val PlayzAppGlassBrush: Brush = Brush.verticalGradient(
+    colors = listOf(PlayzBgTop, PlayzBgCenter, PlayzBgBottom)
+)
+
+/** Exact `bottom_blur_back.xml` bottom scrim behind the floating pill nav. */
+val PlayzBottomScrimBrush: Brush = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0.0f to Color.Transparent,
+        0.30f to PlayzBottomFadeMid,
+        1.0f to PlayzBottomFadeEnd
+    )
+)
 
 val ExpressiveDarkColorScheme = darkColorScheme(
-    primary                  = FlixooPrimary,
+    primary                  = PlayzPrimary,
     onPrimary                = Color(0xFFFFFFFF),
-    primaryContainer         = Color(0xFF3E001A),
-    onPrimaryContainer       = Color(0xFFFFD9E4),
+    primaryContainer         = Color(0xFF1B2B65),
+    onPrimaryContainer       = Color(0xFFDCE4FF),
 
-    secondary                = Color(0xFFD2D2D8),
-    onSecondary              = Color(0xFF141414),
-    secondaryContainer       = FlixooBar,
-    onSecondaryContainer     = Color(0xFFFFFFFF),
+    secondary                = PlayzNavInactive,
+    onSecondary              = Color(0xFF0E1524),
+    secondaryContainer       = PlayzToolbar,
+    onSecondaryContainer     = PlayzTextPrimary,
 
-    tertiary                 = FlixooAmber,
-    onTertiary               = Color(0xFF1F1600),
-    tertiaryContainer        = Color(0xFF3A2B00),
-    onTertiaryContainer      = Color(0xFFFFE7A0),
+    tertiary                 = PlayzAmber,
+    onTertiary               = Color(0xFF1E1A00),
+    tertiaryContainer        = Color(0xFF332D0C),
+    onTertiaryContainer      = Color(0xFFFFF2A6),
 
-    error                    = FlixooRed,
+    error                    = PlayzLiveRed,
     onError                  = Color(0xFFFFFFFF),
-    errorContainer           = Color(0xFF4A1219),
+    errorContainer           = Color(0xFF4A1418),
     onErrorContainer         = Color(0xFFFFDAD9),
 
-    background               = FlixooBlack,
-    onBackground             = Color(0xFFFFFFFF),
+    background               = PlayzBgBottom,
+    onBackground             = PlayzTextPrimary,
 
-    surface                  = FlixooBlack,
-    onSurface                = Color(0xFFFFFFFF),
-    surfaceVariant           = Color(0xFF1E1E1E),
-    onSurfaceVariant         = Color(0xFFA0A0A8),
+    surface                  = PlayzBgCenter,
+    onSurface                = PlayzTextPrimary,
+    surfaceVariant           = PlayzToolbar,
+    onSurfaceVariant         = PlayzTextSecondary,
 
-    surfaceContainerLowest   = FlixooBlack,
-    surfaceContainerLow      = FlixooSurface,
-    surfaceContainer         = Color(0xFF1B1B1B),
-    surfaceContainerHigh     = FlixooBar,
-    surfaceContainerHighest  = Color(0xFF2E2E2E),
+    surfaceContainerLowest   = PlayzBgBottom,
+    surfaceContainerLow      = PlayzCardBg,
+    surfaceContainer         = PlayzSurface,
+    surfaceContainerHigh     = PlayzToolbar,
+    surfaceContainerHighest  = Color(0xFF263147),
 
-    outline                  = Color(0xFF4D4D54),
-    outlineVariant           = Color(0xFF2A2A2E),
+    outline                  = Color(0xFF3A4966),
+    outlineVariant           = PlayzCardStroke,
 
-    inverseSurface           = Color(0xFFFFFFFF),
-    inverseOnSurface         = Color(0xFF111111),
-    inversePrimary           = FlixooPrimaryBright,
+    inverseSurface           = PlayzTextPrimary,
+    inverseOnSurface         = PlayzBgBottom,
+    inversePrimary           = PlayzPrimaryBright,
     scrim                    = Color(0xFF000000)
 )
 
-/* Kept for binary/symbol compatibility; Theme.kt always uses Pure Dark Flixoo. */
+/* Kept for symbol compatibility; Theme.kt uses PlayZ TV Midnight Dark. */
 val ExpressiveLightColorScheme = lightColorScheme(
-    primary                  = FlixooPrimary,
+    primary                  = PlayzPrimary,
     onPrimary                = Color(0xFFFFFFFF),
-    primaryContainer         = Color(0xFFFFD9E4),
-    onPrimaryContainer       = Color(0xFF3E001A),
-    secondary                = Color(0xFF525252),
+    primaryContainer         = Color(0xFFDCE4FF),
+    onPrimaryContainer       = Color(0xFF0F1F5C),
+    secondary                = Color(0xFF4E5B74),
     onSecondary              = Color(0xFFFFFFFF),
-    secondaryContainer       = Color(0xFFF1F1F1),
-    onSecondaryContainer     = Color(0xFF141414),
-    tertiary                 = Color(0xFFB87E00),
+    secondaryContainer       = Color(0xFFE7ECF5),
+    onSecondaryContainer     = Color(0xFF121A27),
+    tertiary                 = Color(0xFFB38B00),
     onTertiary               = Color(0xFFFFFFFF),
-    tertiaryContainer        = Color(0xFFFFF0C7),
-    onTertiaryContainer      = Color(0xFF332200),
-    error                    = Color(0xFFC81E32),
+    tertiaryContainer        = Color(0xFFFFF2C4),
+    onTertiaryContainer      = Color(0xFF2B2000),
+    error                    = PlayzLiveRed,
     onError                  = Color(0xFFFFFFFF),
-    errorContainer           = Color(0xFFFFE2E5),
-    onErrorContainer         = Color(0xFF49040C),
-    background               = Color(0xFFFFFFFF),
-    onBackground             = Color(0xFF111111),
+    errorContainer           = Color(0xFFFFDAD9),
+    onErrorContainer         = Color(0xFF4A1418),
+    background               = Color(0xFFF5F7FB),
+    onBackground             = Color(0xFF0E1524),
     surface                  = Color(0xFFFFFFFF),
-    onSurface                = Color(0xFF111111),
-    surfaceVariant           = Color(0xFFF1F1F1),
-    onSurfaceVariant         = Color(0xFF666666),
+    onSurface                = Color(0xFF0E1524),
+    surfaceVariant           = Color(0xFFE6ECF5),
+    onSurfaceVariant         = Color(0xFF56637A),
     surfaceContainerLowest   = Color(0xFFFFFFFF),
-    surfaceContainerLow      = Color(0xFFF6F6F6),
-    surfaceContainer         = Color(0xFFF1F1F1),
-    surfaceContainerHigh     = Color(0xFFEAEAEA),
-    surfaceContainerHighest  = Color(0xFFE0E0E0),
-    outline                  = Color(0xFF868686),
-    outlineVariant           = Color(0xFFD5D8E2),
-    inverseSurface           = Color(0xFF181818),
-    inverseOnSurface         = Color(0xFFFFFFFF),
-    inversePrimary           = FlixooPrimaryBright,
+    surfaceContainerLow      = Color(0xFFF8FAFC),
+    surfaceContainer         = Color(0xFFF1F4F9),
+    surfaceContainerHigh     = Color(0xFFE9EEF7),
+    surfaceContainerHighest  = Color(0xFFDFE6F2),
+    outline                  = Color(0xFF8A9BB5),
+    outlineVariant           = Color(0xFFD4DCEB),
+    inverseSurface           = PlayzToolbar,
+    inverseOnSurface         = PlayzTextPrimary,
+    inversePrimary           = PlayzPrimaryBright,
     scrim                    = Color(0xFF000000)
 )
 
 /* =========================================================================
- * OVER-VIDEO CINEMA CONTROLS
+ * OVER-VIDEO PLAYER CONTROLS (Matches PlayZ TV player_controller.xml #6E000000)
  * ========================================================================= */
-val PlayerToolbarSurface     = Color(0xCC141414)
-val PlayerButtonSurface      = Color(0xB8222222)
+val PlayerToolbarSurface     = Color(0xCC121A27)
+val PlayerButtonSurface      = Color(0xB81E2638)
 val PlayerButtonFocused      = Color(0xFFFFFFFF)
 val PlayerOnDark             = Color(0xFFFFFFFF)
-val PlayerOnDarkSecondary    = Color(0xFFC4C4CC)
-val PlayerScrimTop           = Color(0xB8000000)
-val PlayerScrimBottom        = Color(0xD9000000)
+val PlayerOnDarkSecondary    = Color(0xFFCBD5E1)
+val PlayerScrimTop           = Color(0xA6000000)
+val PlayerScrimBottom        = Color(0xCC000000)
 
 /* Semantic highlights */
-val SemanticLive             = FlixooPrimary
-val SemanticRating           = FlixooAmber
-val SemanticSuccess          = FlixooGreen
-val SemanticWarn             = FlixooAmber
+val SemanticLive             = PlayzLiveRed
+val SemanticRating           = PlayzAmber
+val SemanticSuccess          = Color(0xFF22C55E)
+val SemanticWarn             = PlayzAmber

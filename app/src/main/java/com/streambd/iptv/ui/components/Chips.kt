@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,14 +29,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
-import com.streambd.iptv.ui.theme.FlixooGlass10
-import com.streambd.iptv.ui.theme.FlixooPrimary
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
 
 /**
- * Exact Flixoo Genre / Category Pill (`home_screen.dart` & `tv_channels_view_all_screen.dart`):
- *  • Sharp-modern `6.dp` corner radius
- *  • Selected: solid `#D50055` Flixoo magenta with crisp white text
- *  • Unselected: translucent `white 10%` frosted glass on `#000000` black
+ * Exact PlayZ TV Outlined Pill Filter Chip (`CustomChipStyle` + `chip_stroke_event.xml`):
+ *  • Pill-rounded `18.dp` corners, `#121A27` fill (`#1F54A7E8` subtle blue tint when selected)
+ *  • Border: `#3A5BFE` Royal Electric Blue when selected, `#33FFFFFF` thin stroke when unselected
+ *  • Leading white `✓` check icon when selected (exact PlayZ TV `checkedIcon`)
  */
 @Composable
 fun CategoryChip(
@@ -49,46 +54,52 @@ fun CategoryChip(
     val colorSpec = if (reduceMotion) snap<Color>() else spring(stiffness = 480f)
 
     val bg by animateColorAsState(
-        targetValue = if (selected) FlixooPrimary else FlixooGlass10,
+        targetValue = if (selected) PlayzTabActiveGlow else PlayzCardBg,
         animationSpec = colorSpec,
-        label = "flixooChipBg"
+        label = "playzChipBg"
     )
-    val fg by animateColorAsState(
-        targetValue = if (selected) Color.White else Color.White.copy(alpha = 0.88f),
+    val border by animateColorAsState(
+        targetValue = if (selected) PlayzPrimary else PlayzCardStroke,
         animationSpec = colorSpec,
-        label = "flixooChipFg"
+        label = "playzChipBorder"
     )
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier.semantics { this.selected = selected },
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(18.dp),
         containerColor = bg,
-        focusedContainerColor = FlixooPrimary,
+        focusedContainerColor = PlayzPrimary.copy(alpha = 0.25f),
+        restingBorderColor = border,
+        ringColor = PlayzPrimary,
         focusScale = 1.03f,
         focusRequester = focusRequester,
         role = Role.Tab
-    ) { focused ->
-        val tint = if (focused) Color.White else fg
+    ) { _ ->
         Row(
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            if (icon != null) {
+            val leadIcon = when {
+                selected -> Icons.Filled.Check
+                icon != null -> icon
+                else -> null
+            }
+            if (leadIcon != null) {
                 Icon(
-                    imageVector = icon,
+                    imageVector = leadIcon,
                     contentDescription = null,
-                    tint = tint,
+                    tint = Color.White,
                     modifier = Modifier.size(15.dp)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(5.dp))
             }
             Text(
                 text = label,
-                color = tint,
+                color = PlayzTextPrimary,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

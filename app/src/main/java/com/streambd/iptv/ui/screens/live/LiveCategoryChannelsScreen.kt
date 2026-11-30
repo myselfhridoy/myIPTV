@@ -26,14 +26,9 @@ import com.streambd.iptv.ui.components.GroupPickerDialog
 import com.streambd.iptv.ui.components.SearchableTopBar
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
-import androidx.compose.material3.MaterialTheme
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 
-/**
- * Channels of one category. Logic unchanged (group filter, search,
- * playlist hand-off to the player); the list/grid, group chips and group
- * dialog now come from shared components.
- */
 @Composable
 fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavController) {
     val selectedCategory by viewModel.selectedCategory.collectAsState()
@@ -64,7 +59,6 @@ fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavContr
         else groupFiltered?.filter { it.name.contains(searchQuery, ignoreCase = true) }
     }
 
-    // Tap callbacks must see the LATEST list even if items are not recomposed.
     val currentPlaylist by rememberUpdatedState(filteredChannels ?: emptyList())
 
     val openChannel: (Channel) -> Unit = { channel ->
@@ -87,7 +81,7 @@ fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavContr
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(PlayzAppGlassBrush)
     ) {
         SearchableTopBar(
             title = categoryName,

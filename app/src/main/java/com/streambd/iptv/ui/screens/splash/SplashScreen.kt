@@ -3,8 +3,8 @@ package com.streambd.iptv.ui.screens.splash
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,10 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -38,56 +39,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.streambd.iptv.ui.theme.FlixooBlack
-import com.streambd.iptv.ui.theme.FlixooPrimary
-import com.streambd.iptv.ui.theme.FlixooPrimaryBright
+import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 import kotlinx.coroutines.delay
 
 /**
- * Exact Flixoo Pure Black Splash Screen:
- *  • Jet-black `#000000` canvas with subtle `#D50055` ambient radial glow
- *  • Flixoo-inspired dual-layered `#D50055` Play mark (`76.dp`)
- *  • Crisp white `StreamBD` wordmark + sleek `#D50055` progress bar
+ * Exact PlayZ TV Splash Screen (`activity_splash.xml`):
+ *  • Midnight glass gradient (`bg_app_glass.xml`: #1A1F2F → #131A2A → #0E1524)
+ *  • Rounded `20.dp` elevated emblem card (`100.dp`) with `0.8.dp` crisp white border
+ *  • Clean white/electric-blue `StreamBD` wordmark + sleek `#3A5BFE` progress bar
  */
 @Composable
 fun SplashScreen(
     onTimeout: () -> Unit
 ) {
     val alpha = remember { Animatable(0f) }
-    val scale = remember { Animatable(0.88f) }
+    val scale = remember { Animatable(0.90f) }
 
     LaunchedEffect(Unit) {
-        alpha.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
+        alpha.animateTo(1f, animationSpec = tween(400, easing = FastOutSlowInEasing))
     }
     LaunchedEffect(Unit) {
-        scale.animateTo(1f, animationSpec = tween(520, easing = FastOutSlowInEasing))
+        scale.animateTo(1f, animationSpec = tween(480, easing = FastOutSlowInEasing))
         delay(950)
         onTimeout()
     }
 
-    val ambientGlow = remember {
-        Brush.radialGradient(
-            colors = listOf(
-                FlixooPrimary.copy(alpha = 0.24f),
-                FlixooPrimary.copy(alpha = 0.06f),
-                Color.Transparent
-            )
-        )
+    val cardGradient = remember {
+        Brush.linearGradient(listOf(Color(0xFF2D1D64), PlayzPrimary))
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(FlixooBlack),
+            .background(PlayzAppGlassBrush),
         contentAlignment = Alignment.Center
     ) {
-        // Subtle Flixoo magenta ambient spotlight behind mark
-        Box(
-            modifier = Modifier
-                .size(320.dp)
-                .background(ambientGlow)
-        )
-
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -96,37 +85,19 @@ fun SplashScreen(
                 .scale(scale.value)
                 .padding(horizontal = 32.dp)
         ) {
-            // Flixoo-style bold layered geometric play emblem
-            Canvas(modifier = Modifier.size(width = 74.dp, height = 84.dp)) {
-                val w = size.width
-                val h = size.height
-
-                // Back bright magenta offset wing
-                val backWing = Path().apply {
-                    moveTo(w * 0.14f, h * 0.06f)
-                    lineTo(w * 0.96f, h * 0.44f)
-                    lineTo(w * 0.14f, h * 0.84f)
-                    close()
-                }
-                drawPath(
-                    path = backWing,
-                    brush = Brush.linearGradient(
-                        colors = listOf(FlixooPrimaryBright, FlixooPrimary),
-                        start = Offset(0f, 0f),
-                        end = Offset(w, h)
-                    )
-                )
-
-                // Front crisp crimson-magenta play cutout accent
-                val frontWing = Path().apply {
-                    moveTo(w * 0.06f, h * 0.22f)
-                    lineTo(w * 0.72f, h * 0.56f)
-                    lineTo(w * 0.06f, h * 0.94f)
-                    close()
-                }
-                drawPath(
-                    path = frontWing,
-                    color = Color.White.copy(alpha = 0.16f)
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardGradient)
+                    .border(0.9.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(20.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(54.dp)
                 )
             }
 
@@ -137,34 +108,33 @@ fun SplashScreen(
                     withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
                         append("Stream")
                     }
-                    withStyle(SpanStyle(color = FlixooPrimary, fontWeight = FontWeight.ExtraBold)) {
+                    withStyle(SpanStyle(color = PlayzPrimary, fontWeight = FontWeight.ExtraBold)) {
                         append("BD")
                     }
                 },
-                fontSize = 30.sp,
-                letterSpacing = (-0.6).sp
+                fontSize = 28.sp,
+                letterSpacing = (-0.4).sp
             )
 
             Spacer(Modifier.height(6.dp))
 
             Text(
-                text = "LIVE TV · SPORTS · MOVIES",
-                color = Color.White.copy(alpha = 0.55f),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 2.4.sp
+                text = "Live Events · Live TV · Movies",
+                color = PlayzTextSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium
             )
         }
 
         LinearProgressIndicator(
-            color = FlixooPrimary,
-            trackColor = Color.White.copy(alpha = 0.14f),
+            color = PlayzPrimary,
+            trackColor = PlayzToolbar,
             strokeCap = StrokeCap.Round,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 44.dp)
-                .width(124.dp)
+                .padding(bottom = 48.dp)
+                .width(128.dp)
                 .height(3.dp)
                 .clip(RoundedCornerShape(50))
         )

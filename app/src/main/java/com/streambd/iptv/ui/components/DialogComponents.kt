@@ -30,6 +30,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /** Tight dialog density on phones (narrow or short landscape); roomy on tablets & TVs. */
 @Composable
@@ -49,25 +56,25 @@ fun rememberDialogListMaxHeight(max: Dp): Dp {
 @Composable
 fun rememberDialogRowGap(): Dp = if (rememberIsCompactLayout()) 4.dp else 6.dp
 
-/** Material 3 focusable list item inside dialogs & menus. */
+/** PlayZ TV focusable list item inside dialogs & menus. */
 @Composable
 fun TvFocusableItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = RoundedCornerShape(10.dp),
     restBackground: Color = Color.Transparent,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     content: @Composable RowScope.() -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
     FocusSurface(
         onClick = onClick,
         modifier = modifier,
         shape = shape,
         containerColor = restBackground,
-        focusedContainerColor = scheme.surfaceContainerHighest,
+        focusedContainerColor = PlayzTabActiveGlow,
+        ringColor = PlayzPrimary,
         focusScale = 1.0f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
@@ -84,7 +91,7 @@ fun TvFocusableItem(
     }
 }
 
-/** Material 3 selectable option row (secondaryContainer highlight when selected). */
+/** PlayZ TV selectable dialog option row (`#121A27` + `#3A5BFE` active border). */
 @Composable
 fun PremiumOptionRow(
     title: String,
@@ -95,7 +102,6 @@ fun PremiumOptionRow(
     badge: String? = null,
     focusRequester: FocusRequester? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
     val isCompact = rememberIsCompactLayout()
 
     FocusSurface(
@@ -103,22 +109,18 @@ fun PremiumOptionRow(
         modifier = modifier
             .fillMaxWidth()
             .semantics { this.selected = selected },
-        shape = RoundedCornerShape(8.dp),
-        containerColor = if (selected) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerLow,
-        focusedContainerColor = scheme.primary,
+        shape = RoundedCornerShape(10.dp),
+        containerColor = if (selected) PlayzTabActiveGlow else PlayzCardBg,
+        focusedContainerColor = PlayzPrimary,
+        restingBorderColor = if (selected) PlayzPrimary else PlayzCardStroke,
+        ringColor = PlayzPrimary,
         focusScale = 1.0f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { focused ->
-        val fg = when {
-            focused -> scheme.onPrimary
-            else -> scheme.onSurface
-        }
-        val sub = when {
-            focused -> scheme.onPrimary.copy(alpha = 0.8f)
-            else -> scheme.onSurfaceVariant
-        }
+        val fg = if (focused) Color.White else PlayzTextPrimary
+        val sub = if (focused) Color.White.copy(alpha = 0.85f) else PlayzTextSecondary
 
         Row(
             modifier = Modifier
@@ -156,7 +158,7 @@ fun PremiumOptionRow(
                     modifier = Modifier
                         .size(10.dp)
                         .clip(CircleShape)
-                        .background(if (focused) scheme.onPrimary else scheme.primary)
+                        .background(if (focused) Color.White else PlayzPrimary)
                 )
             }
         }
@@ -165,16 +167,15 @@ fun PremiumOptionRow(
 
 @Composable
 fun PremiumBadge(text: String, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
     M3TonalLabel(
         text = text,
-        containerColor = scheme.tertiaryContainer,
-        contentColor = scheme.onTertiaryContainer,
+        containerColor = PlayzTabActiveGlow,
+        contentColor = PlayzPrimary,
         modifier = modifier
     )
 }
 
-/** Material 3 Expressive connected tab strip for dialogs (Video / Audio / Subtitles). */
+/** PlayZ TV tab strip for dialogs (Video / Audio / Subtitles). */
 @Composable
 fun DialogTabRow(
     labels: List<String>,
@@ -204,7 +205,7 @@ fun DialogTabRow(
     }
 }
 
-/** Material 3 Expressive pill dialog tab. */
+/** PlayZ TV pill dialog tab. */
 @Composable
 fun PremiumDialogTab(
     label: String,
@@ -212,19 +213,20 @@ fun PremiumDialogTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scheme = MaterialTheme.colorScheme
     FocusSurface(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        containerColor = if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow,
-        focusedContainerColor = scheme.primary,
+        containerColor = if (selected) PlayzTabActiveGlow else PlayzToolbar,
+        focusedContainerColor = PlayzPrimary,
+        restingBorderColor = if (selected) PlayzPrimary else PlayzCardStroke,
+        ringColor = PlayzPrimary,
         focusScale = 1.0f
     ) { focused ->
         val fg = when {
-            focused -> scheme.onPrimary
-            selected -> scheme.onSecondaryContainer
-            else -> scheme.onSurfaceVariant
+            focused -> Color.White
+            selected -> Color.White
+            else -> PlayzTextSecondary
         }
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -242,7 +244,7 @@ fun PremiumDialogTab(
     }
 }
 
-/** Material 3 dialog action button. */
+/** PlayZ TV dialog action button. */
 @Composable
 fun PremiumButton(
     text: String,

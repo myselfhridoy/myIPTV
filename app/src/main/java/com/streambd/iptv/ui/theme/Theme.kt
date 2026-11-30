@@ -19,7 +19,7 @@ import com.streambd.iptv.ui.adaptive.FormFactor
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.adaptive.rememberDeviceProfile
 
-/** Always true in Flixoo Pure Dark cinema mode. */
+/** Always true in PlayZ TV Midnight Glass dark mode. */
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -29,9 +29,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /**
- * StreamBD — Flixoo Pure Dark OTT Theme:
- *  • Pure OLED Black (#000000) + Hot Magenta (#D50055) + Charcoal Bar (#222222)
- *  • Consistent cinema look on phones, tablets, and Android TV.
+ * StreamBD — PlayZ TV Midnight Navy Glass Theme:
+ *  • Midnight Glass gradient (#1A1F2F → #131A2A → #0E1524) + Royal Electric Blue (#3A5BFE)
+ *  • Floating capsule bottom bar (#1E2638) + bordered cards (#121A27 / #33FFFFFF)
  */
 @Composable
 fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
