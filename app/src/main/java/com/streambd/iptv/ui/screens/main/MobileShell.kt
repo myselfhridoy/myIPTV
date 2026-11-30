@@ -82,7 +82,7 @@ fun MobileShell(
     drawerItems: List<AppMenuItem>,
     labelOf: (AppMenuItem) -> String,
     onMenuItem: (AppMenuItem) -> Unit,
-    onOpenAdmin: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onOpenAdmin: () -> Unit,
     onExitRequested: () -> Unit,
     useRail: Boolean,
     content: @Composable (openMenu: () -> Unit) -> Unit
@@ -114,7 +114,6 @@ fun MobileShell(
                     onMenuItem(item)
                 },
                 onLogoSecretTap = {
-                    onOpenAdmin()
                     closeMenu()
                 }
             )

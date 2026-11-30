@@ -104,7 +104,6 @@ import kotlin.math.roundToInt
 
 private val TimelineRowHeight = 36.dp
 private const val LIVE_WINDOW_MAX_MS = 10 * 60 * 1000L
-private const val LIVE_EDGE_TOLERANCE_MS = 15 * 1000L
 
 enum class PlayerGestureKind { Brightness, Volume }
 
@@ -1077,11 +1076,11 @@ fun PlayerTimeline(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(activeTrackColor)
+                        .background(Color.White)
                 )
                 Text(
                     text = "LIVE",
-                    color = Color(0xFFFF4444),
+                    color = Color.White,
                     style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
@@ -1127,35 +1126,13 @@ fun PlayerTimeline(
         Spacer(Modifier.width(10.dp))
 
         if (hasDuration) {
-            val behindMs = (rawDur - (previewMs ?: rawPos)).coerceAtLeast(0L)
-            if (isLiveHint && canScrub && behindMs > LIVE_EDGE_TOLERANCE_MS && rawDur > 45_000L) {
-                FocusSurface(
-                    onClick = {
-                        progress.overridePosition(rawDur)
-                        onSeekTo(rawDur)
-                    },
-                    shape = RoundedCornerShape(6.dp),
-                    containerColor = Color(0x40FF0000),
-                    focusedContainerColor = PlayerButtonFocused,
-                    focusScale = 1.05f
-                ) { focused ->
-                    Text(
-                        text = "GO LIVE",
-                        color = if (focused) Color(0xFF111318) else Color(0xFFFF5252),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
-            } else {
-                Text(
-                    text = formatPlayerTime(displayDur),
-                    color = PlayerOnDark,
-                    style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-            }
+            Text(
+                text = formatPlayerTime(displayDur),
+                color = PlayerOnDark,
+                style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
         } else if (rawPos > 0L) {
             Text(
                 text = formatPlayerTime(rawPos),

@@ -18,11 +18,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Refresh
@@ -31,6 +34,8 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StayCurrentPortrait
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -38,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,22 +52,30 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streambd.iptv.BuildConfig
 import com.streambd.iptv.ui.components.FocusSurface
+import com.streambd.iptv.ui.components.PremiumButton
+import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.navigation.AppMenuItem
 import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
 import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzLiveRed
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzToolbar
+
+private const val ADMIN_PIN = "1624"
 
 private val SettingCardBorder = Color(0xFF263349)
 private val SettingCardShape = RoundedCornerShape(14.dp)
@@ -85,6 +99,9 @@ fun SettingsScreen(
     val d = AppTheme.dimens
     var tapCount by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
+    var showAdminPinDialog by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -315,32 +332,113 @@ fun SettingsScreen(
                 }
             }
 
-            // Hidden 7-tap Admin Converter trigger on version footer
+            // Hidden 10-tap Admin PIN trigger on version footer (PIN: 1624)
             item(key = "version_footer") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 4.dp)
+                        .padding(top = 6.dp, bottom = 6.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) {
                             val now = System.currentTimeMillis()
-                            tapCount = if (now - lastTapMs < 1500) tapCount + 1 else 1
+                            tapCount = if (now - lastTapMs < 2000L) tapCount + 1 else 1
                             lastTapMs = now
-                            if (tapCount >= 7) {
+                            if (tapCount >= 10) {
                                 tapCount = 0
-                                onOpenAdmin()
+                                pinInput = ""
+                                pinError = false
+                                showAdminPinDialog = true
                             }
-                        },
+                        }
+                        .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "StreamBD · v${BuildConfig.VERSION_NAME}",
-                        color = PlayzTextSecondary.copy(alpha = 0.65f),
+                        text = "StreamBD • v${BuildConfig.VERSION_NAME}",
+                        color = PlayzTextSecondary.copy(alpha = 0.7f),
                         fontSize = 12.sp
                     )
                 }
+            }
+        }
+    }
+
+    if (showAdminPinDialog) {
+        val verifyPin: () -> Unit = {
+            if (pinInput.trim() == ADMIN_PIN) {
+                showAdminPinDialog = false
+                pinInput = ""
+                pinError = false
+                onOpenAdmin()
+            } else {
+                pinError = true
+                pinInput = ""
+            }
+        }
+
+        PremiumDialogScaffold(
+            title = "Admin Access",
+            subtitle = "Enter the 4-digit PIN to open Admin Converter.",
+            icon = Icons.Filled.Lock,
+            iconBgColor = PlayzPrimary,
+            outlined = true,
+            maxWidth = 340.dp,
+            onDismiss = {
+                showAdminPinDialog = false
+                pinInput = ""
+                pinError = false
+            },
+            actions = {
+                PremiumButton("CANCEL", {
+                    showAdminPinDialog = false
+                    pinInput = ""
+                    pinError = false
+                })
+                PremiumButton("UNLOCK", verifyPin, primary = true)
+            }
+        ) {
+            OutlinedTextField(
+                value = pinInput,
+                onValueChange = { raw ->
+                    val digits = raw.filter { it.isDigit() }.take(4)
+                    pinInput = digits
+                    if (pinError) pinError = false
+                },
+                label = { Text("Enter PIN") },
+                singleLine = true,
+                isError = pinError,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { verifyPin() }),
+                shape = RoundedCornerShape(10.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = PlayzTextPrimary,
+                    focusedContainerColor = PlayzCardBg,
+                    unfocusedContainerColor = PlayzCardBg,
+                    focusedBorderColor = PlayzPrimary,
+                    unfocusedBorderColor = PlayzCardStroke,
+                    errorBorderColor = PlayzLiveRed,
+                    focusedLabelColor = PlayzPrimary,
+                    unfocusedLabelColor = PlayzTextSecondary,
+                    cursorColor = PlayzPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .initialFocus(tvOnly = false)
+            )
+            if (pinError) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Incorrect PIN. Please try again.",
+                    color = PlayzLiveRed,
+                    fontSize = 12.sp
+                )
             }
         }
     }

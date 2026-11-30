@@ -54,7 +54,7 @@ fun PremiumDialogScaffold(
     title: String,
     onDismiss: () -> Unit,
     subtitle: String? = null,
-    maxWidth: Dp = 420.dp,
+    maxWidth: Dp = 380.dp,
     contentMaxHeight: Dp = 420.dp,
     scrollContent: Boolean = true,
     hasBody: Boolean = true,
@@ -72,9 +72,9 @@ fun PremiumDialogScaffold(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 24.dp)
-                .widthIn(max = maxWidth),
+                .padding(horizontal = 24.dp, vertical = 20.dp)
+                .widthIn(max = maxWidth)
+                .fillMaxWidth(),
             shape = dialogShape,
             color = PlayzSurface,
             border = if (outlined) BorderStroke(1.5.dp, PlayzPrimary) else null,

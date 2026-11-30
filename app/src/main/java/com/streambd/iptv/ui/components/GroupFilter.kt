@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -162,8 +163,9 @@ fun GroupPickerDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 28.dp),
+                .padding(horizontal = 16.dp, vertical = 20.dp)
+                .widthIn(max = 380.dp)
+                .fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             color = PlayzSurface,
             shadowElevation = 20.dp

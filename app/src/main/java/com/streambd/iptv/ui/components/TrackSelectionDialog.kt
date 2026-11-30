@@ -106,9 +106,9 @@ fun TrackSelectionDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 20.dp)
-                .widthIn(max = 360.dp),
+                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .widthIn(max = 340.dp)
+                .fillMaxWidth(),
             shape = RoundedCornerShape(4.dp),
             color = PlayzSurface,
             shadowElevation = 20.dp
