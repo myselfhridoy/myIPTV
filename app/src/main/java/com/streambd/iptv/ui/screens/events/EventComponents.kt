@@ -58,27 +58,17 @@ import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzToolbar
-import com.streambd.iptv.ui.theme.PlayzWhite
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Locale
 
 internal fun formatEventShortTime(startsAt: String?): String {
     val date = parseEventDate(startsAt) ?: return "TBA"
-    return SimpleDateFormat("h:mm a", Locale.getDefault()).format(date)
+    return SimpleDateFormat("hh:mm a", Locale.getDefault()).format(date)
 }
 
 internal fun formatPlayzDate(startsAt: String?): String {
     val date = parseEventDate(startsAt) ?: return ""
-    val calNow = Calendar.getInstance()
-    val calEv = Calendar.getInstance().apply { time = date }
-    val sameYear = calNow.get(Calendar.YEAR) == calEv.get(Calendar.YEAR)
-    val dayDiff = calEv.get(Calendar.DAY_OF_YEAR) - calNow.get(Calendar.DAY_OF_YEAR)
-    return when {
-        sameYear && dayDiff == 0 -> "Today"
-        sameYear && dayDiff == 1 -> "Tomorrow"
-        else -> SimpleDateFormat("dd MMM", Locale.getDefault()).format(date)
-    }
+    return SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(date)
 }
 
 internal fun formatPlayzCountdown(event: SportzfyEvent): String {
@@ -86,34 +76,35 @@ internal fun formatPlayzCountdown(event: SportzfyEvent): String {
     val now = System.currentTimeMillis()
     if (event.is_live == 1) {
         if (date != null) {
-            val diffMin = ((now - date.time) / 60_000L).coerceAtLeast(0L)
-            if (diffMin in 1..360) {
-                val h = diffMin / 60
-                val m = diffMin % 60
-                return if (h > 0) "Live · ${h}h ${m}m" else "Live · ${m}m"
+            val diffSec = ((now - date.time) / 1000L).coerceAtLeast(0L)
+            if (diffSec in 1..(24 * 3600L)) {
+                val h = diffSec / 3600
+                val m = (diffSec % 3600) / 60
+                val s = diffSec % 60
+                return String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
             }
         }
         return "Live Now"
     }
-    if (date == null) return "Scheduled"
+    if (date == null) return "Upcoming"
     val diffMs = date.time - now
-    if (diffMs <= 0L) return "Started"
-    val totalMin = diffMs / 60_000L
-    val days = totalMin / (60 * 24)
-    val hours = (totalMin % (60 * 24)) / 60
-    val mins = totalMin % 60
+    if (diffMs <= 0L) return "Ended"
+    val totalSec = diffMs / 1000L
+    val days = totalSec / (3600 * 24)
+    val hours = (totalSec % (3600 * 24)) / 3600
+    val mins = (totalSec % 3600) / 60
+    val secs = totalSec % 60
     return when {
-        days > 0 -> "Starts in ${days}d ${hours}h"
-        hours > 0 -> "Starts in ${hours}h ${mins}m"
-        else -> "Starts in ${mins.coerceAtLeast(1)}m"
+        days > 0 -> "${days}d ${hours}h ${mins}m"
+        else -> String.format(Locale.US, "%02d:%02d:%02d", hours, mins, secs)
     }
 }
 
 /**
- * Exact PlayZ TV Horizontal Sport Category Circle (`item_event_home.xml` + `badge_circle_background.xml`):
- *  • 54dp circular dark-navy container (`#121A27`) with `#3A5BFE` Royal Blue active border
- *  • Crisp top-right `#F44336` red circular count badge with `1.dp` pure white ring!
- *  • Centered sport name below (`11sp` Medium)
+ * Exact PlayZ TV Horizontal Sport Category Circle (Screenshots 1 & 2):
+ *  • Deep dark circular icon plate (`#0A0F1A`) with `2dp` `#3A5BFE` blue ring ONLY when selected
+ *  • Top-right `#F44336` red circular count badge with crisp `1.2dp` white border
+ *  • Centered sport name below (`11.5sp`)
  */
 @Composable
 internal fun PlayzSportCategoryCircle(
@@ -124,49 +115,53 @@ internal fun PlayzSportCategoryCircle(
     modifier: Modifier = Modifier
 ) {
     val icon = if (label == "All") Icons.Filled.GridView else sportIcon(label)
-    val borderColor = if (selected) PlayzPrimary else PlayzCardStroke
-    val bgColor = if (selected) PlayzTabActiveGlow else PlayzCardBg
 
     Column(
         modifier = modifier
-            .width(68.dp)
+            .width(66.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier.size(56.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Circular sport icon plate
             Box(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(bgColor)
-                    .border(
-                        width = if (selected) 2.dp else 1.dp,
-                        color = borderColor,
-                        shape = CircleShape
+                    .background(Color(0xFF0A0F1C))
+                    .then(
+                        if (selected) Modifier.border(2.dp, PlayzPrimary, CircleShape)
+                        else Modifier.border(0.8.dp, Color(0xFF1F2A3F), CircleShape)
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = if (selected) Color.White else PlayzTextPrimary,
-                    modifier = Modifier.size(24.dp)
-                )
+                if (label == "All") {
+                    Text(
+                        text = "ALL",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = Color.White,
+                        modifier = Modifier.size(25.dp)
+                    )
+                }
             }
 
-            // Exact PlayZ TV red white-ringed count badge (`badge_circle_background.xml`)
             if (count > 0) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
-                        .size(21.dp)
+                        .offset(x = 1.dp, y = (-1).dp)
+                        .size(20.dp)
                         .clip(CircleShape)
                         .background(PlayzBadgeRed)
                         .border(1.2.dp, Color.White, CircleShape),
@@ -187,9 +182,9 @@ internal fun PlayzSportCategoryCircle(
 
         Text(
             text = label,
-            color = if (selected) PlayzPrimary else PlayzTextPrimary,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = PlayzTextPrimary,
+            fontSize = 11.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -199,16 +194,12 @@ internal fun PlayzSportCategoryCircle(
 }
 
 /**
- * Exact PlayZ TV Match Card (`item_event.xml`):
- *  • Midnight-navy `#121A27` card, `10.dp` rounded corners, crisp `1.dp` `#33FFFFFF` border
- *    (or subtle `#3A5BFE` highlight on TV focus)
- *  • Centered top league header: `18.dp` sport/league icon + bold `13sp` `"Sport || League"`
- *  • 3-Column Match Arena:
- *      - Left (`weight(1f)`): circular team crest (`40.dp`) + centered white team name
- *      - Center:
- *          * Live: pulsing red `((•))` Live badge + elapsed timer
- *          * Scheduled: white kickoff time + bold **`#3A5BFE` Royal Blue** date + countdown below
- *      - Right (`weight(1f)`): circular team crest (`40.dp`) + centered white team name
+ * Exact PlayZ TV Match Card (Screenshots 2 & 4):
+ *  • `#121A27` card, `10dp` corners, uniform `1dp` `#2E3A4E` subtle border
+ *  • Centered top header: `18dp` league/sport icon + bold `13sp` `"Sport || League"`
+ *  • Left & Right teams: BARE transparent team crests directly on `#121A27` (NO white circles!) + white names
+ *  • Center LIVE: bare pulsing red `((•))` broadcast icon + red `"Live"` below (NO box!) + bottom white `HH:MM:SS`
+ *  • Center Scheduled: white `03:00 PM` + bold `#3A5BFE` `dd/MM/yyyy` + bottom white countdown / `Ended`
  */
 @Composable
 internal fun PlayzMatchCard(
@@ -236,7 +227,7 @@ internal fun PlayzMatchCard(
         val transition = rememberInfiniteTransition(label = "playzLivePulse")
         val a by transition.animateFloat(
             initialValue = 1f,
-            targetValue = 0.35f,
+            targetValue = 0.25f,
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = 850),
                 repeatMode = RepeatMode.Reverse
@@ -252,7 +243,7 @@ internal fun PlayzMatchCard(
         shape = shape,
         containerColor = PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = if (isLive) PlayzPrimary.copy(alpha = 0.55f) else PlayzCardStroke,
+        restingBorderColor = PlayzCardStroke,
         ringColor = PlayzPrimary,
         focusScale = if (isTv) 1.02f else 1f,
         contentAlignment = Alignment.TopStart,
@@ -264,7 +255,7 @@ internal fun PlayzMatchCard(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. Centered PlayZ Header: `Sport || League`
+            // 1. Centered `Sport || League` Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -277,9 +268,7 @@ internal fun PlayzMatchCard(
                         contentScale = ContentScale.Fit,
                         describe = false,
                         sizeHint = ImageSizeHint.Icon,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clip(CircleShape)
+                        modifier = Modifier.size(18.dp)
                     )
                 } else {
                     Icon(
@@ -293,8 +282,8 @@ internal fun PlayzMatchCard(
                 Text(
                     text = headerTitle,
                     color = PlayzTextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -302,7 +291,6 @@ internal fun PlayzMatchCard(
 
             Spacer(Modifier.height(10.dp))
 
-            // 2. 3-Column Match Arena
             if (hasTwoTeams) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -315,51 +303,42 @@ internal fun PlayzMatchCard(
                     )
 
                     Column(
-                        modifier = Modifier.padding(horizontal = 6.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
                         if (isLive) {
-                            Row(
+                            Icon(
+                                imageVector = Icons.Filled.Podcasts,
+                                contentDescription = "Live",
+                                tint = PlayzLiveRed,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(100.dp))
-                                    .background(PlayzLiveRed.copy(alpha = 0.16f))
-                                    .border(1.dp, PlayzLiveRed.copy(alpha = 0.5f), RoundedCornerShape(100.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Podcasts,
-                                    contentDescription = "Live",
-                                    tint = PlayzLiveRed,
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .alpha(livePulse)
-                                )
-                                Text(
-                                    text = "Live",
-                                    color = PlayzLiveRed,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            }
+                                    .size(20.dp)
+                                    .alpha(livePulse)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Live",
+                                color = PlayzLiveRed,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
+                            )
                         } else {
                             Text(
                                 text = shortTime,
                                 color = PlayzTextPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1
                             )
                             if (dateLabel.isNotBlank()) {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(3.dp))
                                 Text(
                                     text = dateLabel,
                                     color = PlayzPrimary,
                                     fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
                                 )
                             }
@@ -375,17 +354,15 @@ internal fun PlayzMatchCard(
 
                 Spacer(Modifier.height(6.dp))
 
-                // 3. Bottom Centered Countdown / Elapsed Status (`item_event.xml` `tvCountdown`)
                 Text(
                     text = statusSub,
-                    color = if (isLive) PlayzLiveRed else PlayzTextSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = if (isLive) FontWeight.SemiBold else FontWeight.Normal,
+                    color = PlayzTextPrimary,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Normal,
                     maxLines = 1,
                     textAlign = TextAlign.Center
                 )
             } else {
-                // Single-headline event (WWE, F1 Grand Prix, UFC card)
                 val title = listOfNotNull(event.team_a_name, event.team_b_name)
                     .filter { it.isNotBlank() }
                     .joinToString(" vs ")
@@ -397,7 +374,7 @@ internal fun PlayzMatchCard(
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    PlayzCrestCircle(
+                    PlayzBareCrest(
                         logoUrl = event.team_a_logo ?: event.league_icon,
                         fallback = title,
                         size = 42.dp
@@ -414,18 +391,18 @@ internal fun PlayzMatchCard(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = if (isLive) statusSub else listOf(dateLabel, shortTime).filter { it.isNotBlank() }.joinToString(" · "),
+                            text = if (isLive) "Live · $statusSub" else listOf(dateLabel, shortTime).filter { it.isNotBlank() }.joinToString(" · "),
                             color = if (isLive) PlayzLiveRed else PlayzPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(30.dp)
                             .clip(CircleShape)
-                            .background(if (isLive) PlayzLiveRed else PlayzToolbar),
+                            .background(PlayzToolbar),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -451,13 +428,13 @@ private fun PlayzTeamColumn(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        PlayzCrestCircle(logoUrl = logoUrl, fallback = name, size = 40.dp)
-        Spacer(Modifier.height(5.dp))
+        PlayzBareCrest(logoUrl = logoUrl, fallback = name, size = 44.dp)
+        Spacer(Modifier.height(6.dp))
         Text(
             text = name,
             color = PlayzTextPrimary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Normal,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -466,37 +443,44 @@ private fun PlayzTeamColumn(
     }
 }
 
+/**
+ * Bare transparent crest directly on dark card (matches Screenshots 2 & 4 flags/NHL/NFL/NBA logos!).
+ * Falls back cleanly to a dark monogram badge only when no logo URL exists.
+ */
 @Composable
-private fun PlayzCrestCircle(
+internal fun PlayzBareCrest(
     logoUrl: String?,
     fallback: String,
     size: Dp
 ) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(if (!logoUrl.isNullOrBlank()) PlayzWhite else PlayzToolbar)
-            .border(1.dp, PlayzCardStroke, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        if (!logoUrl.isNullOrBlank()) {
+    if (!logoUrl.isNullOrBlank()) {
+        Box(
+            modifier = Modifier.size(size),
+            contentAlignment = Alignment.Center
+        ) {
             RemoteImage(
                 url = logoUrl,
                 label = fallback,
                 contentScale = ContentScale.Fit,
                 describe = false,
                 sizeHint = ImageSizeHint.Icon,
-                fallbackColor = Color(0xFF121A27),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(5.dp)
+                fallbackColor = PlayzTextPrimary,
+                modifier = Modifier.fillMaxSize()
             )
-        } else {
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(PlayzToolbar)
+                .border(1.dp, PlayzCardStroke, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
                 text = fallback.take(2).uppercase(),
                 color = PlayzTextPrimary,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
         }

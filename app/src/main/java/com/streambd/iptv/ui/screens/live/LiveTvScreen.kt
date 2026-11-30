@@ -8,11 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,28 +19,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,21 +49,21 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.Channel
 import com.streambd.iptv.data.models.LiveCategory
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppSearchField
-import com.streambd.iptv.ui.components.CategoryChip
 import com.streambd.iptv.ui.components.ChannelCard
 import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.FocusSurface
+import com.streambd.iptv.ui.components.GroupChipsRow
+import com.streambd.iptv.ui.components.GroupPickerDialog
 import com.streambd.iptv.ui.components.ImageSizeHint
-import com.streambd.iptv.ui.components.LiveBadge
 import com.streambd.iptv.ui.components.RemoteImage
 import com.streambd.iptv.ui.components.ShimmerBox
 import com.streambd.iptv.ui.components.initialFocus
@@ -83,70 +73,61 @@ import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
 import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzPrimary
-import com.streambd.iptv.ui.theme.PlayzSurface
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
-import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.theme.PlayzWhite
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 
-private const val INITIAL_ALL_FETCH_COUNT = 6
-
 /**
- * Exact PlayZ TV Live Channels Screen (`fragment_channel.xml` + `item_channel.xml`):
- *  • Flat `#1E2638` PlayZ Top Toolbar (`Live TV` + Search)
- *  • Exact PlayZ `[☰ Choose]` Category Picker chip + Horizontal Outlined Category Pills (`CustomChipStyle`)
- *  • Signature PlayZ 3-Column Dark-Navy (`#121A27`) Bordered Grid with `66dp` Circular White Logo Badges
- *  • Midnight Navy Glass Gradient Canvas (`PlayzAppGlassBrush`)
+ * Exact PlayZ TV Categories & Channels Flow (Screenshots 5, 6, 7, 8, 9, 10, 11):
+ *  • Root state (`selectedCategoryName == null`):
+ *      - Top bar: `Categories` + Refresh + Search
+ *      - **3-Column PlayZ Category Grid** (Screenshot 5: `#121A27` bordered cards with large circular logo + centered title)
+ *  • Category opened (`selectedCategoryName != null` — keeps floating capsule bottom bar visible just like Screenshots 7–10!):
+ *      - Top bar: `← CategoryName` + Refresh + Search
+ *      - Exact PlayZ **`☰ Choose` + horizontal pill group chips** (solid `#3A5BFE` active pill + Screenshot 11 searchable Choose dialog!)
+ *      - **4-Column PlayZ Channel Grid** (Screenshots 7–10: compact bordered cards with circular white logo + name)
  */
 @Composable
 fun LiveTvScreen(
     viewModel: MainViewModel,
     navController: NavController,
-    onMenuClick: (() -> Unit)? = null
+    @Suppress("UNUSED_PARAMETER") onMenuClick: (() -> Unit)? = null
 ) {
     val categories by viewModel.liveCategories.collectAsState()
     val allChannelsMap by viewModel.categoryChannels.collectAsState()
     val isLoading by viewModel.isLoadingLive.collectAsState()
-    val lastSelectedChannel by viewModel.selectedChannel.collectAsState()
     val searchLoadProgress by viewModel.searchLoadProgress.collectAsState()
 
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSubGroup by rememberSaveable { mutableStateOf("All") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var showFilterModal by rememberSaveable { mutableStateOf(false) }
+    var showGroupDialog by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
     val device = LocalDeviceProfile.current
     val isTv = device.isTv
+    val isPhonePortrait = !isTv && !device.isLandscape && device.screenWidthDp < 600
     val d = AppTheme.dimens
 
-    val gridColumns = if (!isTv && !device.isLandscape && device.screenWidthDp < 600) {
-        GridCells.Fixed(3)
-    } else {
-        GridCells.Adaptive(minSize = d.channelCardWidth)
-    }
+    val categoryColumns = if (isPhonePortrait) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 132.dp)
+    val channelColumns = if (isPhonePortrait) GridCells.Fixed(4) else GridCells.Adaptive(minSize = d.channelCardWidth)
 
+    // Fetch channels immediately when user taps a category
     LaunchedEffect(categories, selectedCategoryName) {
-        if (selectedCategoryName == null) {
-            categories.take(INITIAL_ALL_FETCH_COUNT).forEach { cat ->
-                if (allChannelsMap[cat.name] == null) {
-                    viewModel.fetchChannelsForCategory(cat.name, cat.url)
-                }
-            }
-        } else {
-            selectedSubGroup = "All"
-            val picked = categories.firstOrNull { it.name == selectedCategoryName }
-            if (picked != null && allChannelsMap[picked.name] == null) {
-                viewModel.fetchChannelsForCategory(picked.name, picked.url)
-            }
+        val catName = selectedCategoryName ?: return@LaunchedEffect
+        selectedSubGroup = "All"
+        val picked = categories.firstOrNull { it.name == catName }
+        if (picked != null && allChannelsMap[picked.name] == null) {
+            viewModel.fetchChannelsForCategory(picked.name, picked.url)
         }
     }
 
-    LaunchedEffect(searchOpen, categories) {
-        if (searchOpen && categories.isNotEmpty()) {
+    // Load all categories when global search is opened from root Categories screen
+    LaunchedEffect(searchOpen, selectedCategoryName, categories) {
+        if (searchOpen && selectedCategoryName == null && categories.isNotEmpty()) {
             viewModel.loadAllCategoriesForSearch()
         }
     }
@@ -187,6 +168,7 @@ fun LiveTvScreen(
     val selectedCategoryChannels = remember(allChannelsMap, selectedCategoryName) {
         selectedCategoryName?.let { allChannelsMap[it] }
     }
+
     val subGroups = remember(selectedCategoryChannels) {
         val unique = selectedCategoryChannels.orEmpty()
             .map { it.group.trim() }
@@ -201,7 +183,6 @@ fun LiveTvScreen(
         allLoadedChannels, selectedCategoryChannels
     ) {
         val base = when {
-            searchOpen && searchQuery.isNotBlank() -> allLoadedChannels
             selectedCategoryName == null -> allLoadedChannels
             else -> {
                 val catList = selectedCategoryChannels.orEmpty()
@@ -216,45 +197,125 @@ fun LiveTvScreen(
         }
     }
 
-    val unloadedCount = remember(categories, allChannelsMap) {
-        categories.count { allChannelsMap[it.name] == null }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(PlayzAppGlassBrush)
     ) {
-        // 1. Exact PlayZ TV `#1E2638` Flat Toolbar
-        PlayzLiveTopBar(
-            title = selectedCategoryName ?: "Live TV",
-            searchOpen = searchOpen,
-            searchQuery = searchQuery,
-            onSearchQueryChange = { searchQuery = it },
-            onToggleSearch = {
-                if (searchOpen) {
-                    searchQuery = ""
-                    searchOpen = false
-                    viewModel.cancelSearchLoad()
-                } else {
-                    searchOpen = true
+        // 1. Exact PlayZ TV Top Bar (`Categories` or `← CategoryName`, plus Refresh & Search)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(PlayzToolbar)
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (searchOpen) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            searchQuery = ""
+                            searchOpen = false
+                            viewModel.cancelSearchLoad()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Close search",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
-            },
-            onNavClick = {
-                when {
-                    selectedCategoryName != null -> {
-                        selectedCategoryName = null
-                        selectedSubGroup = "All"
+                Spacer(Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    AppSearchField(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = if (selectedCategoryName != null) "Search in $selectedCategoryName…" else "Search channels…",
+                        autoFocus = true
+                    )
+                }
+            } else {
+                if (selectedCategoryName != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                selectedCategoryName = null
+                                selectedSubGroup = "All"
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back to Categories",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
-                    onMenuClick != null && !isTv -> onMenuClick()
+                    Spacer(Modifier.width(8.dp))
+                } else {
+                    Spacer(Modifier.width(4.dp))
                 }
-            },
-            showBack = selectedCategoryName != null,
-            showMenu = selectedCategoryName == null && onMenuClick != null && !isTv
-        )
 
-        // Search category preload progress bar
-        AnimatedVisibility(visible = searchOpen && searchLoadProgress != null) {
+                Text(
+                    text = selectedCategoryName ?: "Categories",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            val activeCat = categories.firstOrNull { it.name == selectedCategoryName }
+                            if (activeCat != null) {
+                                viewModel.fetchChannelsForCategory(activeCat.name, activeCat.url)
+                            } else {
+                                viewModel.loadAllCategoriesForSearch()
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Refresh",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Spacer(Modifier.width(4.dp))
+
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable { searchOpen = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = "Search",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+
+        // Background preload progress bar while searching globally
+        AnimatedVisibility(visible = searchOpen && selectedCategoryName == null && searchLoadProgress != null) {
             val progress = searchLoadProgress
             LinearProgressIndicator(
                 progress = {
@@ -271,173 +332,128 @@ fun LiveTvScreen(
             )
         }
 
-        // 2. Exact PlayZ TV `[☰ Choose]` + Horizontal Category Pills (`fragment_channel.xml`)
-        if (categories.isNotEmpty() && !searchOpen) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // PlayZ `btnSelectPlaylist` ("Choose")
-                Row(
-                    modifier = Modifier
-                        .padding(start = 12.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (selectedCategoryName != null) PlayzTabActiveGlow else PlayzCardBg)
-                        .border(
-                            width = 1.dp,
-                            color = if (selectedCategoryName != null) PlayzPrimary else PlayzCardStroke,
-                            shape = RoundedCornerShape(18.dp)
-                        )
-                        .clickable { showFilterModal = true }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.FilterList,
-                        contentDescription = "Choose category",
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = "Choose",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                LazyRow(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item(key = "cat_all") {
-                        CategoryChip(
-                            label = "All",
-                            selected = selectedCategoryName == null,
-                            onClick = {
-                                selectedCategoryName = null
-                                selectedSubGroup = "All"
-                            }
-                        )
-                    }
-                    items(categories, key = { it.name }) { cat ->
-                        CategoryChip(
-                            label = cat.name,
-                            selected = selectedCategoryName == cat.name,
-                            onClick = {
-                                selectedCategoryName = cat.name
-                                selectedSubGroup = "All"
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
-        // Optional sub-group chips inside a chosen playlist category
-        if (!searchOpen && subGroups.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(subGroups, key = { "sub_$it" }) { grp ->
-                    CategoryChip(
-                        label = grp,
-                        selected = selectedSubGroup == grp,
-                        onClick = { selectedSubGroup = grp }
-                    )
-                }
-            }
-        }
-
-        // 3. Exact PlayZ TV 3-Column Circular-White-Logo Channel Grid
-        val isCategoryLoading = selectedCategoryName != null && selectedCategoryChannels == null
+        // 2. Main Body: Either 3-Column Categories Grid (Screenshot 5) OR 4-Column Channels Grid (Screenshots 7-10)
         when {
-            (isLoading && categories.isEmpty()) || isCategoryLoading ||
-                (selectedCategoryName == null && allLoadedChannels.isEmpty() && categories.isNotEmpty()) -> {
-                PlayzLiveGridSkeleton(columns = gridColumns)
-            }
-
-            visibleChannels.isEmpty() -> {
-                EmptyState(
-                    title = if (searchQuery.isNotBlank()) "No channels found" else "No channels available",
-                    message = if (searchQuery.isNotBlank()) {
-                        "Try another keyword or clear your filter."
-                    } else {
-                        "Check your connection or pick another category."
-                    },
-                    icon = Icons.Filled.Tv
-                )
-            }
-
-            else -> {
-                LazyVerticalGrid(
-                    columns = gridColumns,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 6.dp,
-                        bottom = d.bottomBarClearance
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val resume = lastSelectedChannel
-                    if (!searchOpen && selectedCategoryName == null && resume != null) {
-                        item(
-                            key = "continue_watching",
-                            span = { GridItemSpan(maxLineSpan) }
-                        ) {
-                            PlayzResumeChannelBanner(
-                                channel = resume,
-                                onClick = { openChannel(resume, visibleChannels) }
+            // Global search results across all channels
+            searchOpen && selectedCategoryName == null && searchQuery.isNotBlank() -> {
+                if (visibleChannels.isEmpty()) {
+                    EmptyState(
+                        title = "Channels not available!",
+                        message = "Try another channel name.",
+                        icon = Icons.Filled.Tv
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = channelColumns,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 10.dp,
+                            end = 10.dp,
+                            top = 10.dp,
+                            bottom = d.bottomBarClearance
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        itemsIndexed(
+                            items = visibleChannels,
+                            key = { idx, ch -> "gs_${idx}_${ch.name}_${ch.url}" }
+                        ) { _, channel ->
+                            ChannelCard(
+                                name = channel.name,
+                                logoUrl = channel.logo,
+                                onClick = { openChannel(channel, visibleChannels) }
                             )
                         }
                     }
+                }
+            }
 
-                    itemsIndexed(
-                        items = visibleChannels,
-                        key = { idx, ch -> "playz_ch_${idx}_${ch.name}_${ch.url}" }
-                    ) { idx, channel ->
-                        ChannelCard(
-                            name = channel.name,
-                            logoUrl = channel.logo,
-                            modifier = if (idx == 0 && isTv) Modifier.initialFocus() else Modifier,
-                            onClick = { openChannel(channel, visibleChannels) }
-                        )
-                    }
+            // ROOT VIEW: Exact PlayZ TV 3-Column Categories Grid (Screenshot 5)
+            selectedCategoryName == null -> {
+                when {
+                    isLoading && categories.isEmpty() -> PlayzCategoryGridSkeleton(columns = categoryColumns)
 
-                    if (!searchOpen && selectedCategoryName == null && unloadedCount > 0) {
-                        item(
-                            key = "load_more_categories",
-                            span = { GridItemSpan(maxLineSpan) }
+                    categories.isEmpty() -> EmptyState(
+                        title = "Channels not available!",
+                        message = "Pull or tap refresh to load categories.",
+                        icon = Icons.Filled.Tv
+                    )
+
+                    else -> {
+                        LazyVerticalGrid(
+                            columns = categoryColumns,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 10.dp,
+                                end = 10.dp,
+                                top = 10.dp,
+                                bottom = d.bottomBarClearance
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(PlayzCardBg)
-                                        .border(1.dp, PlayzPrimary, RoundedCornerShape(10.dp))
-                                        .clickable { viewModel.loadAllCategoriesForSearch() }
-                                        .padding(horizontal = 20.dp, vertical = 10.dp)
-                                ) {
-                                    Text(
-                                        text = "Load all categories (+$unloadedCount more)",
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
+                            itemsIndexed(
+                                items = categories,
+                                key = { idx, cat -> "cat_${idx}_${cat.name}" }
+                            ) { idx, category ->
+                                PlayzCategoryCard(
+                                    category = category,
+                                    modifier = if (idx == 0 && isTv) Modifier.initialFocus() else Modifier,
+                                    onClick = {
+                                        selectedCategoryName = category.name
+                                        selectedSubGroup = "All"
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // CATEGORY CHANNELS VIEW: Exact PlayZ TV `☰ Choose` + 4-Column Channel Grid (Screenshots 7-10)
+            else -> {
+                if (!searchOpen && subGroups.size > 1) {
+                    GroupChipsRow(
+                        groups = subGroups,
+                        selectedGroup = selectedSubGroup,
+                        onSelect = { selectedSubGroup = it },
+                        onShowAll = { showGroupDialog = true }
+                    )
+                }
+
+                when {
+                    selectedCategoryChannels == null -> PlayzChannelGridSkeleton(columns = channelColumns)
+
+                    visibleChannels.isEmpty() -> EmptyState(
+                        title = "Channels not available!",
+                        message = if (searchQuery.isNotBlank()) "Try a different keyword." else null,
+                        icon = Icons.Filled.Tv
+                    )
+
+                    else -> {
+                        LazyVerticalGrid(
+                            columns = channelColumns,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 10.dp,
+                                end = 10.dp,
+                                top = 6.dp,
+                                bottom = d.bottomBarClearance
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            itemsIndexed(
+                                items = visibleChannels,
+                                key = { idx, ch -> "ch_${idx}_${ch.name}_${ch.url}" }
+                            ) { idx, channel ->
+                                ChannelCard(
+                                    name = channel.name,
+                                    logoUrl = channel.logo,
+                                    modifier = if (idx == 0 && isTv) Modifier.initialFocus() else Modifier,
+                                    onClick = { openChannel(channel, visibleChannels) }
+                                )
                             }
                         }
                     }
@@ -446,323 +462,105 @@ fun LiveTvScreen(
         }
     }
 
-    if (showFilterModal && categories.isNotEmpty()) {
-        PlayzCategoryPickerDialog(
-            categories = categories,
-            currentCategory = selectedCategoryName,
-            onReset = {
-                selectedCategoryName = null
-                selectedSubGroup = "All"
-                showFilterModal = false
+    // Exact PlayZ TV Screenshot 11 Searchable `Choose` Group Picker Dialog
+    if (showGroupDialog && subGroups.isNotEmpty()) {
+        GroupPickerDialog(
+            groups = subGroups,
+            selectedGroup = selectedSubGroup,
+            onSelect = {
+                selectedSubGroup = it
+                showGroupDialog = false
             },
-            onApply = { picked ->
-                selectedCategoryName = picked
-                selectedSubGroup = "All"
-                showFilterModal = false
-            },
-            onDismiss = { showFilterModal = false }
+            onDismiss = { showGroupDialog = false }
         )
     }
 }
 
+/**
+ * Exact PlayZ TV Category Card (Screenshot 5):
+ *  • `#121A27` card, `10dp` corners, `1dp` `#33FFFFFF` border
+ *  • Centered large circular category logo (`64dp`) + centered white name below
+ */
 @Composable
-private fun PlayzLiveTopBar(
-    title: String,
-    searchOpen: Boolean,
-    searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
-    onToggleSearch: () -> Unit,
-    onNavClick: () -> Unit,
-    showBack: Boolean,
-    showMenu: Boolean
+private fun PlayzCategoryCard(
+    category: LiveCategory,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(PlayzToolbar)
-            .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (searchOpen) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleSearch),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Close search",
-                    tint = Color.White,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                AppSearchField(
-                    query = searchQuery,
-                    onQueryChange = onSearchQueryChange,
-                    placeholder = "Search channels…",
-                    autoFocus = true
-                )
-            }
-        } else {
-            if (showBack || showMenu) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onNavClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (showBack) Icons.AutoMirrored.Filled.ArrowBack else Icons.Filled.Menu,
-                        contentDescription = if (showBack) "All channels" else "Menu",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
-            }
+    val hasLogo = !category.logo.isNullOrBlank()
+    val fallbackPalette = listOf(
+        Color(0xFF1E88E5), Color(0xFF00897B), Color(0xFFE53935),
+        Color(0xFF8E24AA), Color(0xFFF4511E), Color(0xFF3949AB)
+    )
+    val badgeBg = fallbackPalette[(category.name.hashCode() and 0x7FFFFFFF) % fallbackPalette.size]
 
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleSearch),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = "Search channels",
-                    tint = Color.White,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlayzResumeChannelBanner(
-    channel: Channel,
-    onClick: () -> Unit
-) {
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
         containerColor = PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
         restingBorderColor = PlayzCardStroke,
-        ringColor = PlayzPrimary
+        ringColor = PlayzPrimary,
+        contentAlignment = Alignment.Center,
+        propagateMinConstraints = true
     ) { _ ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(PlayzWhite)
-                    .border(1.dp, PlayzCardStroke, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                RemoteImage(
-                    url = channel.logo,
-                    label = channel.name,
-                    contentScale = ContentScale.Fit,
-                    describe = false,
-                    sizeHint = ImageSizeHint.Logo,
-                    fallbackColor = Color(0xFF121A27),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(6.dp)
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    LiveBadge()
-                    Text(
-                        text = "Continue Watching",
-                        color = PlayzTextSecondary,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = channel.name,
-                    color = PlayzTextPrimary,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(PlayzPrimary),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = "Resume",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PlayzCategoryPickerDialog(
-    categories: List<LiveCategory>,
-    currentCategory: String?,
-    onReset: () -> Unit,
-    onApply: (String?) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var draftCategory by remember(currentCategory) { mutableStateOf(currentCategory) }
-
-    Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(PlayzSurface)
-                .border(1.dp, PlayzCardStroke, RoundedCornerShape(16.dp))
-                .padding(18.dp)
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Choose Category",
-                    color = PlayzTextPrimary,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(PlayzToolbar)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Close",
-                        tint = Color.White,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(230.dp)
-                    .verticalScroll(rememberScrollState())
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(if (hasLogo) PlayzWhite else badgeBg)
+                    .border(1.dp, PlayzCardStroke, CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CategoryChip(
-                        label = "All Channels",
-                        selected = draftCategory == null,
-                        onClick = { draftCategory = null }
+                if (hasLogo) {
+                    RemoteImage(
+                        url = category.logo,
+                        label = category.name,
+                        contentScale = ContentScale.Crop,
+                        describe = false,
+                        sizeHint = ImageSizeHint.Logo,
+                        fallbackColor = Color(0xFF121A27),
+                        modifier = Modifier.fillMaxSize()
                     )
-                    categories.forEach { cat ->
-                        CategoryChip(
-                            label = cat.name,
-                            selected = draftCategory == cat.name,
-                            onClick = { draftCategory = cat.name }
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = PlayzCardStroke, thickness = 0.8.dp)
-            Spacer(Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(PlayzToolbar)
-                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
-                        .clickable(onClick = onReset),
-                    contentAlignment = Alignment.Center
-                ) {
+                } else {
                     Text(
-                        text = "Reset",
-                        color = PlayzTextPrimary,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(PlayzPrimary)
-                        .clickable { onApply(draftCategory) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Apply",
+                        text = category.name.trim().take(2).uppercase(),
                         color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
+
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                text = category.name,
+                color = PlayzTextPrimary,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Normal,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
 
 @Composable
-private fun PlayzLiveGridSkeleton(columns: GridCells) {
+private fun PlayzCategoryGridSkeleton(columns: GridCells) {
     LazyVerticalGrid(
         columns = columns,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         userScrollEnabled = false
@@ -771,8 +569,28 @@ private fun PlayzLiveGridSkeleton(columns: GridCells) {
             ShimmerBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(112.dp),
+                    .height(116.dp),
                 shape = RoundedCornerShape(10.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayzChannelGridSkeleton(columns: GridCells) {
+    LazyVerticalGrid(
+        columns = columns,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        userScrollEnabled = false
+    ) {
+        items(16) {
+            ShimmerBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(0.84f),
+                shape = RoundedCornerShape(8.dp)
             )
         }
     }

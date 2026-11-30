@@ -1,16 +1,25 @@
 package com.streambd.iptv.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,11 +28,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -31,24 +46,29 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
+import com.streambd.iptv.ui.theme.PlayzNavInactive
+import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzSurface
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
+import com.streambd.iptv.ui.theme.PlayzToolbar
 import kotlinx.coroutines.delay
 import java.util.Locale
-import kotlin.math.roundToInt
 
 private data class TrackOption(
     val group: Tracks.Group,
     val index: Int,
     val title: String,
     val subtitle: String?,
-    val badge: String?,
     val selected: Boolean
 )
 
 /**
- * Playback settings dialog: Video / Audio / Subtitles.
- *
- * Takes the [Player] itself (not a snapshot), so the list stays live.
- * Selection is applied through `player.trackSelectionParameters`.
+ * Exact PlayZ TV Track Selection Dialog (Screenshot 16):
+ *  • `#17212B` compact dark dialog with `#131B29` header tabs (`VIDEO` | `AUDIO` | `TEXT`)
+ *  • Active tab in crisp `#3A5BFE` Royal Blue
+ *  • Clean white track rows (`None`, `Auto`, `1280 × 720, 1.02 Mbps`, ...) with RadioButton / Checkbox on right
+ *  • Bottom-right `CANCEL` & `OK` text actions
  */
 @Composable
 fun TrackSelectionDialog(
@@ -65,7 +85,6 @@ fun TrackSelectionDialog(
                 params = p
             }
         }
-        // Catch anything that changed between first composition and registration.
         tracks = player.currentTracks
         params = player.trackSelectionParameters
         player.addListener(listener)
@@ -82,100 +101,204 @@ fun TrackSelectionDialog(
         if (activeTab == null) emptyList() else buildOptions(activeTab, tracks, params)
     }
 
-    PremiumDialogScaffold(
-        title = "Playback settings",
-        subtitle = "Video, audio and subtitles",
-        onDismiss = onDismiss,
-        scrollContent = false  // the LazyColumn below handles its own scroll
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        if (activeTab == null) {
-            Text(
-                text = "No tracks available yet. Try again once playback starts.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp)
-            )
-            return@PremiumDialogScaffold
-        }
-
-        // ── Tabs (Material style: label + underline on the selected one) ──
-        DialogTabRow(
-            labels = availableTabs.map { type ->
-                when (type) {
-                    C.TRACK_TYPE_VIDEO -> "Video"
-                    C.TRACK_TYPE_AUDIO -> "Audio"
-                    else -> "Subtitles"
-                }
-            },
-            selectedIndex = availableTabs.indexOf(activeTab).coerceAtLeast(0),
-            onSelect = { selectedTab = availableTabs[it] }
-        )
-
-        val isText = activeTab == C.TRACK_TYPE_TEXT
-        val defaultSelected = if (isText) options.none { it.selected }
-        else params.overrides.values.none { it.type == activeTab }
-
-        // FIX: guard against -1 when nothing is selected (edge case with unsupported overrides).
-        val selectedIndex = options.indexOfFirst { it.selected }
-        val focusIndex = if (defaultSelected) 0
-        else (if (selectedIndex >= 0) selectedIndex + 1 else 0)
-
-        val listState = rememberLazyListState()
-        val listFocus = remember { FocusRequester() }
-
-        // Put focus on the current choice once. Re-run when the tab changes.
-        LaunchedEffect(activeTab) {
-            delay(80)
-            try {
-                listState.scrollToItem(focusIndex)
-                delay(40)
-                listFocus.requestFocus()
-            } catch (_: Exception) {}
-        }
-
-        LazyColumn(
-            state = listState,
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = rememberDialogListMaxHeight(320.dp)),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(rememberDialogRowGap())
+                .padding(horizontal = 24.dp, vertical = 20.dp)
+                .widthIn(max = 360.dp),
+            shape = RoundedCornerShape(10.dp),
+            color = PlayzSurface,
+            shadowElevation = 18.dp
         ) {
-            item(key = "default_$activeTab") {
-                PremiumOptionRow(
-                    title = if (isText) "Off" else "Auto",
-                    subtitle = if (isText) null else "Let the player choose",
-                    selected = defaultSelected,
-                    focusRequester = if (focusIndex == 0) listFocus else null,
-                    onClick = {
-                        player.trackSelectionParameters = player.trackSelectionParameters
-                            .buildUpon()
-                            .clearOverridesOfType(activeTab)
-                            .setTrackTypeDisabled(activeTab, isText)
-                            .build()
-                        onDismiss()
-                    }
-                )
-            }
-            itemsIndexed(options, key = { i, _ -> "${activeTab}_$i" }) { i, option ->
-                PremiumOptionRow(
-                    title = option.title,
-                    subtitle = option.subtitle,
-                    badge = option.badge,
-                    selected = option.selected,
-                    focusRequester = if (focusIndex == i + 1) listFocus else null,
-                    onClick = {
-                        player.trackSelectionParameters = player.trackSelectionParameters
-                            .buildUpon()
-                            .setTrackTypeDisabled(activeTab, false)
-                            .setOverrideForType(
-                                TrackSelectionOverride(option.group.mediaTrackGroup, option.index)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (activeTab == null) {
+                    Text(
+                        text = "No tracks available yet. Try again once playback starts.",
+                        color = PlayzTextSecondary,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(20.dp)
+                    )
+                } else {
+                    // Exact PlayZ Top Tab Strip: VIDEO | AUDIO | TEXT
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(PlayzToolbar)
+                            .padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        availableTabs.forEach { type ->
+                            val isTabSelected = type == activeTab
+                            val tabLabel = when (type) {
+                                C.TRACK_TYPE_VIDEO -> "VIDEO"
+                                C.TRACK_TYPE_AUDIO -> "AUDIO"
+                                else -> "TEXT"
+                            }
+                            Text(
+                                text = tabLabel,
+                                color = if (isTabSelected) PlayzPrimary else PlayzNavInactive,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.7.sp,
+                                modifier = Modifier
+                                    .clickable { selectedTab = type }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
                             )
-                            .build()
-                        onDismiss()
+                        }
                     }
-                )
+
+                    val isDisabled = activeTab in params.disabledTrackTypes
+                    val isAuto = !isDisabled && params.overrides.values.none { it.type == activeTab }
+                    val listState = rememberLazyListState()
+                    val listFocus = remember { FocusRequester() }
+
+                    LaunchedEffect(activeTab) {
+                        delay(60)
+                        runCatching { listFocus.requestFocus() }
+                    }
+
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = rememberDialogListMaxHeight(280.dp))
+                            .padding(vertical = 6.dp)
+                    ) {
+                        // Row 1: None
+                        item(key = "none_$activeTab") {
+                            PlayzTrackRadioRow(
+                                label = "None",
+                                selected = isDisabled,
+                                useCheckbox = false,
+                                onClick = {
+                                    player.trackSelectionParameters = player.trackSelectionParameters
+                                        .buildUpon()
+                                        .clearOverridesOfType(activeTab)
+                                        .setTrackTypeDisabled(activeTab, true)
+                                        .build()
+                                    onDismiss()
+                                }
+                            )
+                        }
+
+                        // Row 2: Auto
+                        item(key = "auto_$activeTab") {
+                            PlayzTrackRadioRow(
+                                label = "Auto",
+                                selected = isAuto,
+                                useCheckbox = false,
+                                modifier = Modifier.focusRequester(listFocus),
+                                onClick = {
+                                    player.trackSelectionParameters = player.trackSelectionParameters
+                                        .buildUpon()
+                                        .clearOverridesOfType(activeTab)
+                                        .setTrackTypeDisabled(activeTab, false)
+                                        .build()
+                                    onDismiss()
+                                }
+                            )
+                        }
+
+                        // Individual quality / audio / text tracks
+                        itemsIndexed(options, key = { i, _ -> "${activeTab}_$i" }) { _, option ->
+                            PlayzTrackRadioRow(
+                                label = option.title,
+                                selected = option.selected,
+                                useCheckbox = true,
+                                onClick = {
+                                    player.trackSelectionParameters = player.trackSelectionParameters
+                                        .buildUpon()
+                                        .setTrackTypeDisabled(activeTab, false)
+                                        .setOverrideForType(
+                                            TrackSelectionOverride(option.group.mediaTrackGroup, option.index)
+                                        )
+                                        .build()
+                                    onDismiss()
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Bottom-right `CANCEL`  `OK`
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = "CANCEL",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clickable(onClick = onDismiss)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "OK",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clickable(onClick = onDismiss)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun PlayzTrackRadioRow(
+    label: String,
+    selected: Boolean,
+    useCheckbox: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = PlayzTextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (useCheckbox) {
+            Checkbox(
+                checked = selected,
+                onCheckedChange = { onClick() },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = PlayzPrimary,
+                    checkmarkColor = Color.White,
+                    uncheckedColor = Color.White.copy(alpha = 0.78f)
+                )
+            )
+        } else {
+            RadioButton(
+                selected = selected,
+                onClick = onClick,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = PlayzPrimary,
+                    unselectedColor = Color.White.copy(alpha = 0.78f)
+                )
+            )
         }
     }
 }
@@ -191,13 +314,12 @@ private fun buildOptions(type: Int, tracks: Tracks, params: TrackSelectionParame
             val selected = if (type == C.TRACK_TYPE_TEXT) {
                 !typeDisabled && group.isTrackSelected(i)
             } else {
-                override?.trackIndices?.contains(i) == true
+                !typeDisabled && override?.trackIndices?.contains(i) == true
             }
             raw += describe(group, i, type, selected)
         }
     }
 
-    // Same title twice (e.g. two English audio tracks) → add a number suffix.
     val counts = raw.groupingBy { it.title }.eachCount()
     val seen = mutableMapOf<String, Int>()
     return raw.map { option ->
@@ -216,45 +338,24 @@ private fun describe(group: Tracks.Group, index: Int, type: Int, selected: Boole
     return when (type) {
         C.TRACK_TYPE_VIDEO -> {
             val hasSize = format.width > 0 && format.height > 0
-            val parts = listOfNotNull(
-                format.frameRate.takeIf { it > 0f }?.let { "${it.roundToInt()} fps" },
-                format.bitrate.takeIf { it > 0 }
-                    ?.let { String.format(Locale.US, "%.1f Mbps", it / 1_000_000.0) },
-                codecName(format.sampleMimeType)
-            )
-            TrackOption(
-                group, index,
-                title = if (hasSize) "${format.width} × ${format.height}" else "Video",
-                subtitle = parts.joinToString("  •  ").ifEmpty { null },
-                badge = if (hasSize) qualityBadge(format.height) else null,
-                selected = selected
-            )
+            val bitrate = format.bitrate.takeIf { it > 0 }
+                ?.let { String.format(Locale.US, "%.2f Mbps", it / 1_000_000.0) }
+            val title = buildString {
+                if (hasSize) append("${format.width} × ${format.height}") else append("Video")
+                if (bitrate != null) append(", $bitrate")
+            }
+            TrackOption(group, index, title = title, subtitle = null, selected = selected)
         }
         C.TRACK_TYPE_AUDIO -> {
-            val title = language ?: label ?: "Audio"
-            val parts = listOfNotNull(
-                label?.takeIf { it != title },
-                codecName(format.sampleMimeType),
-                format.bitrate.takeIf { it > 0 }
-                    ?.let { String.format(Locale.US, "%.0f kbps", it / 1000.0) }
-            )
-            TrackOption(
-                group, index,
-                title = title,
-                subtitle = parts.joinToString("  •  ").ifEmpty { null },
-                badge = channelBadge(format.channelCount),
-                selected = selected
-            )
+            val title = listOfNotNull(
+                language ?: label ?: "Audio",
+                codecName(format.sampleMimeType)
+            ).joinToString(", ")
+            TrackOption(group, index, title = title, subtitle = null, selected = selected)
         }
         else -> {
             val title = language ?: label ?: "Subtitle"
-            TrackOption(
-                group, index,
-                title = title,
-                subtitle = label?.takeIf { it != title },
-                badge = null,
-                selected = selected
-            )
+            TrackOption(group, index, title = title, subtitle = null, selected = selected)
         }
     }
 }
@@ -262,7 +363,6 @@ private fun describe(group: Tracks.Group, index: Int, type: Int, selected: Boole
 private fun languageName(format: Format): String? {
     val lang = format.language
     if (lang.isNullOrBlank() || lang == C.LANGUAGE_UNDETERMINED) return null
-    // Handles common 3-letter codes that Locale.forLanguageTag misses.
     val normalized = when (lang.lowercase()) {
         "eng" -> "en"
         "ben" -> "bn"
@@ -280,24 +380,6 @@ private fun languageName(format: Format): String? {
     return name.takeIf { it.isNotBlank() } ?: lang
 }
 
-private fun qualityBadge(height: Int): String? = when {
-    height >= 2160 -> "4K"
-    height >= 1440 -> "2K"
-    height >= 1080 -> "FHD"
-    height >= 720 -> "HD"
-    height > 0 -> "SD"
-    else -> null
-}
-
-private fun channelBadge(count: Int): String? = when (count) {
-    Format.NO_VALUE, 0 -> null
-    1 -> "Mono"
-    2 -> "Stereo"
-    6 -> "5.1"
-    8 -> "7.1"
-    else -> "${count}ch"
-}
-
 private fun codecName(mime: String?): String? = when (mime) {
     MimeTypes.VIDEO_H264 -> "H.264"
     MimeTypes.VIDEO_H265 -> "HEVC"
@@ -310,4 +392,3 @@ private fun codecName(mime: String?): String? = when (mime) {
     MimeTypes.AUDIO_OPUS -> "Opus"
     else -> null
 }
-

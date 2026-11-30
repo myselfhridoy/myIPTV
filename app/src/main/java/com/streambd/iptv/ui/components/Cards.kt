@@ -49,15 +49,8 @@ import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzWhite
 
-/**
- * Decode-size buckets for Coil so posters, logos and backdrops are never
- * decoded larger than needed on low-RAM devices and Android TV.
- */
 enum class ImageSizeHint { Auto, Icon, Logo, Poster, Backdrop }
 
-/**
- * Crisp PlayZ TV Live Indicator (`#F44336` broadcast dot + `"LIVE"`).
- */
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier) {
     Row(
@@ -85,7 +78,6 @@ fun LiveBadge(modifier: Modifier = Modifier) {
     }
 }
 
-/** Crisp PlayZ TV Rating Badge (`★ 8.4`). */
 @Composable
 fun RatingBadge(text: String, modifier: Modifier = Modifier) {
     Box(
@@ -106,12 +98,10 @@ fun RatingBadge(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Exact PlayZ TV Channel Card (`item_channel.xml`):
- *  • Midnight-navy `#121A27` card (`10.dp` corners) with crisp `1.dp` `#33FFFFFF` border
- *    (lights up in `#3A5BFE` on TV D-pad focus!)
- *  • Signature PlayZ TV **68dp Circular White Logo Badge** (`CircleShape`, `#FFFFFF` fill +
- *    thin `#33FFFFFF` circular ring) framing every TV logo uniformly
- *  • Crisp centered 1-line white channel name underneath
+ * Exact PlayZ TV 4-Column Channel Card (Screenshots 7, 8, 9, 10, 14):
+ *  • Midnight `#121A27` card (`8dp` corners) with crisp `1dp` `#33FFFFFF` border (`#3A5BFE` when active/focused)
+ *  • Large full-width circular white logo (`aspectRatio(1f)`, `CircleShape`, `#FFFFFF`) filling the upper tile
+ *  • Clean centered 1-line white channel name underneath
  */
 @Composable
 fun ChannelCard(
@@ -122,20 +112,21 @@ fun ChannelCard(
     onLongClick: (() -> Unit)? = null,
     subtitle: String? = null,
     isLive: Boolean = false,
+    isSelected: Boolean = false,
     showTitle: Boolean = true,
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val cardShape = RoundedCornerShape(10.dp)
+    val cardShape = RoundedCornerShape(8.dp)
 
     FocusSurface(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier.semantics(mergeDescendants = true) {},
         shape = cardShape,
-        containerColor = PlayzCardBg,
+        containerColor = if (isSelected) PlayzTabActiveGlow else PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = PlayzCardStroke,
+        restingBorderColor = if (isSelected) PlayzPrimary else PlayzCardStroke,
         ringColor = PlayzPrimary,
         focusRequester = focusRequester,
         onFocused = onFocused,
@@ -146,14 +137,15 @@ fun ChannelCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                    .padding(horizontal = 5.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Signature PlayZ TV Circular White Channel Logo Badge (item_channel.xml)
                 Box(
                     modifier = Modifier
-                        .size(66.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp)
+                        .aspectRatio(1f)
                         .clip(CircleShape)
                         .background(PlayzWhite)
                         .border(1.dp, PlayzCardStroke, CircleShape),
@@ -168,17 +160,17 @@ fun ChannelCard(
                         fallbackColor = Color(0xFF121A27),
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(8.dp)
+                            .padding(5.dp)
                     )
                 }
 
                 if (showTitle) {
-                    Spacer(Modifier.height(7.dp))
+                    Spacer(Modifier.height(5.dp))
                     Text(
                         text = name,
-                        color = PlayzTextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        color = if (isSelected) PlayzPrimary else PlayzTextPrimary,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
@@ -188,7 +180,7 @@ fun ChannelCard(
                         Text(
                             text = subtitle,
                             color = PlayzTextSecondary,
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
@@ -202,8 +194,8 @@ fun ChannelCard(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(8.dp)
+                        .padding(5.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
                         .background(PlayzLiveRed)
                 )
@@ -212,9 +204,6 @@ fun ChannelCard(
     }
 }
 
-/**
- * PlayZ TV Midnight-Bordered Movie / Series Poster Card (`10.dp` corners + `1.dp` `#33FFFFFF` border).
- */
 @Composable
 fun PosterCard(
     title: String,

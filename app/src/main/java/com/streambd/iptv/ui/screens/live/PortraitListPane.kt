@@ -1,5 +1,6 @@
 package com.streambd.iptv.ui.screens.live
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,11 +31,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,66 +44,62 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.streambd.iptv.ui.components.EqualizerBars
-import com.streambd.iptv.ui.components.FocusSurface
-import com.streambd.iptv.ui.components.ImageSizeHint
-import com.streambd.iptv.ui.components.LiveBadge
-import com.streambd.iptv.ui.components.RemoteImage
+import com.streambd.iptv.data.models.SportzfyEvent
+import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.components.ChannelCard
+import com.streambd.iptv.ui.screens.events.PlayzBareCrest
+import com.streambd.iptv.ui.screens.events.PlayzMatchCard
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
 import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzLiveRed
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
-import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzToolbar
-import com.streambd.iptv.ui.theme.PlayzWhite
 import com.streambd.iptv.ui.viewmodels.PlayerListEntry
 
 /**
- * Exact PlayZ TV Portrait Player Below-Video Pane (`activity_player.xml` + `item_link.xml` + `refresh_button_back.xml`):
- *  • Midnight Navy Glass canvas (`PlayzAppGlassBrush`)
- *  • Signature PlayZ TV Server Bar right below video:
- *      - Circular Refresh button (`#121A27` + `#33FFFFFF` stroke)
- *      - Horizontal `7.dp` PlayZ Server Chips (`✓ Server` with `1.5.dp` `#3A5BFE` active stroke!)
- *  • Compact Now-Playing bordered card (`CircleShape` white channel logo + title + Live badge + Quality button;
- *    ZERO duplicate Fullscreen or Sources buttons!)
- *  • Scrollable PlayZ Midnight bordered channels/events list below
+ * Exact PlayZ TV Portrait Below-Video Player Pane (Screenshots 4 & 14):
+ *  • **Live Events Mode (`isEventList`) — Exact Screenshot 4:**
+ *      1. Oval Refresh button (`#121A27` + `#33FFFFFF`) + Horizontal `✓ Server` chips (`#3A5BFE` active stroke)
+ *      2. Match Details Strip (`Team A | red ((•)) Live | Team B | divider | Share`)
+ *      3. Scrollable list of exact PlayZ Match Cards (`PlayzMatchCard`)
+ *  • **Channel Mode — Exact Screenshot 14:**
+ *      1. Optional Refresh + Server chips bar when multiple links exist
+ *      2. Exact **4-Column Circular-Logo Channel Card Grid** (`GridCells.Fixed(4)`)!
  */
 @Composable
 fun PortraitListPane(
-    heading: String,
+    @Suppress("UNUSED_PARAMETER") heading: String,
     entries: List<PlayerListEntry>,
     currentKey: String?,
     fallbackTitle: String,
-    fallbackSubtitle: String?,
+    @Suppress("UNUSED_PARAMETER") fallbackSubtitle: String?,
     onSelect: (PlayerListEntry) -> Unit,
     modifier: Modifier = Modifier,
     hasSources: Boolean = false,
     onOpenSources: (() -> Unit)? = null,
-    onOpenTracks: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onOpenTracks: (() -> Unit)? = null,
     @Suppress("UNUSED_PARAMETER") onFullscreen: (() -> Unit)? = null,
     sources: Map<String, String> = emptyMap(),
     currentSourceUrl: String? = null,
     onSelectSource: ((String) -> Unit)? = null,
     onRefresh: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val device = LocalDeviceProfile.current
+    val isEventList = remember(entries) { entries.any { it.isEvent } }
     val currentIndex = remember(currentKey, entries) {
         entries.indexOfFirst { it.key == currentKey }
     }
     val current = entries.getOrNull(currentIndex)
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (currentIndex - 1).coerceAtLeast(0)
-    )
-    LaunchedEffect(currentIndex) {
-        if (currentIndex >= 0) listState.animateScrollToItem((currentIndex - 1).coerceAtLeast(0))
-    }
-
     val sourceList = remember(sources) { sources.entries.toList() }
 
     Column(
@@ -106,22 +107,23 @@ fun PortraitListPane(
             .background(PlayzAppGlassBrush)
             .navigationBarsPadding()
     ) {
-        // 1. Exact PlayZ TV Server Chip Strip + Oval Refresh Button (`activity_player.xml`)
-        if (sourceList.isNotEmpty() || onRefresh != null || (hasSources && onOpenSources != null)) {
+        // 1. Exact PlayZ Server Bar (Oval Refresh + `✓` Blue-Bordered Server Chips)
+        if (sourceList.isNotEmpty() || (isEventList && onRefresh != null) || (hasSources && onOpenSources != null)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(PlayzToolbar.copy(alpha = 0.65f))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    .background(PlayzToolbar.copy(alpha = 0.55f))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onRefresh != null) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
+                            .height(34.dp)
+                            .width(46.dp)
+                            .clip(RoundedCornerShape(17.dp))
                             .background(PlayzCardBg)
-                            .border(1.dp, PlayzCardStroke, CircleShape)
+                            .border(1.dp, PlayzCardStroke, RoundedCornerShape(17.dp))
                             .clickable(onClick = onRefresh),
                         contentAlignment = Alignment.Center
                     ) {
@@ -154,8 +156,7 @@ fun PortraitListPane(
                                     )
                                     .clickable { onSelectSource(url) }
                                     .padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (isActive) {
                                     Icon(
@@ -164,13 +165,13 @@ fun PortraitListPane(
                                         tint = Color.White,
                                         modifier = Modifier.size(14.dp)
                                     )
-                                    Spacer(Modifier.width(4.dp))
+                                    Spacer(Modifier.width(5.dp))
                                 }
                                 Text(
                                     text = label,
                                     color = PlayzTextPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                                     maxLines = 1
                                 )
                             }
@@ -197,7 +198,7 @@ fun PortraitListPane(
                         Text(
                             text = "Switch Server",
                             color = Color.White,
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -206,218 +207,180 @@ fun PortraitListPane(
             HorizontalDivider(color = PlayzCardStroke, thickness = 0.7.dp)
         }
 
-        // 2. PlayZ Now-Playing Info Banner Card (`item_details_container`)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(PlayzCardBg)
-                .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val logoUrl = current?.imageUrl
-            if (!logoUrl.isNullOrBlank()) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(PlayzWhite)
-                        .border(1.dp, PlayzCardStroke, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    RemoteImage(
-                        url = logoUrl,
-                        label = current.title,
-                        contentScale = ContentScale.Fit,
-                        sizeHint = ImageSizeHint.Logo,
-                        describe = false,
-                        fallbackColor = Color(0xFF121A27),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(5.dp)
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = current?.title ?: fallbackTitle,
-                    color = PlayzTextPrimary,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(3.dp))
+        if (isEventList) {
+            // ── EXACT SCREENSHOT 4: Match Details Strip + PlayZ Match Cards ──
+            if (current != null && (!current.teamAName.isNullOrBlank() || !current.teamBName.isNullOrBlank())) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (current?.live != false) {
-                        LiveBadge()
-                    }
-                    val sub = current?.subtitle ?: fallbackSubtitle
-                    if (!sub.isNullOrBlank()) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        PlayzBareCrest(
+                            logoUrl = current.teamALogo,
+                            fallback = current.teamAName ?: fallbackTitle,
+                            size = 38.dp
+                        )
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = sub,
-                            color = PlayzTextSecondary,
-                            style = MaterialTheme.typography.labelSmall,
+                            text = current.teamAName.orEmpty(),
+                            color = PlayzTextPrimary,
+                            fontSize = 12.sp,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Podcasts,
+                            contentDescription = "Live",
+                            tint = if (current.live) PlayzLiveRed else PlayzPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = if (current.live) "Live" else "Match",
+                            color = if (current.live) PlayzLiveRed else PlayzPrimary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        PlayzBareCrest(
+                            logoUrl = current.teamBLogo,
+                            fallback = current.teamBName ?: fallbackTitle,
+                            size = 38.dp
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = current.teamBName.orEmpty(),
+                            color = PlayzTextPrimary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp)
+                            .width(1.dp)
+                            .height(38.dp)
+                            .background(PlayzCardStroke)
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                val shareText = "Watching ${current.title} live on StreamBD!"
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                }
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(intent, "Share match"))
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = "Share match",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
+                HorizontalDivider(color = PlayzCardStroke, thickness = 0.7.dp)
             }
 
-            if (onOpenTracks != null) {
-                Spacer(Modifier.width(8.dp))
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(PlayzToolbar)
-                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(8.dp))
-                        .clickable(onClick = onOpenTracks)
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Tune,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = "Quality",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
-
-        // 3. Playlist / Related Channels Section Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = heading,
-                color = PlayzTextPrimary,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+            val listState = rememberLazyListState(
+                initialFirstVisibleItemIndex = (currentIndex - 1).coerceAtLeast(0)
             )
-            Text(
-                text = "${entries.size} channels",
-                color = PlayzPrimary,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        // 4. PlayZ Bordered Channel List
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            itemsIndexed(
-                items = entries,
-                key = { idx, e -> "$idx|${e.key}" }
-            ) { _, entry ->
-                PlayzPortraitChannelRow(
-                    entry = entry,
-                    isCurrent = entry.key == currentKey,
-                    onClick = { onSelect(entry) }
-                )
+            LaunchedEffect(currentIndex) {
+                if (currentIndex >= 0) listState.animateScrollToItem((currentIndex - 1).coerceAtLeast(0))
             }
-        }
-    }
-}
 
-@Composable
-private fun PlayzPortraitChannelRow(
-    entry: PlayerListEntry,
-    isCurrent: Boolean,
-    onClick: () -> Unit
-) {
-    val rowShape = RoundedCornerShape(10.dp)
-
-    FocusSurface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = rowShape,
-        containerColor = if (isCurrent) PlayzTabActiveGlow else PlayzCardBg,
-        focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = if (isCurrent) PlayzPrimary else PlayzCardStroke,
-        ringColor = PlayzPrimary,
-        contentAlignment = Alignment.CenterStart,
-        propagateMinConstraints = true
-    ) { _ ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(PlayzWhite)
-                    .border(1.dp, PlayzCardStroke, CircleShape),
-                contentAlignment = Alignment.Center
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                RemoteImage(
-                    url = entry.imageUrl,
-                    label = entry.title,
-                    contentScale = ContentScale.Fit,
-                    sizeHint = ImageSizeHint.Logo,
-                    describe = false,
-                    fallbackColor = Color(0xFF121A27),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(5.dp)
-                )
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = entry.title,
-                    color = PlayzTextPrimary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!entry.subtitle.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = entry.subtitle,
-                        color = PlayzTextSecondary,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                itemsIndexed(
+                    items = entries,
+                    key = { idx, e -> "ev_row_${idx}_${e.key}" }
+                ) { _, entry ->
+                    val pseudoEvent = remember(entry) {
+                        SportzfyEvent(
+                            id = entry.key,
+                            sport = entry.sport,
+                            league = entry.league ?: entry.subtitle,
+                            league_icon = entry.leagueIcon ?: entry.imageUrl,
+                            team_a_name = entry.teamAName ?: entry.title,
+                            team_a_logo = entry.teamALogo,
+                            team_b_name = entry.teamBName,
+                            team_b_logo = entry.teamBLogo,
+                            starts_at = entry.startsAt,
+                            is_live = if (entry.live) 1 else 0
+                        )
+                    }
+                    PlayzMatchCard(
+                        event = pseudoEvent,
+                        isTv = device.isTv,
+                        onClick = { onSelect(entry) }
                     )
                 }
             }
+        } else {
+            // ── EXACT SCREENSHOT 14: 4-Column Circular-Logo Channel Card Grid ──
+            val gridState = rememberLazyGridState(
+                initialFirstVisibleItemIndex = (currentIndex - 4).coerceAtLeast(0)
+            )
+            LaunchedEffect(currentIndex) {
+                if (currentIndex >= 0) gridState.animateScrollToItem((currentIndex - 4).coerceAtLeast(0))
+            }
 
-            Spacer(Modifier.width(8.dp))
+            val cols = if (!device.isTv && device.screenWidthDp < 600) {
+                GridCells.Fixed(4)
+            } else {
+                GridCells.Adaptive(minSize = 100.dp)
+            }
 
-            if (isCurrent) {
-                EqualizerBars(color = PlayzPrimary)
-            } else if (entry.live) {
-                LiveBadge()
+            LazyVerticalGrid(
+                state = gridState,
+                columns = cols,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                gridItemsIndexed(
+                    items = entries,
+                    key = { idx, e -> "ch_grid_${idx}_${e.key}" }
+                ) { _, entry ->
+                    ChannelCard(
+                        name = entry.title,
+                        logoUrl = entry.imageUrl,
+                        isSelected = entry.key == currentKey,
+                        onClick = { onSelect(entry) }
+                    )
+                }
             }
         }
     }

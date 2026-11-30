@@ -3,6 +3,7 @@ package com.streambd.iptv.ui.screens.events
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,12 +28,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -52,37 +54,42 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.SportzfyEvent
 import com.streambd.iptv.data.models.SportzfyStream
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppSearchField
-import com.streambd.iptv.ui.components.CategoryChip
 import com.streambd.iptv.ui.components.EmptyState
-import com.streambd.iptv.ui.components.PremiumDialogScaffold
-import com.streambd.iptv.ui.components.PremiumOptionRow
 import com.streambd.iptv.ui.components.ShimmerBox
 import com.streambd.iptv.ui.components.initialFocus
 import com.streambd.iptv.ui.components.restoreFocus
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzLiveRed
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzSurface
+import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
+import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.viewmodels.LiveEventsViewModel
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import kotlinx.coroutines.launch
 
 /**
- * Exact PlayZ TV Live Events Screen (`fragment_event.xml` + `item_event_home.xml` + `item_event.xml`):
- *  • Flat `#1E2638` PlayZ Top Toolbar (`StreamBD` + Refresh / Search / Menu)
- *  • Signature Horizontal Circular Sport Category Icons with `#F44336` white-ringed count badges
- *  • PlayZ Outlined Status Chips (`✓ All (N)`, `Live (N)`, `Today (N)`, `Upcoming (N)`)
- *  • Bordered `#121A27` PlayZ Match Cards (`Sport || League` centered header, crests, live pulse / `#3A5BFE` date)
+ * Exact PlayZ TV Live Events Screen (Screenshots 1, 2, 3):
+ *  • Flat `#1E2638` top toolbar (`StreamBD` + Refresh + Search — clean, no side menu button)
+ *  • Horizontal circular sport category avatars with `#3A5BFE` active ring & red count badges
+ *  • Outlined status chips (`✓ All (N)`, red-icon `((•)) Live (N)`, `🕒 Today's (N)`, `🕒 Upcoming`)
+ *  • Bordered PlayZ Match Cards + Screenshot 3 `"Multiple links available"` clean text picker dialog
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,7 +97,7 @@ fun LiveEventsScreen(
     eventsViewModel: LiveEventsViewModel,
     mainViewModel: MainViewModel,
     navController: NavController,
-    onMenuClick: (() -> Unit)? = null
+    @Suppress("UNUSED_PARAMETER") onMenuClick: (() -> Unit)? = null
 ) {
     val events by eventsViewModel.events.collectAsState()
     val isLoading by eventsViewModel.isLoading.collectAsState()
@@ -122,7 +129,7 @@ fun LiveEventsScreen(
     }
 
     val categories = remember(events) {
-        val preferred = listOf("All", "Cricket", "Football", "Motorsports", "Wrestling", "WWE")
+        val preferred = listOf("All", "Football", "Cricket", "Motorsports", "Wrestling", "WWE")
         val extras = sportsCount.keys.filter { it !in preferred }.sorted()
         (preferred + extras).filter { it == "All" || sportsCount.containsKey(it) }
     }
@@ -137,7 +144,6 @@ fun LiveEventsScreen(
 
     val filteredEvents = remember(events, selectedCategory, selectedStatus, searchQuery) {
         val list = filterEvents(events, selectedCategory, selectedStatus, searchQuery)
-        // Show live events at top just like PlayZ TV
         if (selectedStatus == EventStatus.All) {
             list.sortedWith(
                 compareByDescending<SportzfyEvent> { it.is_live == 1 }
@@ -196,33 +202,15 @@ fun LiveEventsScreen(
             .nestedScroll(pullToRefreshState.nestedScrollConnection)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // ── 1. Exact PlayZ TV `#1E2638` Flat Toolbar (`activity_main.xml`) ──
+            // 1. Exact PlayZ TV Top Toolbar (Screenshot 2: Title + Refresh + Search)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(PlayzToolbar)
                     .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (onMenuClick != null && !isTv) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onMenuClick),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Menu,
-                            contentDescription = "Menu",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                }
-
                 Text(
                     text = "StreamBD",
                     color = Color.White,
@@ -242,9 +230,11 @@ fun LiveEventsScreen(
                         imageVector = Icons.Filled.Refresh,
                         contentDescription = "Refresh events",
                         tint = Color.White,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
+
+                Spacer(Modifier.width(4.dp))
 
                 Box(
                     modifier = Modifier
@@ -264,7 +254,7 @@ fun LiveEventsScreen(
                         imageVector = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
                         contentDescription = if (searchOpen) "Close search" else "Search matches",
                         tint = if (searchOpen) PlayzPrimary else Color.White,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
@@ -285,7 +275,7 @@ fun LiveEventsScreen(
                 }
             }
 
-            // ── 2. Exact PlayZ TV Circular Sport Category Row (`item_event_home.xml`) ──
+            // 2. Exact PlayZ Circular Sport Category Avatars
             if (categories.size > 1) {
                 LazyRow(
                     modifier = Modifier
@@ -305,7 +295,7 @@ fun LiveEventsScreen(
                 }
             }
 
-            // ── 3. Exact PlayZ TV Outlined Status Filter Pills (`CustomChipStyle`) ──
+            // 3. Exact PlayZ Outlined Status Chips (`✓ All (68)`, red `((•)) Live (6)`, `🕒 Today's (5)`)
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -315,19 +305,49 @@ fun LiveEventsScreen(
             ) {
                 itemsIndexed(items = visibleStatuses, key = { _, st -> "st_${st.name}" }) { _, status ->
                     val count = statusCounts[status] ?: 0
-                    val label = if (count > 0) "${status.label} ($count)" else status.label
-                    CategoryChip(
-                        label = label,
-                        selected = selectedStatus == status,
-                        icon = status.icon,
-                        onClick = { selectedStatus = status }
-                    )
+                    val isSelected = selectedStatus == status
+                    val displayName = if (status == EventStatus.Today) "Today's" else status.label
+                    val label = if (count > 0) "$displayName ($count)" else displayName
+                    val iconTint = when {
+                        status == EventStatus.Live -> PlayzLiveRed
+                        else -> Color.White
+                    }
+                    val leadIcon = if (isSelected && status != EventStatus.Live) Icons.Filled.Check else status.icon
+
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(if (isSelected) PlayzTabActiveGlow else PlayzCardBg)
+                            .border(
+                                width = if (isSelected) 1.4.dp else 1.dp,
+                                color = if (isSelected) PlayzPrimary else PlayzCardStroke,
+                                shape = RoundedCornerShape(100.dp)
+                            )
+                            .clickable { selectedStatus = status }
+                            .padding(horizontal = 13.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = leadIcon,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = label,
+                            color = PlayzTextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
 
-            // ── 4. PlayZ TV Bordered Match Card Feed (`item_event.xml`) ──
+            // 4. Match Cards Feed
             when {
                 isLoading -> PlayzEventsSkeleton(d.screenPaddingH)
 
@@ -344,7 +364,7 @@ fun LiveEventsScreen(
                         contentPadding = PaddingValues(
                             start = 12.dp,
                             end = 12.dp,
-                            top = 6.dp,
+                            top = 4.dp,
                             bottom = d.bottomBarClearance
                         ),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -368,12 +388,12 @@ fun LiveEventsScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = 12.dp,
-                            end = 12.dp,
+                            start = 10.dp,
+                            end = 10.dp,
                             top = 4.dp,
                             bottom = d.bottomBarClearance
                         ),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(
                             items = filteredEvents,
@@ -401,37 +421,61 @@ fun LiveEventsScreen(
         }
     }
 
+    // Exact PlayZ TV Screenshot 3 `"Multiple links available"` Picker Dialog
     streamPicker?.let { (event, streams) ->
-        PremiumDialogScaffold(
-            title = "Select Server",
-            subtitle = listOfNotNull(event.team_a_name, event.team_b_name)
-                .filter { it.isNotBlank() }
-                .joinToString(" vs ")
-                .ifBlank { event.league ?: "Live Event" },
-            onDismiss = { streamPicker = null },
-            scrollContent = false
+        Dialog(
+            onDismissRequest = { streamPicker = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            LazyColumn(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                shape = RoundedCornerShape(8.dp),
+                color = PlayzSurface,
+                shadowElevation = 18.dp
             ) {
-                itemsIndexed(
-                    items = streams,
-                    key = { idx, s -> "st_${idx}_${s.stream_url}" }
-                ) { idx, stream ->
-                    PremiumOptionRow(
-                        title = stream.label?.takeIf { it.isNotBlank() } ?: "Server ${idx + 1}",
-                        subtitle = null,
-                        selected = false,
-                        modifier = if (idx == 0) Modifier.initialFocus() else Modifier,
-                        onClick = {
-                            streamPicker = null
-                            play(event, stream, streams)
-                        }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Multiple links available",
+                        color = PlayzTextPrimary,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp)
                     )
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 440.dp)
+                            .padding(bottom = 14.dp)
+                    ) {
+                        itemsIndexed(
+                            items = streams,
+                            key = { idx, s -> "st_${idx}_${s.stream_url}" }
+                        ) { idx, stream ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        streamPicker = null
+                                        play(event, stream, streams)
+                                    }
+                                    .then(if (idx == 0) Modifier.initialFocus() else Modifier)
+                                    .padding(horizontal = 24.dp, vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stream.label?.takeIf { it.isNotBlank() } ?: "SERVER ${idx + 1}",
+                                    color = PlayzTextPrimary,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -450,7 +494,7 @@ private fun PlayzEventsSkeleton(paddingH: Dp) {
             ShimmerBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(118.dp),
+                    .height(114.dp),
                 shape = RoundedCornerShape(10.dp)
             )
         }

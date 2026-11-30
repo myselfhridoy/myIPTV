@@ -1,6 +1,7 @@
 package com.streambd.iptv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
@@ -30,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzPrimary
@@ -38,25 +41,21 @@ import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzToolbar
 
-/** Tight dialog density on phones (narrow or short landscape); roomy on tablets & TVs. */
 @Composable
 fun rememberIsCompactLayout(): Boolean {
     val config = LocalConfiguration.current
     return config.screenWidthDp < 600 || config.screenHeightDp < 480
 }
 
-/** Dialog lists never take more than half the screen (and never more than [max]). */
 @Composable
 fun rememberDialogListMaxHeight(max: Dp): Dp {
     val screenHeight = LocalConfiguration.current.screenHeightDp
     return (screenHeight * 0.5f).dp.coerceIn(140.dp, max)
 }
 
-/** Gap between rows in a dialog list. */
 @Composable
 fun rememberDialogRowGap(): Dp = if (rememberIsCompactLayout()) 4.dp else 6.dp
 
-/** PlayZ TV focusable list item inside dialogs & menus. */
 @Composable
 fun TvFocusableItem(
     onClick: () -> Unit,
@@ -91,7 +90,6 @@ fun TvFocusableItem(
     }
 }
 
-/** PlayZ TV selectable dialog option row (`#121A27` + `#3A5BFE` active border). */
 @Composable
 fun PremiumOptionRow(
     title: String,
@@ -175,7 +173,6 @@ fun PremiumBadge(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** PlayZ TV tab strip for dialogs (Video / Audio / Subtitles). */
 @Composable
 fun DialogTabRow(
     labels: List<String>,
@@ -205,7 +202,6 @@ fun DialogTabRow(
     }
 }
 
-/** PlayZ TV pill dialog tab. */
 @Composable
 fun PremiumDialogTab(
     label: String,
@@ -224,8 +220,7 @@ fun PremiumDialogTab(
         focusScale = 1.0f
     ) { focused ->
         val fg = when {
-            focused -> Color.White
-            selected -> Color.White
+            focused || selected -> Color.White
             else -> PlayzTextSecondary
         }
         Row(
@@ -244,7 +239,10 @@ fun PremiumDialogTab(
     }
 }
 
-/** PlayZ TV dialog action button. */
+/**
+ * Exact PlayZ TV Dialog Action Text Button (Screenshots 1, 16, 19):
+ * Bold Royal Electric Blue (`#3A5BFE`) uppercase text button cleanly aligned in dialog footer.
+ */
 @Composable
 fun PremiumButton(
     text: String,
@@ -253,12 +251,32 @@ fun PremiumButton(
     primary: Boolean = false,
     focusRequester: FocusRequester? = null
 ) {
-    AppButton(
-        text = text,
-        onClick = onClick,
-        style = if (primary) AppButtonStyle.Primary else AppButtonStyle.Secondary,
-        size = AppButtonSize.Compact,
-        focusRequester = focusRequester,
-        modifier = modifier
-    )
+    val tv = rememberIsTv()
+    if (tv) {
+        AppButton(
+            text = text,
+            onClick = onClick,
+            style = if (primary) AppButtonStyle.Primary else AppButtonStyle.Secondary,
+            size = AppButtonSize.Compact,
+            focusRequester = focusRequester,
+            modifier = modifier
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text.uppercase(),
+                color = PlayzPrimary,
+                fontSize = 13.5.sp,
+                fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    }
 }

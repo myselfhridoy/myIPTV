@@ -40,7 +40,7 @@ fun SelectField(
         shape = RoundedCornerShape(10.dp),
         containerColor = PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = PlayzPrimary.copy(alpha = 0.65f),
+        restingBorderColor = PlayzPrimary,
         ringColor = PlayzPrimary,
         focusScale = 1.0f,
         contentAlignment = Alignment.CenterStart,

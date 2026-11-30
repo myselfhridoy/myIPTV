@@ -86,8 +86,8 @@ fun MainScreen(
                 PlayerPreferences.setPortraitPlayerEnabled(context, portraitPlayer)
                 Toast.makeText(
                     context,
-                    if (portraitPlayer) "Portrait player on: channels open with a channel list below the video"
-                    else "Portrait player off: channels open in fullscreen landscape",
+                    if (portraitPlayer) "Portrait playback enabled"
+                    else "Fullscreen landscape playback enabled",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -142,7 +142,7 @@ fun MainScreen(
         )
     }
 
-    val tabContent: @Composable (openMenu: () -> Unit) -> Unit = { openMenu ->
+    val tabContent: @Composable (openMenu: () -> Unit) -> Unit = { _ ->
         if (device.reduceMotion) {
             tabStateHolder.SaveableStateProvider(selectedTab.key) {
                 MainTabContent(
@@ -150,13 +150,17 @@ fun MainScreen(
                     mainViewModel = mainViewModel,
                     tmdbViewModel = tmdbViewModel,
                     navController = navController,
-                    onMenuClick = openMenu
+                    isTvModeEnabled = isTvModeEnabled,
+                    isPortraitPlayerEnabled = portraitPlayer,
+                    onSelectTab = { selectedIndex = it.ordinal },
+                    onMenuItem = onMenuItem,
+                    onOpenAdmin = { navController.navigate(Routes.ADMIN_CONVERTER) }
                 )
             }
         } else {
             Crossfade(
                 targetState = selectedTab,
-                animationSpec = tween(durationMillis = 170),
+                animationSpec = tween(durationMillis = 150),
                 label = "mainTabCrossfade"
             ) { tab ->
                 tabStateHolder.SaveableStateProvider(tab.key) {
@@ -165,7 +169,11 @@ fun MainScreen(
                         mainViewModel = mainViewModel,
                         tmdbViewModel = tmdbViewModel,
                         navController = navController,
-                        onMenuClick = openMenu
+                        isTvModeEnabled = isTvModeEnabled,
+                        isPortraitPlayerEnabled = portraitPlayer,
+                        onSelectTab = { selectedIndex = it.ordinal },
+                        onMenuItem = onMenuItem,
+                        onOpenAdmin = { navController.navigate(Routes.ADMIN_CONVERTER) }
                     )
                 }
             }
@@ -211,27 +219,44 @@ private fun MainTabContent(
     mainViewModel: MainViewModel,
     tmdbViewModel: TmdbViewModel,
     navController: NavController,
-    onMenuClick: () -> Unit
+    isTvModeEnabled: Boolean,
+    isPortraitPlayerEnabled: Boolean,
+    onSelectTab: (MainTab) -> Unit,
+    onMenuItem: (AppMenuItem) -> Unit,
+    onOpenAdmin: () -> Unit
 ) {
     when (tab) {
         MainTab.Events -> {
             val eventsViewModel: LiveEventsViewModel = viewModel()
             LiveEventsScreen(
-                eventsViewModel, mainViewModel, navController,
-                onMenuClick = onMenuClick
+                eventsViewModel = eventsViewModel,
+                mainViewModel = mainViewModel,
+                navController = navController,
+                onMenuClick = null
             )
         }
         MainTab.LiveTv -> LiveTvScreen(
-            mainViewModel, navController,
-            onMenuClick = onMenuClick
+            viewModel = mainViewModel,
+            navController = navController,
+            onMenuClick = null
         )
         MainTab.Media -> VodScreen(
-            tmdbViewModel, navController,
-            onMenuClick = onMenuClick
+            viewModel = tmdbViewModel,
+            navController = navController,
+            onMenuClick = null
         )
         MainTab.Stream -> StreamScreen(
-            mainViewModel, tmdbViewModel, navController,
-            onMenuClick = onMenuClick
+            mainViewModel = mainViewModel,
+            tmdbViewModel = tmdbViewModel,
+            navController = navController,
+            onMenuClick = null
+        )
+        MainTab.Settings -> SettingsScreen(
+            isTvModeEnabled = isTvModeEnabled,
+            isPortraitPlayerEnabled = isPortraitPlayerEnabled,
+            onOpenNetworkStream = { onSelectTab(MainTab.Stream) },
+            onMenuItem = onMenuItem,
+            onOpenAdmin = onOpenAdmin
         )
     }
 }

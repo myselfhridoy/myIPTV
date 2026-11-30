@@ -11,14 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,16 +27,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzSurface
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
-import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /**
- * Exact PlayZ TV Rounded Dialog (`rounded_dialog_bg.xml`):
- *  • `#17212B` (`bg_surface`) container, `16.dp` corners, thin `1.dp` `#33FFFFFF` border
- *  • Zero dead divider gaps when [hasBody] = false (e.g. Exit confirmation)
+ * Exact PlayZ TV Rounded Dialog (Screenshots 1, 3, 11, 19):
+ *  • `#17212B` dark navy surface, `16dp` rounded corners, crisp `1.2dp` `#3A5BFE` Royal Blue border
+ *  • Clean bold white title + optional subtitle, zero noisy divider lines, Royal Blue text actions
  */
 @Composable
 fun PremiumDialogScaffold(
@@ -63,69 +58,52 @@ fun PremiumDialogScaffold(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .padding(horizontal = 24.dp, vertical = 24.dp)
                 .widthIn(max = maxWidth),
             shape = dialogShape,
             color = PlayzSurface,
-            border = BorderStroke(1.dp, PlayzCardStroke),
-            shadowElevation = 14.dp
+            border = BorderStroke(1.2.dp, PlayzPrimary.copy(alpha = 0.78f)),
+            shadowElevation = 18.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = 20.dp,
-                            end = 12.dp,
-                            top = 18.dp,
-                            bottom = if (hasBody) 12.dp else 16.dp
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
+                            start = 22.dp,
+                            end = 22.dp,
+                            top = 20.dp,
+                            bottom = if (hasBody) 8.dp else 14.dp
+                        )
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        color = PlayzTextPrimary,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            text = title,
-                            color = PlayzTextPrimary,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
+                            text = subtitle,
+                            color = PlayzTextSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (!subtitle.isNullOrBlank()) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = subtitle,
-                                color = PlayzTextSecondary,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    M3TonalIconButton(
-                        icon = Icons.Default.Close,
-                        contentDescription = "Close",
-                        onClick = onDismiss,
-                        containerColor = PlayzToolbar,
-                        size = 36.dp,
-                        iconSize = 18.dp
-                    )
                 }
 
                 if (hasBody) {
-                    HorizontalDivider(
-                        thickness = 0.8.dp,
-                        color = PlayzCardStroke
-                    )
-
                     if (scrollContent) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = contentMaxHeight)
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
                             content = content
                         )
                     } else {
@@ -139,17 +117,11 @@ fun PremiumDialogScaffold(
                 }
 
                 if (actions != null) {
-                    if (hasBody) {
-                        HorizontalDivider(
-                            thickness = 0.8.dp,
-                            color = PlayzCardStroke
-                        )
-                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                         content = actions
                     )

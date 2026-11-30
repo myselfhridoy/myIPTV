@@ -839,21 +839,21 @@ fun PlayerSeekBar(
             ),
         contentAlignment = Alignment.Center
     ) {
-        val trackHeight = if (dragging) 5.5.dp else 4.dp
-        val thumbRadius = if (dragging) 9.dp else 6.5.dp
+        val trackHeight = if (dragging) 4.dp else 2.5.dp
+        val thumbRadius = if (dragging) 7.5.dp else 5.5.dp
         val density = LocalDensity.current
         val trackWidthPx = with(density) { maxWidth.toPx() }
 
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(26.dp)
+                .height(22.dp)
         ) {
             val y = size.height / 2f
             val strokePx = trackHeight.toPx()
 
             drawLine(
-                color = Color.White.copy(alpha = 0.24f),
+                color = Color.White.copy(alpha = 0.28f),
                 start = Offset(0f, y),
                 end = Offset(size.width, y),
                 strokeWidth = strokePx,
@@ -861,7 +861,7 @@ fun PlayerSeekBar(
             )
             if (bufferedFraction > 0f) {
                 drawLine(
-                    color = Color.White.copy(alpha = 0.45f),
+                    color = Color.White.copy(alpha = 0.85f),
                     start = Offset(0f, y),
                     end = Offset(size.width * bufferedFraction, y),
                     strokeWidth = strokePx,
@@ -878,16 +878,16 @@ fun PlayerSeekBar(
                     cap = StrokeCap.Round
                 )
             }
-            if (showThumb && enabled) {
+            if (showThumb) {
                 if (dragging) {
                     drawCircle(
-                        color = activeColor.copy(alpha = 0.26f),
-                        radius = thumbRadius.toPx() * 1.85f,
+                        color = Color.White.copy(alpha = 0.28f),
+                        radius = thumbRadius.toPx() * 1.8f,
                         center = Offset(filledX, y)
                     )
                 }
                 drawCircle(
-                    color = activeColor,
+                    color = Color.White,
                     radius = thumbRadius.toPx(),
                     center = Offset(filledX, y)
                 )
@@ -951,22 +951,21 @@ fun PlayerTimeline(
     val behindMs = (rawDur - (previewMs ?: rawPos)).coerceAtLeast(0L)
     val atLiveEdge = behindMs <= LIVE_EDGE_TOLERANCE_MS
 
-    val activeTrackColor = if (isLive) SemanticLive else PlayzPrimary
+    // Exact PlayZ TV bright crimson-red timeline track (`#FF0000`) for both Live & VOD
+    val activeTrackColor = Color(0xFFFF0000)
 
     Row(
-        modifier = modifier.height(TimelineRowHeight),
+        modifier = modifier.height(32.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!isLive) {
-            Text(
-                text = formatPlayerTime(previewMs ?: rawPos),
-                color = PlayerOnDark,
-                style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
-            Spacer(Modifier.width(10.dp))
-        }
+        Text(
+            text = formatPlayerTime(if (isLive && !hasTimeshift) rawPos else (previewMs ?: rawPos)),
+            color = PlayerOnDark,
+            style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+        Spacer(Modifier.width(8.dp))
 
         if (isLive) {
             if (hasTimeshift) {
@@ -997,7 +996,7 @@ fun PlayerTimeline(
                     onSeekTo = {},
                     enabled = false,
                     activeColor = activeTrackColor,
-                    showThumb = false,
+                    showThumb = true,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1022,46 +1021,30 @@ fun PlayerTimeline(
             )
         }
 
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
 
-        if (isLive) {
-            if (hasTimeshift && !atLiveEdge) {
+        if (isLive && hasTimeshift && !atLiveEdge) {
+            FocusSurface(
+                onClick = { onSeekTo(rawDur) },
+                shape = RoundedCornerShape(6.dp),
+                containerColor = PlayerButtonSurface,
+                focusedContainerColor = PlayerButtonFocused,
+                focusScale = 1.05f
+            ) { focused ->
                 Text(
-                    text = "-${formatPlayerTime(behindMs)}",
-                    color = PlayerOnDarkSecondary,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-                Spacer(Modifier.width(8.dp))
-                FocusSurface(
-                    onClick = { onSeekTo(rawDur) },
-                    shape = RoundedCornerShape(8.dp),
-                    containerColor = PlayerButtonSurface,
-                    focusedContainerColor = PlayerButtonFocused,
-                    focusScale = 1.05f
-                ) { focused ->
-                    Text(
-                        text = "GO LIVE",
-                        color = if (focused) Color(0xFF111318) else PlayerOnDark,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                    )
-                }
-            } else {
-                // Clean understated M3 tonal LIVE label (zero glowing red border / blinking dot)
-                M3TonalLabel(
                     text = "LIVE",
-                    containerColor = Color(0xFF93000A),
-                    contentColor = Color(0xFFFFDAD6)
+                    color = if (focused) Color(0xFF111318) else SemanticLive,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                 )
             }
         } else {
             Text(
-                text = formatPlayerTime(rawDur),
-                color = PlayerOnDarkSecondary,
-                style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                text = if (isLive && rawDur <= 0L) "LIVE" else formatPlayerTime(rawDur),
+                color = if (isLive && rawDur <= 0L) Color(0xFFFF4444) else PlayerOnDark,
+                style = if (tv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
         }

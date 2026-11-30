@@ -15,9 +15,9 @@ import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.theme.AppTheme
 
 /**
- * Exact PlayZ TV 3-Column Circular-Logo Channel Grid (`fragment_channel.xml` + `item_channel.xml`):
- *  • Phone portrait: crisp 3-column midnight-bordered grid with white circular logo badges
- *  • Tablet / Landscape / TV: adaptive multi-column cards with `#3A5BFE` focus ring
+ * Exact PlayZ TV 4-Column Circular-Logo Channel Grid (Screenshots 7, 8, 9, 10):
+ *  • Phone portrait: crisp 4-column grid with tight `6.dp` spacing
+ *  • Tablet / Landscape / TV: adaptive multi-column cards
  */
 @Composable
 fun ChannelBrowser(
@@ -30,7 +30,7 @@ fun ChannelBrowser(
     val device = LocalDeviceProfile.current
     val isTv = device.isTv
     val columns = if (!isTv && !device.isLandscape && device.screenWidthDp < 600) {
-        GridCells.Fixed(3)
+        GridCells.Fixed(4)
     } else {
         GridCells.Adaptive(minSize = d.channelCardWidth)
     }
@@ -41,13 +41,13 @@ fun ChannelBrowser(
             .fillMaxSize()
             .navigationBarsPadding(),
         contentPadding = PaddingValues(
-            start = d.screenPaddingH,
-            end = d.screenPaddingH,
-            top = 10.dp,
+            start = 10.dp,
+            end = 10.dp,
+            top = 6.dp,
             bottom = 32.dp
         ),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         itemsIndexed(
             items = channels,

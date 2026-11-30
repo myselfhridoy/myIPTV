@@ -103,6 +103,7 @@ fun MobileShell(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = useRail,
         scrimColor = Color.Black.copy(alpha = 0.62f),
         drawerContent = {
             MobileDrawerSheet(

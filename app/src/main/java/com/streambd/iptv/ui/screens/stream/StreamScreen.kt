@@ -30,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -54,13 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.StreamSource
-import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
-import com.streambd.iptv.ui.components.AppButton
 import com.streambd.iptv.ui.components.AppIconButton
 import com.streambd.iptv.ui.components.AppTextField
-import com.streambd.iptv.ui.components.CollapsibleSection
 import com.streambd.iptv.ui.components.FocusSurface
-import com.streambd.iptv.ui.components.M3TonalLabel
 import com.streambd.iptv.ui.components.PremiumButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
@@ -90,18 +86,18 @@ private fun hostLabelOf(url: String): String =
         ?: url.take(28)
 
 /**
- * Exact PlayZ TV Network Stream Screen (`fragment_ns.xml`):
- *  • Flat `#1E2638` PlayZ Toolbar + History button
- *  • Midnight Navy Glass canvas (`PlayzAppGlassBrush`)
- *  • `#121A27` + `#33FFFFFF` bordered PlayZ Stream card + Royal Blue `#3A5BFE` Play CTA
- *  • Inline Recent Streams strip + collapsible Headers & DRM section
+ * Exact PlayZ TV Network Stream Screen (Screenshot 20 — `fragment_ns.xml`):
+ *  • Flat `#1E2638` top toolbar (`Network Stream` + History icon)
+ *  • 5 direct outlined inputs with trailing Paste icons (`Stream Url`, `Cookie`, `Referer`, `Origin`, `Drm License`)
+ *  • Side-by-side 2 equal `#3A5BFE`-bordered dropdown cards (`Default ▾` & `ClearKey ▾`)
+ *  • Bottom-right circular Play FAB (`#283246` dark circle + `1.5dp` `#3A5BFE` Royal Blue ring + white `▶`)
  */
 @Composable
 fun StreamScreen(
     mainViewModel: MainViewModel,
     tmdbViewModel: TmdbViewModel,
     navController: NavController,
-    onMenuClick: (() -> Unit)? = null
+    @Suppress("UNUSED_PARAMETER") onMenuClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val sharedPreferences = context.getSharedPreferences(
@@ -305,7 +301,6 @@ fun StreamScreen(
     }
 
     val d = AppTheme.dimens
-    val isTv = LocalDeviceProfile.current.isTv
 
     if (showEmptyUrlErrorDialog) {
         PremiumDialogScaffold(
@@ -325,8 +320,8 @@ fun StreamScreen(
             subtitle = "Enter the exact User-Agent header value",
             onDismiss = { showCustomUaDialog = false },
             actions = {
-                PremiumButton("Cancel", { showCustomUaDialog = false })
-                PremiumButton("Apply", {
+                PremiumButton("CANCEL", { showCustomUaDialog = false })
+                PremiumButton("APPLY", {
                     userAgent = "Custom"
                     showCustomUaDialog = false
                 }, primary = true)
@@ -343,7 +338,6 @@ fun StreamScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp)
                     .initialFocus(tvOnly = false)
             )
         }
@@ -418,10 +412,8 @@ fun StreamScreen(
     if (showHistoryDialog) {
         PremiumDialogScaffold(
             title = "Stream History",
-            subtitle = if (historyUrls.isEmpty())
-                "No recent streams yet"
-            else
-                "${historyUrls.size} recent stream${if (historyUrls.size > 1) "s" else ""}",
+            subtitle = if (historyUrls.isEmpty()) "No recent streams yet"
+            else "${historyUrls.size} recent stream${if (historyUrls.size > 1) "s" else ""}",
             onDismiss = { showHistoryDialog = false },
             scrollContent = false
         ) {
@@ -493,136 +485,110 @@ fun StreamScreen(
         }
     }
 
-    var advancedExpanded by remember {
-        mutableStateOf(
-            cookieValue.isNotBlank() || refererValue.isNotBlank() || originValue.isNotBlank() ||
-                drmLicenseUrl.isNotBlank() || userAgent != "Default" ||
-                pipeExtras.headers.isNotEmpty()
-        )
-    }
-    val advancedSummary = listOfNotNull(
-        "Cookie".takeIf { cookieValue.isNotBlank() },
-        "Referer".takeIf { refererValue.isNotBlank() },
-        "Origin".takeIf { originValue.isNotBlank() },
-        "UA: $userAgent".takeIf { userAgent != "Default" },
-        "DRM: $drmScheme".takeIf { !drmScheme.equals("None", ignoreCase = true) }
-    ).joinToString(" · ").ifEmpty { "Cookie, Referer, Origin, UA & DRM" }
-
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(PlayzAppGlassBrush)
     ) {
-        // ── Exact PlayZ TV `#1E2638` Flat Toolbar ──
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PlayzToolbar)
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onMenuClick != null && !isTv) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Exact PlayZ Flat `#1E2638` Top Toolbar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PlayzToolbar)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Network Stream",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+
                 Box(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = onMenuClick),
+                        .clickable { showHistoryDialog = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Menu,
-                        contentDescription = "Menu",
+                        imageVector = Icons.Filled.History,
+                        contentDescription = "Stream history",
                         tint = Color.White,
                         modifier = Modifier.size(22.dp)
                     )
                 }
-                Spacer(Modifier.width(6.dp))
             }
 
-            Text(
-                text = "Network Stream",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-
-            FocusSurface(
-                onClick = { showHistoryDialog = true },
-                shape = RoundedCornerShape(18.dp),
-                containerColor = PlayzCardBg,
-                focusedContainerColor = PlayzPrimary,
-                restingBorderColor = PlayzCardStroke,
-                ringColor = PlayzPrimary
-            ) { _ ->
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.History,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = if (historyUrls.isEmpty()) "History" else "History (${historyUrls.size})",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 12.dp, bottom = d.bottomBarClearance),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.TopCenter
             ) {
-                // ── PlayZ Network Streamer Card (`fragment_ns.xml`) ──
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(PlayzCardBg)
-                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp))
-                        .padding(14.dp),
+                        .widthIn(max = 640.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 12.dp,
+                            bottom = d.bottomBarClearance + 76.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = "Play Direct Stream",
-                            color = PlayzTextPrimary,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "M3U8 · MPD · MP4 · Pipe Headers (|referer=...)",
-                            color = PlayzTextSecondary,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-
+                    // Exact PlayZ 5 Stacked Outlined Fields (Screenshot 20)
                     StreamTextField(
-                        label = "Media Stream URL",
+                        label = "Stream Url",
                         value = mediaStreamUrl,
                         onValueChange = { mediaStreamUrl = it },
                         modifier = Modifier.initialFocus()
                     )
+                    StreamTextField(
+                        label = "Cookie",
+                        value = cookieValue,
+                        onValueChange = { cookieValue = it }
+                    )
+                    StreamTextField(
+                        label = "Referer",
+                        value = refererValue,
+                        onValueChange = { refererValue = it }
+                    )
+                    StreamTextField(
+                        label = "Origin",
+                        value = originValue,
+                        onValueChange = { originValue = it }
+                    )
+                    StreamTextField(
+                        label = "Drm License",
+                        value = drmLicenseUrl,
+                        onValueChange = { drmLicenseUrl = it }
+                    )
+
+                    // Exact PlayZ Side-by-Side `#3A5BFE`-Bordered Dropdowns (Screenshot 20)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SelectField(
+                            label = "User-Agent",
+                            value = userAgent,
+                            onClick = { showUserAgentDropdown = true },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SelectField(
+                            label = "DRM Scheme",
+                            value = drmScheme.replaceFirstChar { it.uppercase() },
+                            onClick = { showDrmSchemeDropdown = true },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
                     if (pipeExtras.url.isNotEmpty() && pipeExtras.url == mediaStreamUrl.trim()) {
                         val notes = buildList {
@@ -634,168 +600,80 @@ fun StreamScreen(
                             Text(
                                 text = "Detected: " + notes.joinToString(" · "),
                                 color = PlayzPrimary,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }
 
-                    AppButton(
-                        text = "Play Stream",
-                        onClick = handlePlay,
-                        icon = Icons.Default.PlayArrow,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // ── Inline Recent Streams Shelf ──
-                if (historyUrls.isNotEmpty()) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Recent Streams",
-                                color = PlayzTextPrimary,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Tap to play",
-                                color = PlayzTextSecondary,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                    // Compact 1-tap Recent Streams strip if history exists
+                    if (historyUrls.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Recent Streams",
+                            color = PlayzTextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             itemsIndexed(
-                                items = historyUrls.take(8),
+                                items = historyUrls.take(6),
                                 key = { idx, item -> "rec_${idx}_${item.url}" }
                             ) { _, item ->
                                 FocusSurface(
                                     onClick = { playFromHistory(item) },
-                                    modifier = Modifier.width(208.dp),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     containerColor = PlayzCardBg,
                                     focusedContainerColor = PlayzTabActiveGlow,
                                     restingBorderColor = PlayzCardStroke,
-                                    ringColor = PlayzPrimary,
-                                    contentAlignment = Alignment.CenterStart,
-                                    propagateMinConstraints = true
+                                    ringColor = PlayzPrimary
                                 ) { _ ->
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(11.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(CircleShape)
-                                                .background(PlayzTabActiveGlow),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.PlayArrow,
-                                                contentDescription = null,
-                                                tint = PlayzPrimary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = hostLabelOf(item.url),
-                                                color = PlayzTextPrimary,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Spacer(Modifier.height(2.dp))
-                                            val tag = buildList {
-                                                if (item.userAgent != "Default") add(item.userAgent)
-                                                if (!item.drmScheme.equals("None", ignoreCase = true) && item.drmLicense.isNotBlank()) {
-                                                    add(item.drmScheme.uppercase())
-                                                }
-                                            }.joinToString(" · ").ifEmpty { "Direct URL" }
-                                            M3TonalLabel(
-                                                text = tag,
-                                                containerColor = PlayzToolbar,
-                                                contentColor = PlayzTextSecondary
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Filled.PlayArrow,
+                                            contentDescription = null,
+                                            tint = PlayzPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = hostLabelOf(item.url),
+                                            color = PlayzTextPrimary,
+                                            fontSize = 12.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
                         }
                     }
                 }
-
-                // ── Advanced Headers & DRM Card (`fragment_ns.xml` dropdown style) ──
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(PlayzCardBg)
-                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp))
-                        .padding(14.dp)
-                ) {
-                    CollapsibleSection(
-                        title = "Headers & DRM",
-                        summary = advancedSummary,
-                        expanded = advancedExpanded,
-                        onToggle = { advancedExpanded = !advancedExpanded }
-                    ) {
-                        StreamTextField(
-                            label = "Cookie Value",
-                            value = cookieValue,
-                            onValueChange = { cookieValue = it }
-                        )
-                        StreamTextField(
-                            label = "Referer Value",
-                            value = refererValue,
-                            onValueChange = { refererValue = it }
-                        )
-                        StreamTextField(
-                            label = "Origin Value",
-                            value = originValue,
-                            onValueChange = { originValue = it }
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            SelectField(
-                                label = "User-Agent",
-                                value = userAgent,
-                                onClick = { showUserAgentDropdown = true },
-                                modifier = Modifier.weight(1f)
-                            )
-                            SelectField(
-                                label = "DRM Scheme",
-                                value = drmScheme,
-                                onClick = { showDrmSchemeDropdown = true },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        StreamTextField(
-                            label = "DRM License URL",
-                            value = drmLicenseUrl,
-                            onValueChange = { drmLicenseUrl = it }
-                        )
-                    }
-                }
             }
+        }
+
+        // Exact PlayZ TV Screenshot 20 Floating Circular Play Button (`#283246` + `#3A5BFE` ring)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = d.bottomBarClearance + 14.dp)
+                .size(58.dp)
+                .shadow(12.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color(0xFF2B3548))
+                .border(1.5.dp, PlayzPrimary, CircleShape)
+                .clickable(onClick = handlePlay),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = "Play stream",
+                tint = Color.White,
+                modifier = Modifier.size(28.dp)
+            )
         }
     }
 }

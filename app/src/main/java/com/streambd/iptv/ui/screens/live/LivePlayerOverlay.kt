@@ -1,7 +1,7 @@
 package com.streambd.iptv.ui.screens.live
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -24,45 +23,48 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TvOff
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.PlayerGlassActionPill
 import com.streambd.iptv.ui.components.PlayerIconButton
 import com.streambd.iptv.ui.components.PlayerProgress
 import com.streambd.iptv.ui.components.PlayerScrim
 import com.streambd.iptv.ui.components.PlayerTimeline
-import com.streambd.iptv.ui.theme.PlayerOnDark
-import com.streambd.iptv.ui.theme.PlayerOnDarkSecondary
-import com.streambd.iptv.ui.theme.PlayerToolbarSurface
-import com.streambd.iptv.ui.theme.SemanticLive
+import com.streambd.iptv.ui.theme.PlayzCardBg
+import com.streambd.iptv.ui.theme.PlayzLiveRed
+import com.streambd.iptv.ui.theme.PlayzPrimary
 
 /**
- * Cinema Crimson Live Player Overlay (Landscape, Portrait 16:9, & TV):
- *  • Seamless full-frame cinema dimmer (`PlayerScrim` — ZERO center band gap).
- *  • Buffering spinner NEVER overlaps center Play/Pause (`isBuffering`).
- *  • ZERO duplicate controls in Portrait (`compact = true`):
- *      - Video overlay holds: Back, PiP, Aspect/Fit, Transport (Prev/Play/Next),
- *        Timeline + LIVE badge, Mute, Fullscreen.
- *      - Below-video pane holds ONLY: Sources + Quality & Audio (never duplicated!).
+ * Exact PlayZ TV Video Player Overlay (Screenshots 14, 15, 17 — `player_controller.xml`):
+ *  • Continuous dark `#6E000000` full-frame scrim
+ *  • Top bar: Left `←` + bold white Title; Right clean bare `🔊` Mute & `🔒` Lock icons
+ *    (plus Channels/Servers icons in landscape fullscreen when available)
+ *  • Bottom control bar directly above red seekbar:
+ *    7 evenly spaced PlayZ icons: `Aspect`, `PiP`, `⏪`, **Large White Circular `⏸/▶`**, `⏩`, `⚙`, `⛶`
+ *  • Directly underneath: PlayZ bright `#FF0000` red seekbar + white dot thumb + `MM:SS` times
  */
 @Composable
 internal fun LivePlayerOverlay(
@@ -91,7 +93,7 @@ internal fun LivePlayerOverlay(
     onToggleMute: () -> Unit,
     modifier: Modifier = Modifier,
     isBuffering: Boolean = false,
-    channelGroup: String = "",
+    @Suppress("UNUSED_PARAMETER") channelGroup: String = "",
     scaleModeLabel: String = "Fill",
     hasChannels: Boolean = false,
     onOpenChannels: () -> Unit = {},
@@ -102,7 +104,9 @@ internal fun LivePlayerOverlay(
 ) {
     val tv = LocalDeviceProfile.current.isTv
     val insetsModifier = if (compact) Modifier else Modifier.windowInsetsPadding(WindowInsets.displayCutout)
-    val playBtnSize = if (tv) 72.dp else if (compact) 52.dp else 64.dp
+    val playBtnSize = if (tv) 56.dp else if (compact) 42.dp else 48.dp
+    val barIconBtnSize = if (tv) 44.dp else if (compact) 34.dp else 40.dp
+    val barIconSize = if (tv) 24.dp else if (compact) 20.dp else 22.dp
 
     Box(modifier = modifier) {
         PlayerScrim()
@@ -116,20 +120,20 @@ internal fun LivePlayerOverlay(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .then(insetsModifier)
-                    .padding(18.dp)
+                    .padding(16.dp)
             )
             return@Box
         }
 
-        // ── Top Bar ──
+        // ── 1. Exact PlayZ TV Top Bar (`← Title` ... `🔊` `🔒`) ──
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
                 .then(insetsModifier)
                 .padding(
-                    horizontal = if (tv) 24.dp else if (compact) 10.dp else 16.dp,
-                    vertical = if (tv) 16.dp else if (compact) 8.dp else 12.dp
+                    horizontal = if (tv) 24.dp else if (compact) 8.dp else 16.dp,
+                    vertical = if (tv) 14.dp else if (compact) 6.dp else 12.dp
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -137,228 +141,210 @@ internal fun LivePlayerOverlay(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Back",
                 onClick = onBack,
-                size = if (tv) 46.dp else if (compact) 36.dp else 42.dp,
-                iconSize = if (compact) 19.dp else 20.dp,
-                glass = true
+                size = if (compact) 36.dp else 42.dp,
+                iconSize = if (compact) 21.dp else 23.dp,
+                transparent = true
             )
 
-            if (!compact) {
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = channelName,
-                        color = PlayerOnDark,
-                        style = if (tv) MaterialTheme.typography.titleLarge
-                        else MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (channelGroup.isNotBlank()) {
-                        Text(
-                            text = channelGroup,
-                            color = PlayerOnDarkSecondary,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(4.dp))
 
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(PlayerToolbarSurface)
-                        .padding(horizontal = 4.dp, vertical = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    if (isTvModeEnabled) {
-                        PlayerIconButton(
-                            icon = Icons.Default.TvOff,
-                            contentDescription = "Turn Off TV Mode",
-                            onClick = onTurnOffTvMode,
-                            size = if (tv) 42.dp else 38.dp,
-                            iconSize = 19.dp,
-                            tint = SemanticLive,
-                            transparent = true
-                        )
-                    }
-                    PlayerIconButton(
-                        icon = Icons.Default.PictureInPicture,
-                        contentDescription = "Picture in Picture",
-                        onClick = onEnterPiP,
-                        size = if (tv) 42.dp else 38.dp,
-                        iconSize = 19.dp,
-                        transparent = true
-                    )
-                    PlayerIconButton(
-                        icon = Icons.Default.Lock,
-                        contentDescription = "Lock screen",
-                        onClick = onLock,
-                        size = if (tv) 42.dp else 38.dp,
-                        iconSize = 19.dp,
-                        transparent = true
-                    )
-                }
-            } else {
-                Spacer(Modifier.weight(1f))
-                // Portrait video top-right: ONLY PiP + Aspect Fit (Sources & Quality live below — zero duplication!)
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(PlayerToolbarSurface)
-                        .padding(horizontal = 4.dp, vertical = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    PlayerIconButton(
-                        icon = Icons.Default.AspectRatio,
-                        contentDescription = "Aspect ratio ($scaleModeLabel)",
-                        onClick = onCycleAspect,
-                        size = 34.dp,
-                        iconSize = 18.dp,
-                        transparent = true
-                    )
-                    PlayerIconButton(
-                        icon = Icons.Default.PictureInPicture,
-                        contentDescription = "PiP",
-                        onClick = onEnterPiP,
-                        size = 34.dp,
-                        iconSize = 18.dp,
-                        transparent = true
-                    )
-                }
-            }
-        }
-
-        // ── Center Transport Deck ──
-        Row(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalArrangement = Arrangement.spacedBy(
-                if (tv) 32.dp else if (compact) 20.dp else 28.dp
-            ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PlayerIconButton(
-                icon = Icons.Default.SkipPrevious,
-                contentDescription = "Previous Channel",
-                onClick = onPrev,
-                size = if (tv) 52.dp else if (compact) 40.dp else 48.dp,
-                iconSize = if (tv) 28.dp else if (compact) 22.dp else 26.dp,
-                glass = true
+            Text(
+                text = channelName,
+                color = Color.White,
+                fontSize = if (tv) 19.sp else if (compact) 15.5.sp else 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-            if (isBuffering) {
-                Spacer(Modifier.size(playBtnSize))
-            } else {
+
+            if (isTvModeEnabled) {
                 PlayerIconButton(
-                    icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
-                    onClick = onTogglePlay,
-                    size = playBtnSize,
-                    iconSize = if (tv) 38.dp else if (compact) 28.dp else 34.dp,
-                    focusRequester = playPauseFocusRequester,
-                    glass = true
+                    icon = Icons.Default.TvOff,
+                    contentDescription = "Turn Off TV Mode",
+                    onClick = onTurnOffTvMode,
+                    size = if (compact) 36.dp else 40.dp,
+                    iconSize = 20.dp,
+                    tint = PlayzLiveRed,
+                    transparent = true
                 )
             }
+
+            if (!compact && hasChannels) {
+                PlayerIconButton(
+                    icon = Icons.AutoMirrored.Filled.List,
+                    contentDescription = "Channels",
+                    onClick = onOpenChannels,
+                    size = 40.dp,
+                    iconSize = 21.dp,
+                    transparent = true
+                )
+            }
+
+            if (!compact && hasSources) {
+                PlayerIconButton(
+                    icon = Icons.Default.Dns,
+                    contentDescription = "Servers",
+                    onClick = onOpenSources,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                    transparent = true
+                )
+            }
+
             PlayerIconButton(
-                icon = Icons.Default.SkipNext,
-                contentDescription = "Next Channel",
-                onClick = onNext,
-                size = if (tv) 52.dp else if (compact) 40.dp else 48.dp,
-                iconSize = if (tv) 28.dp else if (compact) 22.dp else 26.dp,
-                glass = true
+                icon = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff
+                else Icons.AutoMirrored.Filled.VolumeUp,
+                contentDescription = if (isMuted) "Unmute" else "Mute",
+                onClick = onToggleMute,
+                size = if (compact) 36.dp else 40.dp,
+                iconSize = if (compact) 20.dp else 22.dp,
+                transparent = true
+            )
+
+            PlayerIconButton(
+                icon = Icons.Default.Lock,
+                contentDescription = "Lock screen",
+                onClick = onLock,
+                size = if (compact) 36.dp else 40.dp,
+                iconSize = if (compact) 20.dp else 21.dp,
+                transparent = true
             )
         }
 
-        // ── Bottom Cinema Dock ──
+        // ── 2. Exact PlayZ TV Bottom Bar (7 Icons + Thin Red Seekbar) ──
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .then(insetsModifier)
                 .padding(
-                    horizontal = if (tv) 26.dp else if (compact) 12.dp else 18.dp,
-                    vertical = if (tv) 16.dp else if (compact) 6.dp else 12.dp
+                    horizontal = if (tv) 28.dp else if (compact) 8.dp else 20.dp,
+                    vertical = if (tv) 14.dp else if (compact) 4.dp else 10.dp
                 )
         ) {
+            // 7 Evenly Spaced PlayZ Controls (`Aspect`, `PiP`, `⏪`, White Circle `⏸/▶`, `⏩`, `⚙`, `⛶`)
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PlayerTimeline(
-                    progress = progress,
-                    seekable = isMediaSeekable(),
-                    onSeekTo = onSeekTo,
-                    liveStream = true,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(if (tv) 12.dp else 6.dp))
                 PlayerIconButton(
-                    icon = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff
-                    else Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = if (isMuted) "Unmute" else "Mute",
-                    onClick = onToggleMute,
-                    size = if (tv) 42.dp else 36.dp,
-                    iconSize = if (tv) 22.dp else 19.dp,
-                    glass = true
+                    icon = Icons.Default.AspectRatio,
+                    contentDescription = "Aspect ratio ($scaleModeLabel)",
+                    onClick = onCycleAspect,
+                    size = barIconBtnSize,
+                    iconSize = barIconSize,
+                    transparent = true
                 )
-                if (compact && showFullscreenButton) {
-                    Spacer(Modifier.width(6.dp))
+
+                PlayerIconButton(
+                    icon = Icons.Default.PictureInPicture,
+                    contentDescription = "Picture in Picture",
+                    onClick = onEnterPiP,
+                    size = barIconBtnSize,
+                    iconSize = barIconSize,
+                    transparent = true
+                )
+
+                PlayerIconButton(
+                    icon = Icons.Default.FastRewind,
+                    contentDescription = "Previous Channel",
+                    onClick = onPrev,
+                    size = barIconBtnSize,
+                    iconSize = barIconSize + 3.dp,
+                    transparent = true
+                )
+
+                // Exact PlayZ TV Signature White Circular Play/Pause Button (Screenshots 14, 15, 17)
+                if (isBuffering) {
+                    Spacer(Modifier.size(playBtnSize))
+                } else if (tv) {
+                    FocusSurface(
+                        onClick = onTogglePlay,
+                        modifier = Modifier.size(playBtnSize),
+                        shape = CircleShape,
+                        containerColor = Color.White,
+                        focusedContainerColor = PlayzPrimary,
+                        ringColor = Color.White,
+                        focusRequester = playPauseFocusRequester
+                    ) { focused ->
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = if (focused) Color.White else PlayzCardBg,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(playBtnSize)
+                            .focusRequester(playPauseFocusRequester)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .clickable(onClick = onTogglePlay),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = Color(0xFF141824),
+                            modifier = Modifier.size(if (compact) 24.dp else 28.dp)
+                        )
+                    }
+                }
+
+                PlayerIconButton(
+                    icon = Icons.Default.FastForward,
+                    contentDescription = "Next Channel",
+                    onClick = onNext,
+                    size = barIconBtnSize,
+                    iconSize = barIconSize + 3.dp,
+                    transparent = true
+                )
+
+                PlayerIconButton(
+                    icon = Icons.Default.Settings,
+                    contentDescription = "Quality & Audio Tracks",
+                    onClick = onOpenTracks,
+                    size = barIconBtnSize,
+                    iconSize = barIconSize,
+                    transparent = true
+                )
+
+                if (showFullscreenButton) {
                     PlayerIconButton(
                         icon = if (isFullscreen) Icons.Default.FullscreenExit
                         else Icons.Default.Fullscreen,
                         contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
                         onClick = onToggleFullscreen,
-                        size = 36.dp,
-                        iconSize = 20.dp,
-                        glass = true
+                        size = barIconBtnSize,
+                        iconSize = barIconSize + 2.dp,
+                        transparent = true
+                    )
+                } else if (hasSources) {
+                    PlayerIconButton(
+                        icon = Icons.Default.Dns,
+                        contentDescription = "Switch server",
+                        onClick = onOpenSources,
+                        size = barIconBtnSize,
+                        iconSize = barIconSize,
+                        transparent = true
                     )
                 }
             }
 
-            if (!compact) {
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (hasChannels) {
-                        PlayerGlassActionPill(
-                            label = "Channels",
-                            icon = Icons.AutoMirrored.Filled.List,
-                            onClick = onOpenChannels
-                        )
-                    }
-                    if (hasSources) {
-                        PlayerGlassActionPill(
-                            label = "Sources",
-                            icon = Icons.Default.Dns,
-                            onClick = onOpenSources
-                        )
-                    }
-                    PlayerGlassActionPill(
-                        label = "Quality",
-                        icon = Icons.Default.Tune,
-                        onClick = onOpenTracks
-                    )
-                    PlayerGlassActionPill(
-                        label = scaleModeLabel,
-                        icon = Icons.Default.AspectRatio,
-                        onClick = onCycleAspect
-                    )
-                    if (showFullscreenButton) {
-                        PlayerGlassActionPill(
-                            label = if (isFullscreen) "Exit Full" else "Fullscreen",
-                            icon = if (isFullscreen) Icons.Default.FullscreenExit
-                            else Icons.Default.Fullscreen,
-                            onClick = onToggleFullscreen
-                        )
-                    }
-                }
-            }
+            Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
+
+            // Thin Red PlayZ Timeline Directly Underneath
+            PlayerTimeline(
+                progress = progress,
+                seekable = isMediaSeekable(),
+                onSeekTo = onSeekTo,
+                liveStream = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
