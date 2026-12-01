@@ -71,8 +71,9 @@ object PlaybackTuning {
     private const val LOW_RAM_MAX_BUFFER_MS = 20_000
     private const val MAX_BUFFER_MS = 30_000
     private const val HIGH_MEM_MAX_BUFFER_MS = 40_000
-    private const val BACK_BUFFER_MS = 20_000L
-    private const val LOW_RAM_BACK_BUFFER_MS = 8_000L
+    // DefaultLoadControl.Builder.setBackBuffer takes an Int (ms), not a Long.
+    private const val BACK_BUFFER_MS = 20_000
+    private const val LOW_RAM_BACK_BUFFER_MS = 8_000
     private const val LOW_RAM_TARGET_BUFFER_BYTES = 24 * 1024 * 1024
 
     @Volatile private var cachedLiveConfiguration: MediaItem.LiveConfiguration? = null
@@ -106,7 +107,7 @@ object PlaybackTuning {
             heapMb < 256 -> MAX_BUFFER_MS
             else -> HIGH_MEM_MAX_BUFFER_MS
         }
-        val backBufferMs: Long = if (lowRam) LOW_RAM_BACK_BUFFER_MS else BACK_BUFFER_MS
+        val backBufferMs: Int = if (lowRam) LOW_RAM_BACK_BUFFER_MS else BACK_BUFFER_MS
 
         return DefaultLoadControl.Builder()
             .setBufferDurationsMs(
