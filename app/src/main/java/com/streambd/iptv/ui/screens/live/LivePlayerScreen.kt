@@ -377,16 +377,40 @@ fun LivePlayerScreen(
         if (index != -1) playerViewModel.prefetchChannels(currentPlaylist, index)
     }
 
+    // Fallback: audio-only channels (and surfaces that never report a frame,
+    // e.g. while in PiP) would otherwise leave the spinner latched forever.
+    LaunchedEffect(isPlayerReady, isSwitchingSource) {
+        if (isPlayerReady && isSwitchingSource) {
+            delay(2_000L)
+            if (isSwitchingSource) isSwitchingSource = false
+        }
+    }
+
     DisposableEffect(exoPlayer, channelKey) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 isBuffering = playbackState == Player.STATE_BUFFERING
                 isPlayerReady = playbackState == Player.STATE_READY
                 if (playbackState == Player.STATE_READY) {
-                    isSwitchingSource = false
                     playerError = null
                     lastHlsError = false
+                    // NOTE: isSwitchingSource is deliberately NOT cleared here.
+                    //
+                    // STATE_READY only means the timeline is prepared. The
+                    // first picture still needs a decoder instance plus the
+                    // first keyframe to be decoded and pushed to the surface —
+                    // 300–1000 ms on a TV box, and it is the gap the user
+                    // perceives as "the channel opened but the picture is
+                    // frozen for a second". The loading indicator now stays up
+                    // until onRenderedFirstFrame() below, so that gap is
+                    // covered by the spinner instead of a stuck frame.
                 }
+            }
+
+            override fun onRenderedFirstFrame() {
+                // First picture is on screen — now it is safe to reveal it.
+                isSwitchingSource = false
+                isBuffering = false
             }
 
             override fun onIsPlayingChanged(isPlayingState: Boolean) {
@@ -763,7 +787,7 @@ fun LivePlayerScreen(
                     modifier = Modifier.align(Alignment.Center),
                     subtitle = loadingSubtitle,
                     onRetry = loadingRetry,
-                    forceHide = isPlayerReady && isPlaying
+                    forceHide = isPlayerReady && isPlaying && !isSwitchingSource
                 )
 
                 if (showError && !isInPiP) {

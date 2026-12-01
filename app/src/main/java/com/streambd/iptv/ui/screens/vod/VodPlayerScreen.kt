@@ -116,6 +116,11 @@ fun VodPlayerScreen(
     var wasInPiP by remember { mutableStateOf(false) }
     var exitRequested by remember { mutableStateOf(false) }
     var isPlayerReady by remember { mutableStateOf(false) }
+    // True from the moment a stream is prepared until the decoder pushes its
+    // first frame. STATE_READY alone is not enough to hide the spinner: on a
+    // weak decoder the first keyframe can take up to ~1 s after the timeline
+    // is ready, which shows up as a stuck frame right after opening a stream.
+    var isAwaitingFirstFrame by remember { mutableStateOf(true) }
 
     var seekFeedbackText by remember { mutableStateOf<String?>(null) }
     var seekFeedbackSide by remember { mutableStateOf(SeekSide.Left) }
@@ -227,6 +232,7 @@ fun VodPlayerScreen(
         resolveFailed = false
         hasLoggedPlayback = false
         isPlayerReady = false
+        isAwaitingFirstFrame = true
 
         try {
             val initialHeaders = stream.headers?.toMutableMap() ?: mutableMapOf()
@@ -594,9 +600,17 @@ fun VodPlayerScreen(
 
             override fun onIsPlayingChanged(isPlayingState: Boolean) { isPlaying = isPlayingState }
 
+            override fun onRenderedFirstFrame() {
+                isAwaitingFirstFrame = false
+            }
+
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 playerError = error
                 isLoading = false
+                // Release the first-frame latch, otherwise the loading indicator
+                // would sit on top of the error panel (the panel is only shown
+                // when no spinner is visible).
+                isAwaitingFirstFrame = false
                 PlaybackLogger.logVodPlaybackError(
                     context = context,
                     title = videoTitle ?: stream.provider,
@@ -856,7 +870,15 @@ fun VodPlayerScreen(
                     )
                 }
 
-                val showSpinner = isLoading && !isLocked && !isInPiP
+                // Fallback for audio-only / never-rendered surfaces.
+                LaunchedEffect(isPlayerReady, isAwaitingFirstFrame) {
+                    if (isPlayerReady && isAwaitingFirstFrame) {
+                        delay(2_000L)
+                        isAwaitingFirstFrame = false
+                    }
+                }
+
+                val showSpinner = (isLoading || isAwaitingFirstFrame) && !isLocked && !isInPiP
                 val loadingSeconds = rememberLoadingElapsed(showSpinner)
                 val loadingSubtitle = when {
                     loadingSeconds < 5 -> null
@@ -879,7 +901,7 @@ fun VodPlayerScreen(
                     modifier = Modifier.align(Alignment.Center),
                     subtitle = loadingSubtitle,
                     onRetry = loadingRetry,
-                    forceHide = isPlayerReady && isPlaying
+                    forceHide = isPlayerReady && isPlaying && !isAwaitingFirstFrame
                 )
 
                 if (!showSpinner && !isInPiP && (playerError != null || resolveFailed)) {

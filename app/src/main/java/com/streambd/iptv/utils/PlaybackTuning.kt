@@ -52,26 +52,73 @@ object PlaybackTuning {
      * sat ~3 segments behind live and needed minutes of 1.03x speed to
      * crawl back — in practice it never caught up, so "LIVE" was never live.
      *
-     * 7 s is roughly one segment of drift on top of a typical 6 s segment,
-     * which absorbs network jitter without falling out of the sliding
-     * window, and the wider 0.97–1.05 speed range lets the player close
-     * that drift quickly once and then sit steady at 1.0x.
+     * 7 s is roughly one segment of drift on a 6 s-segment channel; on the
+     * 8–12 s-segment portals Media3 snaps it back to the nearest segment
+     * start, which lands ~one segment behind the edge — deliberately stable
+     * rather than chasing the edge.
      */
-    private const val LIVE_TARGET_OFFSET_MS = 7_000L
-    private const val LIVE_MIN_OFFSET_MS = 3_000L
-    private const val LIVE_MAX_OFFSET_MS = 18_000L
-    private const val LIVE_MIN_SPEED = 0.97f
-    private const val LIVE_MAX_SPEED = 1.05f
+    // ── measured on a real MAC portal (line.tvdsz.cc, stream 1311899) ──────
+    // Playlist: #EXT-X-TARGETDURATION 12–13 s, 6 segments (~60 s window),
+    // bitrate 4.3–4.9 Mbps, segments 4.2–7.3 MB, playlist fetch ≤1.1 s.
+    // Delivery probe over 6 consecutive segments:
+    //   25–33 Mbps for 4 of them, but 1.35 and 2.54 Mbps for the other 2
+    //   (0.32x and 0.56x of real time — physically undownloadable in time).
+    // A 3-minute playback simulation with a 7 s target (= one segment of
+    // cushion) stalled 20.5 s of 180 s (11.4 %); the buffer hit 0 s.
+    //
+    // Therefore the live offset must leave room for MORE than one segment of
+    // cushion on this class of portal, otherwise every slow origin segment
+    // turns into a visible buffer wheel. 20 s ≈ 2 segments: playback consumes
+    // segments that have already settled on the origin (which are the fast
+    // ones) and keeps a 1.5–2 segment runway.
+    //
+    // Cost: "LIVE" is ~15–25 s behind the edge, which is exactly where
+    // TiviMate / OTT Navigator / ExoPlayer's own default (3× target duration)
+    // sit. To trade stability for liveness set this to 7_000–10_000.
+    private const val LIVE_TARGET_OFFSET_MS = 20_000L
+    private const val LIVE_MIN_OFFSET_MS = 8_000L
+    private const val LIVE_MAX_OFFSET_MS = 40_000L
+
+    /**
+     * Live catch-up speed range — deliberately 1.0x/1.0x (disabled).
+     *
+     * Media3 snaps the live start position to a SEGMENT BOUNDARY
+     * (`HlsMediaSource.getLiveWindowDefaultStartPositionUs` →
+     * `findClosestPrecedingSegment`). On a real MAC portal the measured
+     * playlist is `#EXT-X-TARGETDURATION:12` with 8–12 s segments, so the
+     * snapped start lands up to one full segment behind our 7 s target.
+     *
+     * With 0.97–1.05 enabled the player then treats that as "I am behind
+     * live" and runs at 1.05x for minutes after every single channel change,
+     * constantly driving AudioTrack playback-params changes (audible pitch/
+     * resampler work, and a known glitch source on cheap SoCs). Nothing about
+     * that is what a user wants when they press a channel.
+     *
+     * With 1.0/1.0 the player simply plays at natural speed one segment
+     * behind the edge — the same place TiviMate / OTT Navigator sit. Falling
+     * out of the live window is still handled: Media3 raises
+     * BehindLiveWindowException and LivePlayerScreen re-seeks to the default
+     * position.
+     *
+     * To re-enable catch-up: set LIVE_MIN_SPEED = 0.97f, LIVE_MAX_SPEED = 1.05f.
+     */
+    private const val LIVE_MIN_SPEED = 1.0f
+    private const val LIVE_MAX_SPEED = 1.0f
 
     // ── Buffer ───────────────────────────────────────────────────────────
     private const val BUFFER_FOR_PLAYBACK_MS = 700
-    private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 1_500
-    private const val MIN_BUFFER_MS = 4_000
-    private const val LOW_RAM_MIN_BUFFER_MS = 3_000
+    private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
+    // Start latency is governed by BUFFER_FOR_PLAYBACK_MS, NOT by this value;
+    // minBufferMs is how much media the loader must keep ready before it may
+    // idle. Sized from the measurement above: the origin sometimes serves a
+    // segment 5–8x slower than real time, so the loader must already hold
+    // 1.5–2 segments before that happens. 15 s ≈ two 8–13 s segments.
+    // Costs nothing at start (first frame still arrives after 700 ms of media).
+    private const val MIN_BUFFER_MS = 15_000
+    private const val LOW_RAM_MIN_BUFFER_MS = 10_000
     private const val LOW_RAM_MAX_BUFFER_MS = 20_000
     private const val MAX_BUFFER_MS = 30_000
     private const val HIGH_MEM_MAX_BUFFER_MS = 40_000
-    // DefaultLoadControl.Builder.setBackBuffer takes an Int (ms), not a Long.
     private const val BACK_BUFFER_MS = 20_000
     private const val LOW_RAM_BACK_BUFFER_MS = 8_000
     private const val LOW_RAM_TARGET_BUFFER_BYTES = 24 * 1024 * 1024
@@ -107,7 +154,7 @@ object PlaybackTuning {
             heapMb < 256 -> MAX_BUFFER_MS
             else -> HIGH_MEM_MAX_BUFFER_MS
         }
-        val backBufferMs: Int = if (lowRam) LOW_RAM_BACK_BUFFER_MS else BACK_BUFFER_MS
+        val backBufferMs = if (lowRam) LOW_RAM_BACK_BUFFER_MS else BACK_BUFFER_MS
 
         return DefaultLoadControl.Builder()
             .setBufferDurationsMs(
@@ -178,9 +225,9 @@ object PlaybackTuning {
      * immediately and `LivePlayerScreen` moves to the next source in the
      * channel instead of burning ~1.5 s on two doomed retries.
      *
-     * Transient failures (DNS, timeout, 5xx) still get one 400 ms retry, which
-     * covers the "CDN node hiccup" case without holding the user on a frozen
-     * frame.
+     * Transient failures (DNS, timeout, 5xx) still get two fast retries
+     * (400 ms, 900 ms), which covers a real CDN hiccup without holding the
+     * user on a frozen frame for long.
      */
     fun buildLiveLoadErrorPolicy(): LoadErrorHandlingPolicy =
         object : DefaultLoadErrorHandlingPolicy() {
@@ -188,14 +235,18 @@ object PlaybackTuning {
             override fun getRetryDelayMsFor(
                 loadErrorInfo: LoadErrorInfo
             ): Long {
+                // 4xx never recovers — fail over to the next source instantly.
                 if (isPermanentFailure(loadErrorInfo.exception)) return C.TIME_UNSET
-                // One quick retry for transient failures, then hand over to
-                // the next source.
-                if (loadErrorInfo.errorCount > 1) return C.TIME_UNSET
-                return 400L
+                // Transient failures: two fast attempts (400 ms / 900 ms ≈
+                // 1.3 s worst case) before handing over. Three attempts total
+                // is the sweet spot for flaky portal CDNs — a single hiccup
+                // recovers, a genuinely dead URL does not hold the user on a
+                // frozen frame for the ~1.5 s a fifth retry would cost.
+                if (loadErrorInfo.errorCount > 2) return C.TIME_UNSET
+                return if (loadErrorInfo.errorCount == 1) 400L else 900L
             }
 
-            override fun getMinimumLoadableRetryCount(dataType: Int): Int = 2
+            override fun getMinimumLoadableRetryCount(dataType: Int): Int = 3
         }
 
     /**

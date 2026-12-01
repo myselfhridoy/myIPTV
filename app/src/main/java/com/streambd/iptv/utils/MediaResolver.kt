@@ -186,10 +186,24 @@ object MediaResolver {
             }
 
             val preWrapPath = finalUrl.substringBefore("?").substringBefore("#").lowercase()
-            val isMacUrl = isStalkerMacUrl(rawSourceUrl) || isStalkerMacUrl(finalUrl)
             val isTsStream = finalUrl.contains("extension=ts", ignoreCase = true) || finalUrl.contains("output=ts", ignoreCase = true) || preWrapPath.endsWith(".ts") || preWrapPath.endsWith("/mpegts")
-            val shouldWrapMac = isMacUrl && !isTsStream
-            val shouldWrapInMasterPlaylist = !finalUrl.startsWith("data:", ignoreCase = true) && (resolved?.needsPlaylistWrap == true || shouldWrapMac)
+            // A `?mac=...` portal URL is NOT wrapped in a synthetic master
+            // playlist any more.
+            //
+            // Wrapping existed to force HLS interpretation of extension-less
+            // portal URLs, but the MIME type is now always set explicitly on
+            // the MediaItem (see below), and Media3's HLS parser accepts a
+            // multivariant playlist at the top level. All the wrapper did was
+            // insert an extra playlist hop before the first segment:
+            //   data: master  ->  live.php (variant)  ->  segment
+            // became
+            //   live.php  ->  segment
+            // which is one full round-trip less at every channel zap, plus it
+            // no longer fabricates a fake "2 Mbps" variant for ABR to pick.
+            // The explicit TokenParser signal (needsPlaylistWrap) is kept,
+            // because there the wrapper is the only way to make a raw segment
+            // URL playable.
+            val shouldWrapInMasterPlaylist = !finalUrl.startsWith("data:", ignoreCase = true) && resolved?.needsPlaylistWrap == true
 
             if (shouldWrapInMasterPlaylist) {
                 val bandwidth = 2_000_000
