@@ -62,6 +62,7 @@ import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.utils.AnalyticsLogger
 import com.streambd.iptv.utils.ClearKeyHelper
 import com.streambd.iptv.utils.MediaResolver
+import com.streambd.iptv.utils.PlayerSurfacePolicy
 import com.streambd.iptv.utils.PlaybackLogger
 import com.streambd.iptv.utils.PlayerPreferences
 import kotlinx.coroutines.delay
@@ -432,28 +433,22 @@ fun VodPlayerScreen(
                     )
             }
 
+            // Same guard as the live player: only treat it as "already playing"
+            // when the exact URL is loaded AND the player is not idle. Without
+            // the state check, pressing Retry after a playback error (which
+            // leaves the media item in place but the player idle) did nothing.
             val alreadyPlaying =
-                exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString() == finalUrl
+                exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString() == finalUrl &&
+                    exoPlayer.playbackState != Player.STATE_IDLE
             if (alreadyPlaying) {
                 isLoading = false
                 return@LaunchedEffect
             }
 
-            val okHttpClient = MediaResolver.sharedOkHttpClient.newBuilder().apply {
-                addNetworkInterceptor { chain ->
-                    val originalReq = chain.request()
-                    val builder = originalReq.newBuilder()
-                    finalHeaders.forEach { (k, v) -> builder.header(k, v) }
-                    chain.proceed(builder.build())
-                }
-            }.build()
-
-            val httpDataSourceFactory =
-                androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(okHttpClient)
-                    .setDefaultRequestProperties(finalHeaders)
-
-            val dataSourceFactory =
-                androidx.media3.datasource.DefaultDataSource.Factory(context, httpDataSourceFactory)
+            // Shared, header-keyed data source factory (same one Live TV uses):
+            // keeps the OkHttp connection pool / TLS state warm between plays
+            // instead of building a brand-new OkHttpClient per stream.
+            val dataSourceFactory = MediaResolver.createDataSourceFactory(context, finalHeaders)
 
             val mediaItemBuilder = MediaItem.Builder().setUri(finalUrl)
             val mimeType = if (shouldWrapInMasterPlaylist ||
@@ -489,19 +484,7 @@ fun VodPlayerScreen(
                 mediaItemBuilder.setSubtitleConfigurations(subtitleConfigs)
             }
 
-            val loadErrorPolicy = object :
-                androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
-                override fun getRetryDelayMsFor(
-                    info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
-                ): Long {
-                    val defaultDelay = super.getRetryDelayMsFor(info)
-                    if (defaultDelay == C.TIME_UNSET) return C.TIME_UNSET
-                    return if (info.errorCount <= 2) {
-                        500L * (1 shl (info.errorCount - 1).coerceIn(0, 1))
-                    } else defaultDelay
-                }
-                override fun getMinimumLoadableRetryCount(dataType: Int): Int = 2
-            }
+            val loadErrorPolicy = com.streambd.iptv.utils.PlaybackTuning.buildVodLoadErrorPolicy()
 
             val extractorsFactory = androidx.media3.extractor.DefaultExtractorsFactory()
                 .setMp4ExtractorFlags(
@@ -769,6 +752,10 @@ fun VodPlayerScreen(
                     )
             ) {
                 val isCinema = effectiveScaleMode == VideoScaleMode.CINEMA
+                // SurfaceView is its own compositor layer: rounded clipping
+                // applies to the Compose layer, not to the video, so it is only
+                // used on the TextureView path.
+                val useSurfaceView = remember { PlayerSurfacePolicy.useSurfaceView(context) }
 
                 Box(
                     modifier = if (isCinema) Modifier.fillMaxSize(0.9f).align(Alignment.Center)
@@ -776,13 +763,14 @@ fun VodPlayerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     AndroidView(
-                        modifier = if (isCinema)
-                            Modifier.aspectRatio(18f / 9f).clip(RoundedCornerShape(16.dp))
-                        else Modifier.fillMaxSize(),
+                        modifier = if (isCinema) {
+                            val aspect = Modifier.aspectRatio(18f / 9f)
+                            if (useSurfaceView) aspect else aspect.clip(RoundedCornerShape(16.dp))
+                        } else Modifier.fillMaxSize(),
                         factory = { ctx ->
                             val parent = FrameLayout(ctx)
                             val view = LayoutInflater.from(ctx)
-                                .inflate(R.layout.view_player_texture, parent, false) as PlayerView
+                                .inflate(PlayerSurfacePolicy.playerLayoutRes(ctx), parent, false) as PlayerView
                             view.apply {
                                 player = exoPlayer
                                 useController = false

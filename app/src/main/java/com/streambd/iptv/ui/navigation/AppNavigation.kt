@@ -1,6 +1,5 @@
 package com.streambd.iptv.ui.navigation
 
-import android.app.ActivityManager
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,10 +10,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.MediaSession
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
@@ -32,8 +28,9 @@ import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.ui.viewmodels.PlaylistViewModel
 import com.streambd.iptv.ui.viewmodels.PlaylistChannelsViewModel
-import com.streambd.iptv.utils.DeviceType
+import com.streambd.iptv.utils.PlaybackTuning
 import com.streambd.iptv.utils.PlaybackService
+import kotlinx.coroutines.delay
 import java.net.URLDecoder
 
 object Routes {
@@ -62,52 +59,12 @@ fun AppNavigation(
     val navController = rememberNavController()
     val context = LocalContext.current
 
-    val useTvProfile = remember { DeviceType.isTv(context) }
+    // ── Engine tuning lives in PlaybackTuning (single source of truth) ──
+    val trackSelector = remember { PlaybackTuning.buildTrackSelector(context) }
 
-    val trackSelector = remember {
-        DefaultTrackSelector(context).apply {
-            if (useTvProfile) {
-                parameters = buildUponParameters().setTunnelingEnabled(false).build()
-            }
-        }
-    }
+    val loadControl = remember { PlaybackTuning.buildLoadControl(context) }
 
-    val loadControl = remember {
-        val am = context.getSystemService(ActivityManager::class.java)
-        val heapMb = am?.memoryClass ?: 256
-        val lowRam = am?.isLowRamDevice == true || heapMb < 256
-
-        val maxBufMs = when {
-            heapMb < 128 -> if (useTvProfile) 20_000 else 12_000
-            heapMb < 256 -> if (useTvProfile) 30_000 else 20_000
-            heapMb < 512 -> if (useTvProfile) 40_000 else 30_000
-            else         -> 45_000
-        }
-
-        DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                if (lowRam) 5_000 else 8_000,
-                maxBufMs,
-                if (useTvProfile) 3_000 else 1_500,
-                if (useTvProfile) 4_000 else 3_000
-            )
-            .setTargetBufferBytes(if (lowRam) 24 * 1024 * 1024 else C.LENGTH_UNSET)
-            .setBackBuffer(if (lowRam) 5_000 else 15_000, true)
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .build()
-    }
-
-    val renderersFactory = remember {
-        DefaultRenderersFactory(context)
-            .setEnableDecoderFallback(true)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-            .apply {
-                if (useTvProfile) {
-                    setEnableAudioTrackPlaybackParams(true)
-                    forceEnableMediaCodecAsynchronousQueueing()
-                }
-            }
-    }
+    val renderersFactory = remember { PlaybackTuning.buildRenderersFactory(context) }
 
     val audioAttributes = remember {
         AudioAttributes.Builder()
@@ -144,22 +101,47 @@ fun AppNavigation(
         onDispose { globalExoPlayer.removeListener(listener) }
     }
 
-    // ── Foreground Service: ব্যাকগ্রাউন্ডে অডিও চালু রাখবে ──
+    // ── Foreground Service: keeps audio alive while the app is backgrounded ──
+    //
+    // The old code started AND stopped the service on every single
+    // `isPlaying` flip. During channel zapping `isPlaying` flips several
+    // times per zap (pause → resolve → prepare → play), so every channel
+    // change created and destroyed a service and posted/removed a
+    // notification — work that competes with the player for the main thread
+    // exactly when the user wants the next channel to start.
+    //
+    // Stop is now debounced: the service is only torn down once playback has
+    // actually been idle for a moment (paused/stopped), which makes zapping
+    // free of service churn while still releasing the notification when the
+    // user really stops watching.
+    var playbackServiceRunning by remember { mutableStateOf(false) }
+
     LaunchedEffect(isPlayerPlaying) {
         val intent = Intent(context, PlaybackService::class.java)
         if (isPlayerPlaying) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            if (!playbackServiceRunning) {
+                runCatching {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        context.startForegroundService(intent)
+                    } else {
+                        context.startService(intent)
+                    }
+                    playbackServiceRunning = true
+                }
             }
         } else {
-            context.stopService(intent)
+            // Grace window absorbs the pause/prepare/play dance of a zap.
+            delay(2_500L)
+            if (!globalExoPlayer.isPlaying && playbackServiceRunning) {
+                runCatching { context.stopService(intent) }
+                playbackServiceRunning = false
+            }
         }
     }
 
     DisposableEffect(Unit) {
         onDispose {
+            runCatching { context.stopService(Intent(context, PlaybackService::class.java)) }
             mediaSession.release()
             globalExoPlayer.release()
         }

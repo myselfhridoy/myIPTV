@@ -80,12 +80,27 @@ fun PlayerRevealContainer(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { this.alpha = alpha }
-        ) {
+        // Content is drawn at full opacity. The reveal is performed by a black
+        // scrim fading OUT on top of it instead of an alpha transform on the
+        // content itself.
+        //
+        // Why: the player now uses a SurfaceView where available, and a
+        // SurfaceView is composited in its own layer, so an ancestor
+        // `graphicsLayer { alpha }` does not fade the video — the video would
+        // pop in/out while the rest of the UI faded, which looks like a bug.
+        // A scrim gives the identical cross-fade on both surface types, on
+        // every Android version, for the cost of one solid colour rect.
+        Box(modifier = Modifier.fillMaxSize()) {
             content()
+        }
+
+        if (alpha < 1f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { this.alpha = 1f - alpha }
+                    .background(Color.Black)
+            )
         }
     }
 }

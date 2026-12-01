@@ -69,6 +69,7 @@ import com.streambd.iptv.ui.components.TrackSelectionDialog
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.primarySourceUrl
 import com.streambd.iptv.utils.MediaResolver
+import com.streambd.iptv.utils.PlayerSurfacePolicy
 import com.streambd.iptv.utils.PlaybackLogger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -314,8 +315,22 @@ fun LivePlayerScreen(
         playerError = null
         lastHlsError = false
         isPlayerReady = false
-        exoPlayer.stop()
-        exoPlayer.clearMediaItems()
+
+        // Channel zap: DO NOT stop() + clearMediaItems() here.
+        //
+        // That pair puts the player in STATE_IDLE, which releases the video
+        // decoder, the audio sink and the renderers. Preparing the next
+        // channel then has to re-create all of them — on a TV box that is
+        // 300–600 ms of pure setup before the first byte is even fetched,
+        // and it is the single largest cost of changing channels.
+        //
+        // Pausing instead keeps the decoder and audio sink alive and leaves
+        // the last decoded frame on the surface, so the user sees a frozen
+        // frame (not a black flash) while the next channel is resolved, and
+        // the following `setMediaSource(...)` reuses the warm pipeline.
+        if (exoPlayer.playbackState != Player.STATE_IDLE) {
+            exoPlayer.pause()
+        }
         playerViewModel.resolveChannel(channel, currentSourceUrl)
     }
 
@@ -332,7 +347,27 @@ fun LivePlayerScreen(
             isSwitchingSource = false
             return@LaunchedEffect
         }
-        exoPlayer.setMediaSource(source)
+        val newUri = sourceUri
+        val currentUri = exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+
+        // Only skip when that exact URL is already PLAYING/exhibiting
+        // (STATE_READY). A buffering or idle player must always be re-prepared
+        // — otherwise the "Retry" button on a stuck channel would resolve to
+        // the same URI and silently do nothing.
+        if (newUri.isNotEmpty() && newUri == currentUri && exoPlayer.playbackState == Player.STATE_READY) {
+            // Re-tuning the channel that is already loaded (or a cache hit on
+            // the same URL): resume the existing pipeline instead of tearing
+            // it down and re-preparing an identical source.
+            exoPlayer.playWhenReady = true
+            isSwitchingSource = false
+            isBuffering = false
+            isPlayerReady = true
+            return@LaunchedEffect
+        }
+
+        // resetPosition = true: start the new channel at its live edge rather
+        // than inheriting the previous channel's (meaningless) position.
+        exoPlayer.setMediaSource(source, true)
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
     }
@@ -577,6 +612,10 @@ fun LivePlayerScreen(
                     )
             ) {
                 val isCinema = effectiveScaleMode == VideoScaleMode.CINEMA
+                // SurfaceView is composited in its own layer, so rounded-corner
+                // clipping does not apply to the video (it would clip the
+                // Compose layer but not the video). Skip the clip on that path.
+                val useSurfaceView = remember { PlayerSurfacePolicy.useSurfaceView(context) }
 
                 Box(
                     modifier = if (isCinema) Modifier.fillMaxSize(0.9f).align(Alignment.Center)
@@ -584,13 +623,14 @@ fun LivePlayerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     AndroidView(
-                        modifier = if (isCinema)
-                            Modifier.aspectRatio(18f / 9f).clip(RoundedCornerShape(16.dp))
-                        else Modifier.fillMaxSize(),
+                        modifier = if (isCinema) {
+                            val aspect = Modifier.aspectRatio(18f / 9f)
+                            if (useSurfaceView) aspect else aspect.clip(RoundedCornerShape(16.dp))
+                        } else Modifier.fillMaxSize(),
                         factory = { ctx ->
                             val parent = FrameLayout(ctx)
                             val view = LayoutInflater.from(ctx)
-                                .inflate(R.layout.view_player_texture, parent, false) as PlayerView
+                                .inflate(PlayerSurfacePolicy.playerLayoutRes(ctx), parent, false) as PlayerView
                             view.apply {
                                 player = exoPlayer
                                 useController = false

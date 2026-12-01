@@ -10,8 +10,6 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
-import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.mp4.Mp4Extractor
@@ -50,6 +48,7 @@ object MediaResolver {
     private val MEDIA_QUERY_HINT_REGEX = Regex("[?&](extension|output|type|format|stream|mimetype|media|container)=(m3u8|mpd|ts|hls|dash|mpegts)", RegexOption.IGNORE_CASE)
     private val PAGE_URL_MARKERS = listOf("tokenurl=", "portal.php", "action=create_link", "action=get_profile", "action=handshake", "/player.php")
     private const val MAX_SNIFF_BYTES = 2L * 1024 * 1024
+    private const val CACHE_SIZE = 4
     private val STALKER_MAC_REGEX = Regex("[?&]mac=(?:[0-9a-f]{2}(?::|%3a|-)){5}[0-9a-f]{2}(?=&|#|$)", RegexOption.IGNORE_CASE)
 
     fun isStalkerMacUrl(url: String?): Boolean = !url.isNullOrEmpty() && STALKER_MAC_REGEX.containsMatchIn(url)
@@ -302,6 +301,55 @@ object MediaResolver {
         return null
     }
 
+    /**
+     * Builds a [DefaultDataSource.Factory] for the given request headers and
+     * caches it, keyed by the header set.
+     *
+     * The previous implementation called `sharedOkHttpClient.newBuilder()...build()`
+     * for every single media source, i.e. on every channel zap. A fresh
+     * OkHttpClient means a fresh Dispatcher, a fresh connection pool and a
+     * fresh TLS state — so every channel change paid a new TCP + TLS handshake
+     * (and HTTP/2 setup) even when the neighbour channel lives on the same CDN
+     * host. Keeping a small LRU of clients preserves keep-alive connections
+     * across zapping, which is worth a few hundred milliseconds on a cold
+     * channel and avoids the per-zap thread-pool churn.
+     *
+     * Behaviour is otherwise identical: the same headers are applied both as
+     * default request properties and via the network interceptor (so they
+     * survive redirects that strip request properties).
+     */
+    fun createDataSourceFactory(context: Context, headers: Map<String, String>): DefaultDataSource.Factory {
+        val safeHeaders = filterHopByHopHeaders(headers)
+        val key = buildString {
+            safeHeaders.entries
+                .sortedBy { it.key.lowercase() }
+                .forEach { (k, v) -> append(k.lowercase()).append('=').append(v).append('\u0000') }
+        }
+        synchronized(dataSourceCache) {
+            dataSourceCache[key]?.let { return it }
+            val okHttpClient = sharedOkHttpClient.newBuilder().apply {
+                addNetworkInterceptor { chain ->
+                    val originalReq = chain.request()
+                    val builder = originalReq.newBuilder()
+                    safeHeaders.forEach { (k, v) -> builder.header(k, v) }
+                    chain.proceed(builder.build())
+                }
+            }.build()
+
+            val httpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
+                .setDefaultRequestProperties(safeHeaders)
+            val factory = DefaultDataSource.Factory(context.applicationContext, httpDataSourceFactory)
+            dataSourceCache[key] = factory
+            return factory
+        }
+    }
+
+    /** Header-keyed LRU of data source factories (see [createDataSourceFactory]). */
+    private val dataSourceCache = object : LinkedHashMap<String, DefaultDataSource.Factory>(CACHE_SIZE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DefaultDataSource.Factory>): Boolean =
+            size > CACHE_SIZE
+    }
+
     @androidx.annotation.MainThread
     fun buildMediaSource(context: Context, params: ResolvedMediaParams): MediaSource {
         check(android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) { "MediaResolver.buildMediaSource must be called on the main thread" }
@@ -312,41 +360,16 @@ object MediaResolver {
         val finalDrm = params.drm
         val safeHeaders = filterHopByHopHeaders(finalHeaders)
 
-        val okHttpClient = sharedOkHttpClient.newBuilder().apply {
-            addNetworkInterceptor { chain ->
-                val originalReq = chain.request()
-                val builder = originalReq.newBuilder()
-                safeHeaders.forEach { (k, v) -> builder.header(k, v) }
-                chain.proceed(builder.build())
-            }
-        }.build()
-
-        val httpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient).setDefaultRequestProperties(safeHeaders)
-        val dataSourceFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
+        val dataSourceFactory = createDataSourceFactory(context, finalHeaders)
 
         val mediaItemBuilder = MediaItem.Builder().setUri(finalUrl)
         mimeType?.let { mediaItemBuilder.setMimeType(it) }
 
-        val liveConfig = MediaItem.LiveConfiguration.Builder()
-            .setTargetOffsetMs(20_000)
-            .setMinOffsetMs(10_000)
-            .setMaxOffsetMs(60_000)
-            .setMinPlaybackSpeed(0.97f)
-            .setMaxPlaybackSpeed(1.03f)
-            .build()
-        mediaItemBuilder.setLiveConfiguration(liveConfig)
+        // Live edge policy lives in PlaybackTuning so Live TV and the rest of
+        // the engine cannot drift apart again.
+        mediaItemBuilder.setLiveConfiguration(PlaybackTuning.liveConfiguration())
 
-        // FIX: Retry standard 5 -> 2 for faster failover
-        val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy() {
-            override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
-                val defaultDelay = super.getRetryDelayMsFor(info)
-                if (defaultDelay == C.TIME_UNSET) return C.TIME_UNSET
-                return if (info.errorCount <= 2) {
-                    500L * (1 shl (info.errorCount - 1).coerceIn(0, 1))
-                } else defaultDelay
-            }
-            override fun getMinimumLoadableRetryCount(dataType: Int): Int = 2
-        }
+        val loadErrorPolicy = PlaybackTuning.buildLiveLoadErrorPolicy()
 
         val extractorsFactory = DefaultExtractorsFactory().setMp4ExtractorFlags(Mp4Extractor.FLAG_WORKAROUND_IGNORE_EDIT_LISTS)
 
