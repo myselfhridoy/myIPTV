@@ -1,6 +1,7 @@
 package com.streambd.iptv.utils
 
 import android.content.Context
+import android.net.Uri
 import android.util.Base64
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -8,6 +9,8 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.drm.DrmSessionManager
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -128,7 +131,7 @@ object MediaResolver {
             deduped.values.forEach { (k, v) -> initialHeaders[k] = v }
 
             if (initialHeaders.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
-                initialHeaders["User-Agent"] = UnsafeOkHttpClient.DEFAULT_USER_AGENT
+                initialHeaders["User-Agent"] = UnsafeOkHttpClient.defaultUserAgent(context)
             }
 
             val currentTokenUrl = parsedSource.custom["tokenurl"] ?: channel.tokenUrl
@@ -391,7 +394,9 @@ object MediaResolver {
             extractorsFactory.setMatroskaExtractorFlags(MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES)
         }
 
-        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).setLoadErrorHandlingPolicy(loadErrorPolicy)
+        // Set below when the source is ClearKey-encrypted; both factory types
+        // accept the same provider, so the choice of factory stays independent.
+        var clearKeySessionManager: DrmSessionManager? = null
 
         if (finalDrm != null && (finalDrm.type != null || !finalDrm.rawKeyPair.isNullOrBlank() || !finalDrm.licenseServer.isNullOrBlank())) {
             var clearKeyParsed: ClearKeyHelper.ClearKeyParsed? = null
@@ -413,8 +418,7 @@ object MediaResolver {
             val drmBuilder = MediaItem.DrmConfiguration.Builder(drmScheme)
 
             if (clearKeyParsed != null) {
-                val drmSessionManager = ClearKeyHelper.createClearKeyDrmSessionManager(clearKeyParsed.jwkBytes, clearKeyParsed.kidBytesList)
-                mediaSourceFactory.setDrmSessionManagerProvider { drmSessionManager }
+                clearKeySessionManager = ClearKeyHelper.createClearKeyDrmSessionManager(clearKeyParsed.jwkBytes, clearKeyParsed.kidBytesList)
                 drmBuilder.setForceSessionsForAudioAndVideoTracks(true)
                 drmBuilder.setMultiSession(true)
             } else if (finalDrm.licenseServer != null) {
@@ -430,6 +434,47 @@ object MediaResolver {
         }
 
         val mediaItem = mediaItemBuilder.build()
+
+        // ── HLS: keep token-redirecting portals alive ──────────────────────
+        // A portal `live.php?…&extension=m3u8` answers 302 with a token URL
+        // that dies after a few seconds. Left alone, Media3 reloads that dead
+        // URL every few seconds and the channel stalls (HTTP 509). Building the
+        // HlsMediaSource ourselves lets RedirectSafeHlsParserFactory make the
+        // player reload the original address instead — see that class.
+        val isHls = MimeTypes.APPLICATION_M3U8.equals(mimeType, ignoreCase = true) ||
+            (mimeType == null && looksLikeHls(finalUrl))
+
+        if (isHls) {
+            val hlsFactory = HlsMediaSource.Factory(dataSourceFactory)
+                .setLoadErrorHandlingPolicy(loadErrorPolicy)
+                .setPlaylistParserFactory(RedirectSafeHlsParserFactory(Uri.parse(finalUrl)))
+            clearKeySessionManager?.let { manager ->
+                hlsFactory.setDrmSessionManagerProvider { manager }
+            }
+            return hlsFactory.createMediaSource(mediaItem)
+        }
+
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+            .setLoadErrorHandlingPolicy(loadErrorPolicy)
+        clearKeySessionManager?.let { manager ->
+            mediaSourceFactory.setDrmSessionManagerProvider { manager }
+        }
         return mediaSourceFactory.createMediaSource(mediaItem)
+    }
+
+    /**
+     * HLS by address shape, used only when no MIME type was resolved.
+     * Portals hide the format behind a PHP endpoint, so the `extension=` /
+     * `output=` hints and the `live.php` path matter as much as the suffix.
+     */
+    private fun looksLikeHls(url: String): Boolean {
+        val path = url.substringBefore('?').substringBefore('#').lowercase()
+        if (path.endsWith(".m3u8") || path.endsWith(".m3u")) return true
+        if (path.endsWith(".mpd") || path.endsWith(".mp4") || path.endsWith(".mkv") ||
+            path.endsWith(".ts") || path.endsWith(".webm")
+        ) return false
+        val lower = url.lowercase()
+        return lower.contains("extension=m3u8") || lower.contains("output=m3u8") ||
+            lower.contains("live.php") || lower.contains("extension=hls")
     }
 }

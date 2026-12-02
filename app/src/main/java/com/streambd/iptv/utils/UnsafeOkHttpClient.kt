@@ -1,5 +1,7 @@
 package com.streambd.iptv.utils
 
+import android.content.Context
+import android.os.Build
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -21,8 +23,68 @@ import javax.net.ssl.X509TrustManager
 
 object UnsafeOkHttpClient {
 
-    /** Default whitelisted media-player UA (VLC + OTT Navigator hybrid). */
-    const val DEFAULT_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20 (OTT Navigator; TiviMate)"
+    /**
+     * User-Agent this app speaks as.
+     *
+     * Mirrored from the Android player the portals were verified against —
+     * `com.genuine.leone` ("Network Stream Video Player" 7.7, AndroidX Media3
+     * 1.8.0 + OkHttp 5.1.0). Decompiled from its dex (preset list in the
+     * obfuscated class `b80`, first entry = default): the player does **not**
+     * ship one fixed string, it builds it as
+     *
+     *     System.getProperty("http.agent")
+     *       + " AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.45 "
+     *       + ("TV" | "Tablet" | "Mobile")
+     *       + " Safari/537.36"
+     *
+     * with the device class taken from UiModeManager / TelephonyManager. On a
+     * phone that resolves to e.g.
+     *
+     *     Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
+     *     AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.45 Mobile Safari/537.36
+     *
+     * Reproduced here with the same construction, so the string always matches
+     * the device it runs on instead of pretending to be a desktop browser.
+     *
+     * Measured against the portal (live.php, stream 1311899): this UA and the
+     * previous VLC one both answer `302` — the portal does not discriminate.
+     */
+    private const val UA_CHROME = "Chrome/96.0.4664.45"
+
+    /** Previous default, kept as the documented fallback for picky portals. */
+    const val FALLBACK_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20 (OTT Navigator; TiviMate)"
+
+    @Volatile
+    private var userAgentCache: String? = null
+
+    /** Cached; only cached when a [context] was available to classify the device. */
+    fun defaultUserAgent(context: Context? = null): String {
+        userAgentCache?.let { return it }
+        synchronized(this) {
+            userAgentCache?.let { return it }
+            val built = buildUserAgent(context)
+            if (context != null) userAgentCache = built
+            return built
+        }
+    }
+
+    val DEFAULT_USER_AGENT: String get() = defaultUserAgent()
+
+    private fun buildUserAgent(context: Context?): String {
+        // `http.agent` is the string WebView/Chrome would send:
+        // "Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)"
+        val systemAgent = System.getProperty("http.agent")
+            ?: "Dalvik/2.1.0 (Linux; U; Android ${Build.VERSION.RELEASE}; ${Build.MODEL} Build/${Build.ID})"
+        val form = deviceForm(context)
+        return "$systemAgent AppleWebKit/537.36 (KHTML, like Gecko) $UA_CHROME $form Safari/537.36"
+    }
+
+    private fun deviceForm(context: Context?): String = when {
+        context == null -> "Mobile"
+        DeviceType.isTv(context) -> "TV"
+        context.resources.configuration.smallestScreenWidthDp >= 600 -> "Tablet"
+        else -> "Mobile"
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // SAFE client — for GitHub / Firebase / any trusted host.

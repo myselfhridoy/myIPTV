@@ -238,7 +238,7 @@ fun VodPlayerScreen(
             val initialHeaders = stream.headers?.toMutableMap() ?: mutableMapOf()
             if (initialHeaders.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
                 initialHeaders["User-Agent"] =
-                    com.streambd.iptv.utils.UnsafeOkHttpClient.DEFAULT_USER_AGENT
+                    com.streambd.iptv.utils.UnsafeOkHttpClient.defaultUserAgent(context)
             }
 
             val currentPlayRef = stream.headers?.entries?.firstOrNull {
