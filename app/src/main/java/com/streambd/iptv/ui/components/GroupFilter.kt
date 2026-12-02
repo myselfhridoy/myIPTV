@@ -31,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -156,6 +158,15 @@ fun GroupPickerDialog(
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = (selectedIndex - 2).coerceAtLeast(0)
     )
+    // One shared requester rather than `initialFocus()` on whichever row happens
+    // to be selected: with 200+ groups the selected row is frequently not
+    // composed yet, and the dialog opened with no focus at all on TV.
+    val isTv = rememberIsTv()
+    val listFocus = remember { FocusRequester() }
+
+    LaunchedEffect(filtered.size, isTv, selectedIndex) {
+        if (isTv && filtered.isNotEmpty()) listFocus.awaitFocus()
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -196,7 +207,10 @@ fun GroupPickerDialog(
                             onClick = { onSelect(group) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(if (isSelected) Modifier.initialFocus() else Modifier),
+                                .then(
+                                    if (idx == selectedIndex && isTv) Modifier.focusRequester(listFocus)
+                                    else Modifier
+                                ),
                             shape = RoundedCornerShape(0.dp),
                             containerColor = Color.Transparent,
                             focusedContainerColor = PlayzPrimary,

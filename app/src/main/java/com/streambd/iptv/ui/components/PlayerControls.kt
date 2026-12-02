@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +74,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -487,7 +496,12 @@ fun FullscreenChannelDrawer(
     currentKey: String,
     onSelect: (PlayerListEntry) -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Hoisted by the caller: the drawer is removed from composition when it
+    // closes (AnimatedVisibility), so a `rememberSaveable` inside it would be
+    // forgotten and every reopen would jump back to the playing channel.
+    rememberedFocusIndex: Int = -1,
+    onFocusIndexChanged: (Int) -> Unit = {}
 ) {
     val isTv = LocalDeviceProfile.current.isTv
     val drawerWidth = if (isTv) 360.dp else 308.dp
@@ -496,15 +510,22 @@ fun FullscreenChannelDrawer(
     val currentIndex = remember(entries, currentKey) {
         entries.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
     }
+    // Where the D-pad was when this drawer was last closed. Reopening a
+    // 400-channel list must not throw the user back to the top.
+    val lastFocusedIndex = rememberedFocusIndex
+    val focusIndex = if (lastFocusedIndex in entries.indices) lastFocusedIndex else currentIndex
     val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (currentIndex - 2).coerceAtLeast(0)
+        initialFirstVisibleItemIndex = (focusIndex - 2).coerceAtLeast(0)
     )
     val selectedFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(entries.isNotEmpty(), isTv) {
+    // awaitFocus() retries every frame: the drawer slides in, and on low-end
+    // boxes the row is often attached 200-400 ms later. The previous fixed
+    // delay(100) + runCatching silently lost the focus in that window, which
+    // left the whole list dead to the D-pad.
+    LaunchedEffect(entries.size, isTv, focusIndex) {
         if (isTv && entries.isNotEmpty()) {
-            delay(100)
-            runCatching { selectedFocusRequester.requestFocus() }
+            selectedFocusRequester.awaitFocus()
         }
     }
 
@@ -513,11 +534,13 @@ fun FullscreenChannelDrawer(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.50f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
+                // Tap-to-dismiss WITHOUT `clickable`: clickable() makes the
+                // full-screen scrim a focusable node, so when the list failed
+                // to take focus the D-pad focus landed here — an invisible ring
+                // over the whole screen and no way to move into the list.
+                .pointerInput(onDismiss) {
+                    detectTapGestures { onDismiss() }
+                }
         )
 
         Column(
@@ -527,6 +550,18 @@ fun FullscreenChannelDrawer(
                 .fillMaxHeight()
                 .clip(drawerShape)
                 .background(PlayzSurface)
+                // LEFT / BACK leave the drawer (it slides in from the right),
+                // so a TV remote can always get back to the player.
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyUp) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.Back, Key.Escape, Key.DirectionLeft -> {
+                            onDismiss()
+                            true
+                        }
+                        else -> false
+                    }
+                }
         ) {
             Row(
                 modifier = Modifier
@@ -563,7 +598,9 @@ fun FullscreenChannelDrawer(
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .focusGroup(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -574,7 +611,9 @@ fun FullscreenChannelDrawer(
                     val isCurrent = entry.key == currentKey
                     FocusSurface(
                         onClick = { onSelect(entry) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { if (it.isFocused) onFocusIndexChanged(index) },
                         shape = RoundedCornerShape(10.dp),
                         containerColor = if (isCurrent) PlayzTabActiveGlow else PlayzCardBg,
                         focusedContainerColor = PlayerButtonFocused,
@@ -582,7 +621,7 @@ fun FullscreenChannelDrawer(
                         ringColor = PlayzPrimary,
                         showRing = false,
                         focusScale = 1f,
-                        focusRequester = if (index == currentIndex) selectedFocusRequester else null,
+                        focusRequester = if (index == focusIndex) selectedFocusRequester else null,
                         contentAlignment = Alignment.CenterStart,
                         propagateMinConstraints = true
                     ) { focused ->

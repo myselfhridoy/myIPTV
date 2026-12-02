@@ -26,13 +26,21 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
@@ -64,13 +72,15 @@ fun AppSearchField(
     onFocusChanged: ((Boolean) -> Unit)? = null
 ) {
     val requester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val fieldShape = RoundedCornerShape(10.dp)
 
     if (autoFocus) {
-        LaunchedEffect(Unit) {
-            delay(80)
-            runCatching { requester.requestFocus() }
-        }
+        // Retried every frame until the field is attached: the search bar is
+        // often swapped in with an animation, and the old fixed delay(80) +
+        // one-shot request left the field unfocused on slower TV boxes — the
+        // remote then did nothing until the user pressed OK blindly.
+        LaunchedEffect(Unit) { requester.awaitFocus() }
     }
 
     OutlinedTextField(
@@ -79,7 +89,24 @@ fun AppSearchField(
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(requester)
-            .onFocusChanged { onFocusChanged?.invoke(it.isFocused) },
+            .onFocusChanged { onFocusChanged?.invoke(it.isFocused) }
+            // A single-line field has nothing useful on UP/DOWN, so send those
+            // to the results below it — otherwise the D-pad gets stuck in the
+            // text field and the grid is unreachable on a remote.
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionDown -> {
+                        focusManager.moveFocus(FocusDirection.Down)
+                        true
+                    }
+                    Key.DirectionUp -> {
+                        focusManager.moveFocus(FocusDirection.Up)
+                        true
+                    }
+                    else -> false
+                }
+            },
         singleLine = true,
         shape = fieldShape,
         placeholder = {
@@ -144,20 +171,18 @@ fun SearchHeader(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onClose),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Close search",
-                tint = Color.White,
-                modifier = Modifier.size(22.dp)
-            )
-        }
+        // FocusSurface-backed (not a bare clickable Box): on a TV the button
+        // must show a focus ring, otherwise the remote moves an invisible
+        // cursor and the user cannot tell where they are.
+        M3TonalIconButton(
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Close search",
+            onClick = onClose,
+            size = 40.dp,
+            iconSize = 22.dp,
+            containerColor = Color.Transparent,
+            contentColor = Color.White
+        )
         Spacer(Modifier.width(8.dp))
         Box(modifier = Modifier.weight(1f)) {
             AppSearchField(
@@ -190,6 +215,17 @@ fun SearchableTopBar(
     onSearchFieldFocusChanged: ((Boolean) -> Unit)? = null
 ) {
     val d = AppTheme.dimens
+    // Focus target after the search field closes, so the remote never ends up
+    // on "nothing focused".
+    val searchToggleRequester = remember { FocusRequester() }
+    val wasSearchActive = remember { mutableStateOf(searchActive) }
+
+    LaunchedEffect(searchActive) {
+        if (wasSearchActive.value && !searchActive) {
+            searchToggleRequester.awaitFocus(maxFrames = 12)
+        }
+        wasSearchActive.value = searchActive
+    }
 
     Row(
         modifier = modifier
@@ -203,20 +239,15 @@ fun SearchableTopBar(
         if (navigationIcon != null && onNavigationClick != null &&
             (!searchActive || keepNavigationWhileSearching)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onNavigationClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = navigationIcon,
-                    contentDescription = navigationDescription,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            M3TonalIconButton(
+                icon = navigationIcon,
+                contentDescription = navigationDescription,
+                onClick = onNavigationClick,
+                size = 40.dp,
+                iconSize = 22.dp,
+                containerColor = Color.Transparent,
+                contentColor = Color.White
+            )
             Spacer(Modifier.width(8.dp))
         }
 
@@ -232,23 +263,18 @@ fun SearchableTopBar(
             }
             if (!keepNavigationWhileSearching) {
                 Spacer(Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            onQueryChange("")
-                            onSearchActiveChange(false)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close search",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                M3TonalIconButton(
+                    icon = Icons.Default.Close,
+                    contentDescription = "Close search",
+                    onClick = {
+                        onQueryChange("")
+                        onSearchActiveChange(false)
+                    },
+                    size = 40.dp,
+                    iconSize = 22.dp,
+                    containerColor = Color.Transparent,
+                    contentColor = Color.White
+                )
             }
         } else {
             Text(
@@ -262,20 +288,16 @@ fun SearchableTopBar(
                     .weight(1f)
                     .semantics { heading() }
             )
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable { onSearchActiveChange(true) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = "Search",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            M3TonalIconButton(
+                icon = Icons.Default.Search,
+                contentDescription = "Search",
+                onClick = { onSearchActiveChange(true) },
+                size = 40.dp,
+                iconSize = 22.dp,
+                containerColor = Color.Transparent,
+                contentColor = Color.White,
+                focusRequester = searchToggleRequester
+            )
         }
     }
 }

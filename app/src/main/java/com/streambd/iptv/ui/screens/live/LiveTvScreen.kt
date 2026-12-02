@@ -414,7 +414,12 @@ fun LiveTvScreen(
                             ) { idx, category ->
                                 PlayzCategoryCard(
                                     category = category,
-                                    modifier = if (idx == 0 && isTv) Modifier.initialFocus() else Modifier,
+                                    // key = "data arrived": the first card is
+                                    // only composed once the categories exist,
+                                    // and the key makes initialFocus fire then.
+                                    modifier = if (idx == 0 && isTv)
+                                        Modifier.initialFocus(key = categories.isNotEmpty())
+                                    else Modifier,
                                     onClick = {
                                         selectedCategoryName = category.name
                                         selectedSubGroup = "All"

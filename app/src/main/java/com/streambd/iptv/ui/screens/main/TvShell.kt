@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,12 +36,15 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +88,33 @@ fun TvShell(
     val tabRequesters = remember { MainTab.entries.associateWith { FocusRequester() } }
     val contentFocusRequester = remember { FocusRequester() }
 
+    // ── Focus entry ────────────────────────────────────────────────────────
+    // `contentFocusRequester` is attached to the content container, which has
+    // no focus target of its own: requestFocus() throws, the old runCatching
+    // swallowed it, and a freshly opened screen sat there with NOTHING focused
+    // (the remote looked dead until the user pressed OK blindly). Retry per
+    // frame and fall back to a directional move, which lands on the first
+    // focusable child — the behaviour a TV remote expects.
+    var contentHasFocus by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    /** Back to the content, with the same fallback. */
+    val focusContent: () -> Unit = {
+        if (runCatching { contentFocusRequester.requestFocus() }.isFailure) {
+            focusManager.moveFocus(FocusDirection.Down)
+        }
+        Unit
+    }
+
+    LaunchedEffect(Unit) {
+        repeat(30) {
+            if (contentHasFocus) return@LaunchedEffect
+            withFrameNanos { }
+            if (runCatching { contentFocusRequester.requestFocus() }.isSuccess) return@LaunchedEffect
+            if (focusManager.moveFocus(FocusDirection.Down)) return@LaunchedEffect
+        }
+    }
+
     val openMenu: () -> Unit = {
         runCatching { tabRequesters[selectedTab]?.requestFocus() }
     }
@@ -103,7 +134,7 @@ fun TvShell(
                 onExitRequested()
             } else {
                 lastBackMs = now
-                runCatching { contentFocusRequester.requestFocus() }
+                focusContent()
             }
         } else {
             lastBackMs = System.currentTimeMillis()
@@ -111,9 +142,6 @@ fun TvShell(
         }
     }
 
-    LaunchedEffect(Unit) {
-        runCatching { contentFocusRequester.requestFocus() }
-    }
 
     Box(
         modifier = Modifier
@@ -124,6 +152,8 @@ fun TvShell(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(start = RailCollapsedWidth)
+                .focusGroup()
+                .onFocusChanged { contentHasFocus = it.hasFocus }
                 .focusRequester(contentFocusRequester)
         ) {
             content(openMenu)
@@ -212,7 +242,7 @@ fun TvShell(
                         focusRequester = tabRequesters[tab],
                         onClick = {
                             onTabSelected(tab)
-                            runCatching { contentFocusRequester.requestFocus() }
+                            focusContent()
                         }
                     )
                 }

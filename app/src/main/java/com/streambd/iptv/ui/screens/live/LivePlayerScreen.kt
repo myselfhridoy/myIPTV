@@ -46,6 +46,7 @@ import androidx.navigation.NavController
 import com.streambd.iptv.R
 import com.streambd.iptv.data.models.Channel
 import com.streambd.iptv.ui.components.FullscreenChannelDrawer
+import com.streambd.iptv.ui.components.awaitFocus
 import com.streambd.iptv.ui.components.PlayerGestureHud
 import com.streambd.iptv.ui.components.PlayerGestureKind
 import com.streambd.iptv.ui.components.PlayerRevealContainer
@@ -162,6 +163,8 @@ fun LivePlayerScreen(
     var showTrackSelector by remember { mutableStateOf(false) }
     var showSourceSelector by remember { mutableStateOf(false) }
     var showChannelDrawer by remember { mutableStateOf(false) }
+    // Focus memory for the channel drawer (survives close → open).
+    var drawerFocusIndex by rememberSaveable { mutableIntStateOf(- 1) }
     var gestureHudKind by remember { mutableStateOf<PlayerGestureKind?>(null) }
     var lastGestureKind by remember { mutableStateOf(PlayerGestureKind.Brightness) }
     var gestureHudLevel by remember { mutableStateOf(0.5f) }
@@ -299,8 +302,14 @@ fun LivePlayerScreen(
     }
 
     LaunchedEffect(Unit) {
-        delay(100)
-        try { mainFocusRequester.requestFocus() } catch (_: Exception) {}
+        // awaitFocus retries per frame instead of betting on a single delay(100).
+        mainFocusRequester.awaitFocus()
+    }
+
+    // Closing the channel drawer must hand focus back to the player surface,
+    // otherwise the D-pad is left on a node that no longer exists.
+    LaunchedEffect(showChannelDrawer) {
+        if (!showChannelDrawer && isTvDevice) mainFocusRequester.awaitFocus()
     }
 
     LaunchedEffect(channel) {
@@ -490,19 +499,14 @@ fun LivePlayerScreen(
     LaunchedEffect(showOverlay, isPlaying, isLocked, progress.holdPosition) {
         if (showOverlay) {
             if (isTvDevice) {
-                delay(100)
-                runCatching {
-                    if (isLocked) unlockFocusRequester.requestFocus()
-                    else playPauseFocusRequester.requestFocus()
-                }
+                if (isLocked) unlockFocusRequester.awaitFocus() else playPauseFocusRequester.awaitFocus()
             }
             if ((isPlaying || isLocked) && !progress.holdPosition) {
                 delay(if (portraitLayout) 3000 else 5000)
                 if (!progress.holdPosition) showOverlay = false
             }
         } else if (isTvDevice) {
-            delay(300)
-            runCatching { mainFocusRequester.requestFocus() }
+            mainFocusRequester.awaitFocus()
         }
     }
 
@@ -865,6 +869,8 @@ fun LivePlayerScreen(
                         heading = drawerHeading,
                         entries = drawerEntries,
                         currentKey = drawerCurrentKey,
+                        rememberedFocusIndex = drawerFocusIndex,
+                        onFocusIndexChanged = { drawerFocusIndex = it },
                         onSelect = { entry ->
                             onSelectDrawerEntry(entry)
                             showChannelDrawer = false

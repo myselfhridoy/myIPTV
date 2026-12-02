@@ -43,6 +43,7 @@ import androidx.media3.ui.PlayerView
 import androidx.navigation.NavController
 import com.streambd.iptv.R
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.components.awaitFocus
 import com.streambd.iptv.ui.components.PlaybackErrorPanel
 import com.streambd.iptv.ui.components.PlayerGestureHud
 import com.streambd.iptv.ui.components.PlayerGestureKind
@@ -628,19 +629,14 @@ fun VodPlayerScreen(
     LaunchedEffect(showOverlay, isPlaying, isLocked, progress.holdPosition) {
         if (showOverlay) {
             if (isTvDevice) {
-                delay(100)
-                runCatching {
-                    if (isLocked) unlockFocusRequester.requestFocus()
-                    else playPauseFocusRequester.requestFocus()
-                }
+                if (isLocked) unlockFocusRequester.awaitFocus() else playPauseFocusRequester.awaitFocus()
             }
             if ((isPlaying || isLocked) && !progress.holdPosition) {
                 delay(if (portraitLayout) 3000 else 5000)
                 if (!progress.holdPosition) showOverlay = false
             }
         } else if (isTvDevice) {
-            delay(300)
-            runCatching { mainFocusRequester.requestFocus() }
+            mainFocusRequester.awaitFocus()
         }
     }
 

@@ -72,6 +72,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.components.M3TonalIconButton
+import com.streambd.iptv.ui.components.awaitFocus
 import com.streambd.iptv.ui.components.AppSearchField
 import com.streambd.iptv.ui.components.AppTopBar
 import com.streambd.iptv.ui.components.CategoryChip
@@ -234,8 +236,10 @@ fun VodScreen(
 
     LaunchedEffect(!searchOpen, allMediaRows.isNotEmpty(), isTV) {
         if (isTV && !searchOpen && allMediaRows.isNotEmpty()) {
-            delay(250)
-            runCatching { firstCardRequester.requestFocus() }
+            // pull-to-refresh / filter changes rebuild the rows, so a fixed
+            // delay(250) + one-shot request regularly missed the target and the
+            // VOD home came back with no focus ring.
+            firstCardRequester.awaitFocus()
         }
     }
 
@@ -313,20 +317,15 @@ fun VodScreen(
                         title = activeViewAllRow.title,
                         onBack = { viewAllRowKey = null }
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable { searchOpen = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = "Search",
-                                tint = Color.White,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
+                        M3TonalIconButton(
+                            icon = Icons.Filled.Search,
+                            contentDescription = "Search",
+                            onClick = { searchOpen = true },
+                            size = 38.dp,
+                            iconSize = 21.dp,
+                            containerColor = Color.Transparent,
+                            contentColor = Color.White
+                        )
                     }
 
                     val columns = if (isMobilePortrait) GridCells.Fixed(3)
@@ -396,20 +395,15 @@ fun VodScreen(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable { searchOpen = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = "Search movies",
-                                tint = Color.White,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
+                        M3TonalIconButton(
+                            icon = Icons.Filled.Search,
+                            contentDescription = "Search movies",
+                            onClick = { searchOpen = true },
+                            size = 38.dp,
+                            iconSize = 21.dp,
+                            containerColor = Color.Transparent,
+                            contentColor = Color.White
+                        )
                     }
 
                     LazyColumn(

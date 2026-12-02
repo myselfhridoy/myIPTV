@@ -166,11 +166,12 @@ fun TrackSelectionDialog(
                     val listState = rememberLazyListState()
                     val listFocus = remember { FocusRequester() }
 
-                    LaunchedEffect(activeTab, isTv) {
-                        if (isTv) {
-                            delay(60)
-                            runCatching { listFocus.requestFocus() }
-                        }
+                    LaunchedEffect(activeTab, isTv, options.size) {
+                        // Dialogs are created in their own window; the row often
+                        // attaches a few frames late, so the old one-shot
+                        // request (inside runCatching) simply did nothing and
+                        // the dialog was undriveable by remote.
+                        if (isTv) listFocus.awaitFocus()
                     }
 
                     LazyColumn(

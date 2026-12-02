@@ -3,7 +3,9 @@ package com.streambd.iptv.ui.components
 import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -19,15 +21,37 @@ import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 fun rememberIsTv(): Boolean = LocalDeviceProfile.current.isTv
 
 /**
+ * Requests focus, retrying on every frame until the node is actually attached.
+ *
+ * `FocusRequester.requestFocus()` throws `IllegalStateException` while the
+ * node is not attached yet. Inside an `AnimatedVisibility`, a dialog, or a
+ * lazy list that is still measuring, "not attached yet" can last well past a
+ * fixed `delay(100)` — and a single fire-and-forget `runCatching { … }` then
+ * loses the focus silently, leaving a TV screen where the D-pad does nothing.
+ * That is exactly how the player's channel drawer and the channel grids used
+ * to fail on slow boxes.
+ *
+ * @return true as soon as focus was granted, false after [maxFrames] frames.
+ */
+suspend fun FocusRequester.awaitFocus(maxFrames: Int = 60): Boolean {
+    repeat(maxFrames) {
+        if (runCatching { requestFocus() }.isSuccess) return true
+        withFrameNanos { }
+    }
+    return false
+}
+
+/**
  * AUTO FOCUS
  * ----------
- * Puts D-pad focus on this element once, right after it first appears.
- * Without this, a TV screen opens with *nothing* focused and the first
- * D-pad press is wasted (or lands somewhere random).
+ * Puts D-pad focus on this element as soon as it exists.
  *
  * • Runs on TV only by default — a phone never needs a focus ring.
- * • Waits one frame so the node is attached; failures are swallowed
- *   (e.g. the item scrolled out of a lazy list before the frame).
+ * • Retries frame by frame (see [awaitFocus]) instead of a one-shot request,
+ *   so it survives slow first composition and lazy lists that attach late.
+ * • [key] re-runs the request when its value changes — pass the item count (or
+ *   any id) when the element appears only after data arrives, e.g.
+ *   `Modifier.initialFocus(key = channels.size)`.
  * • Apply it BEFORE any clickable/focusable in the chain
  *   (components in this package already do that for you).
  *
@@ -35,17 +59,15 @@ fun rememberIsTv(): Boolean = LocalDeviceProfile.current.isTv
  */
 fun Modifier.initialFocus(
     enabled: Boolean = true,
-    tvOnly: Boolean = true
+    tvOnly: Boolean = true,
+    key: Any? = null
 ): Modifier = composed {
     val isTv = rememberIsTv()
     val requester = remember { FocusRequester() }
-    val shouldRequest = enabled && (isTv || !tvOnly)
+    val shouldRequest by rememberUpdatedState(enabled && (isTv || !tvOnly))
 
-    LaunchedEffect(shouldRequest) {
-        if (shouldRequest) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-        }
+    LaunchedEffect(shouldRequest, key) {
+        if (shouldRequest) requester.awaitFocus()
     }
     this.focusRequester(requester)
 }
