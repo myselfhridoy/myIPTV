@@ -18,6 +18,11 @@ on:
 
 permissions:
   contents: write
+  # Only needed if a patch zip ever modifies .github/workflows/* files —
+  # GitHub rejects bot (GITHUB_TOKEN) pushes that touch workflow files
+  # without this explicit scope. Keep patch zips workflow-file-free and
+  # this line is simply unused.
+  workflows: write
 
 jobs:
   build:
@@ -25,18 +30,35 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Apply uploaded redesign zip
+    - name: Apply uploaded patch zip(s)
       if: github.ref == 'refs/heads/main'
       run: |
-        if [ -f "streambd_redesign_files.zip" ]; then
-          unzip -o streambd_redesign_files.zip
-          rm -f streambd_redesign_files.zip
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Redesign: Minimal Graphite UI/UX + Low-end TV optimization"
-          git push origin HEAD:main
+        # Accepts the legacy "streambd_redesign_files.zip" OR a generic
+        # "patch.zip" at the repo root (Add file → Upload files → commit).
+        # Commit message is derived from the zip name(s) + UTC timestamp
+        # instead of a hardcoded one, so history tells what each patch did.
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        applied=""
+        for zip in streambd_redesign_files.zip patch.zip; do
+          if [ -f "$zip" ]; then
+            echo "Applying $zip ..."
+            unzip -o "$zip"
+            rm -f "$zip"
+            applied="$applied ${zip%.zip}"
+          fi
+        done
+        if [ -z "$applied" ]; then
+          echo "No patch zip found in repo root - nothing to apply."
+          exit 0
         fi
+        git add -A
+        if git diff --cached --quiet; then
+          echo "Patch zip(s) contained no code changes - skipping commit."
+          exit 0
+        fi
+        git commit -m "Apply patch zip:${applied} - $(date -u '+%Y-%m-%d %H:%M') UTC"
+        git push origin HEAD:main
 
     - name: set up JDK 17
       uses: actions/setup-java@v4
