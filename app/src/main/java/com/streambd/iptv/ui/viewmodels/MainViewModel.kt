@@ -312,6 +312,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         // Lazy load additional quality/server options for portal channels (like Oxoo)
         enrichJob?.cancel()
         if (channel.tokenId != null && channel.tokenId != -1 && channel.sources.size <= 1 && channel.tokenUrl?.contains("single_details") == true) {
+            android.util.Log.i("OxooPortal", "enrich trigger: id=${channel.tokenId} name=${channel.name}")
             enrichJob = viewModelScope.launch(Dispatchers.IO) {
                 try {
                     val enrichedSources = com.streambd.iptv.utils.OxooPortalHandler.fetchAdditionalSources(channel)
@@ -322,11 +323,17 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
                             _currentPlaylist.value = _currentPlaylist.value.map {
                                 if (it.tokenId == channel.tokenId && it.name == channel.name) updatedChannel else it
                             }
+                            android.util.Log.i("OxooPortal", "enrich APPLIED: ${channel.sources.size} -> ${enrichedSources.size} sources")
+                        } else {
+                            android.util.Log.w("OxooPortal", "enrich update SKIPPED: selected channel changed meanwhile")
                         }
+                    } else {
+                        android.util.Log.w("OxooPortal", "enrich found no new sources for id=${channel.tokenId} (${enrichedSources.size} vs ${channel.sources.size})")
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    android.util.Log.e("OxooPortal", "enrich exception for id=${channel.tokenId}", e)
                     e.printStackTrace()
                 }
             }

@@ -136,6 +136,7 @@ object OxooPortalHandler {
             val portalHeaders = try { extractHeaders(Uri.parse(baseSingleDetailsUrl)) } catch (e: Exception) { emptyMap() }
             val cleanBase = baseSingleDetailsUrl.substringBefore("?")
             val targetUrl = "$cleanBase?type=tv&id=$channelId"
+            android.util.Log.i(TAG, "enrich request: $targetUrl (headers: ${portalHeaders.keys})")
 
             val requestBuilder = Request.Builder().url(targetUrl)
             portalHeaders.forEach { (k, v) -> requestBuilder.header(k, v) }
@@ -149,6 +150,7 @@ object OxooPortalHandler {
 
             val body = response.body?.string() ?: return@withContext currentSources
             if (!body.trim().startsWith("{")) {
+                android.util.Log.w(TAG, "single_details body is not JSON object: ${body.take(120)}")
                 return@withContext currentSources
             }
 
@@ -164,7 +166,9 @@ object OxooPortalHandler {
                     }
                 }
             }
+            android.util.Log.i(TAG, "enrich done for id=$channelId: ${currentSources.size} sources total")
         } catch (e: Exception) {
+            android.util.Log.e(TAG, "enrich failed for id=$channelId", e)
             e.printStackTrace()
         }
         return@withContext currentSources
