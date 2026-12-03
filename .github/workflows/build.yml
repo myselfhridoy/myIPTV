@@ -6,15 +6,6 @@ on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: 'Select Build Type'
-        required: true
-        default: 'Debug'
-        type: choice
-        options:
-        - Debug
-        - Release
 
 permissions:
   contents: write
@@ -24,10 +15,14 @@ permissions:
   # GITHUB_TOKEN can never push .github/workflows/* changes (structural
   # limit) - workflow files must be updated by a human (web editor or local
   # git push), and patch zips must never contain workflow files.
+  # contents: write is what lets the bot commit patch zips and publish the
+  # GitHub Releases that carry the APKs.
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
     steps:
     - uses: actions/checkout@v4
 
@@ -71,30 +66,25 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Build Debug
-      if: github.event_name != 'workflow_dispatch' || github.event.inputs.build_type == 'Debug'
+    - name: Build Debug APK
       run: ./gradlew assembleDebug
 
-    - name: Build Release
-      if: github.event_name == 'workflow_dispatch' && github.event.inputs.build_type == 'Release'
-      run: ./gradlew assembleRelease
-      env:
-        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    - name: Build Release APK (unsigned - signed in the next step)
+      id: build_release
+      continue-on-error: true
+      run: |
+        ./gradlew assembleRelease
+        if [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
+          echo "built=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "built=false" >> "$GITHUB_OUTPUT"
+        fi
 
-    - name: Upload Debug APK
-      if: github.event_name != 'workflow_dispatch' || github.event.inputs.build_type == 'Debug'
-      uses: actions/upload-artifact@v4
-      with:
-        name: app-debug
-        path: app/build/outputs/apk/debug/app-debug.apk
-        retention-days: 3
-
-    - name: Decode Keystore & Sign Release APK
-      if: github.event_name == 'workflow_dispatch' && github.event.inputs.build_type == 'Release'
-      uses: r0adkll/sign-android-release@v1
+    - name: Sign Release APK
       id: sign_app
+      continue-on-error: true
+      if: steps.build_release.outputs.built == 'true' && env.KEYSTORE_B64 != ''
+      uses: r0adkll/sign-android-release@v1
       with:
         releaseDirectory: app/build/outputs/apk/release
         signingKeyBase64: ${{ secrets.KEYSTORE_B64 }}
@@ -104,10 +94,46 @@ jobs:
       env:
         BUILD_TOOLS_VERSION: "34.0.0"
 
-    - name: Upload Release APK
-      if: github.event_name == 'workflow_dispatch' && github.event.inputs.build_type == 'Release'
+    - name: Collect APK list for GitHub Release
+      id: apk_list
+      run: |
+        {
+          echo 'files<<EOF'
+          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            echo 'app/build/outputs/apk/debug/app-debug.apk'
+          fi
+          signed='${{ steps.sign_app.outputs.signedReleaseFile }}'
+          if [ -n "$signed" ] && [ -f "$signed" ]; then
+            echo "$signed"
+          fi
+          echo 'EOF'
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Upload Debug APK (artifact, 30 days)
       uses: actions/upload-artifact@v4
       with:
-        name: app-release
-        path: ${{steps.sign_app.outputs.signedReleaseFile}}
-        retention-days: 3
+        name: app-debug
+        path: app/build/outputs/apk/debug/app-debug.apk
+        retention-days: 30
+
+    - name: Upload signed Release APK (artifact, 30 days)
+      if: ${{ steps.sign_app.outputs.signedReleaseFile != '' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: app-release-signed
+        path: ${{ steps.sign_app.outputs.signedReleaseFile }}
+        retention-days: 30
+
+    - name: Publish GitHub Release with direct APK links
+      if: steps.apk_list.outputs.files != '' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch')
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: build-${{ github.run_number }}
+        name: Build #${{ github.run_number }}
+        body: |
+          Auto-built from `${{ github.sha }}`.
+          - **app-debug.apk** - debug build (always included)
+          - **app-release-signed.apk** - signed release build (when keystore secrets are configured)
+        files: ${{ steps.apk_list.outputs.files }}
+        make_latest: true
+        fail_on_unmatched_files: false
