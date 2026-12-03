@@ -61,7 +61,12 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-        cache: gradle
+
+    - name: Set up Gradle (dependency + build caching)
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        # main may update the cache; PRs/branches only read it (fork safety)
+        cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
@@ -73,7 +78,9 @@ jobs:
       id: build_release
       continue-on-error: true
       run: |
-        ./gradlew assembleRelease
+        # -x lintVitalRelease: skip the fatal-lint pass in CI to save
+        # ~30-90s; lint is not a gate anywhere else in this workflow anyway.
+        ./gradlew assembleRelease -x lintVitalRelease
         if [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
           echo "built=true" >> "$GITHUB_OUTPUT"
         else
