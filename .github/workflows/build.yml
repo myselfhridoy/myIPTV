@@ -18,11 +18,12 @@ on:
 
 permissions:
   contents: write
-  # Only needed if a patch zip ever modifies .github/workflows/* files —
-  # GitHub rejects bot (GITHUB_TOKEN) pushes that touch workflow files
-  # without this explicit scope. Keep patch zips workflow-file-free and
-  # this line is simply unused.
-  workflows: write
+  # NOTE: do NOT add a "workflows" key here - it is NOT a valid GITHUB_TOKEN
+  # scope, and GitHub rejects the entire workflow file at parse time
+  # ("Unexpected value 'workflows'"), disabling every run.
+  # GITHUB_TOKEN can never push .github/workflows/* changes (structural
+  # limit) - workflow files must be updated by a human (web editor or local
+  # git push), and patch zips must never contain workflow files.
 
 jobs:
   build:
@@ -34,7 +35,7 @@ jobs:
       if: github.ref == 'refs/heads/main'
       run: |
         # Accepts the legacy "streambd_redesign_files.zip" OR a generic
-        # "patch.zip" at the repo root (Add file → Upload files → commit).
+        # "patch.zip" at the repo root (Add file -> Upload files -> commit).
         # Commit message is derived from the zip name(s) + UTC timestamp
         # instead of a hardcoded one, so history tells what each patch did.
         git config user.name "github-actions[bot]"
