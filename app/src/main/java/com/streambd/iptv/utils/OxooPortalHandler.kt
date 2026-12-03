@@ -11,6 +11,8 @@ import java.util.concurrent.TimeUnit
 
 object OxooPortalHandler {
 
+    private const val TAG = "OxooPortal"
+
     private val client = UnsafeOkHttpClient.getUnsafeOkHttpClient().newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -31,10 +33,12 @@ object OxooPortalHandler {
 
             val headers = extractHeaders(uri)
 
+            // `page=1` matches what the reference portal apps request; harmless
+            // on servers that ignore it.
             val targetUrl = if (baseUrl.endsWith("/all_tv_channel_by_category", ignoreCase = true)) {
-                baseUrl
+                "$baseUrl?page=1"
             } else {
-                "$baseUrl/all_tv_channel_by_category"
+                "$baseUrl/all_tv_channel_by_category?page=1"
             }
 
             val requestBuilder = Request.Builder().url(targetUrl)
@@ -43,22 +47,38 @@ object OxooPortalHandler {
 
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) {
+                // Log WHY the portal refused — silent emptyList() made failures
+                // undiagnosable (wrong/expired key, IP block, bad auth, …).
+                android.util.Log.e(TAG, "Channel list request failed: HTTP ${response.code} — $targetUrl")
                 return@withContext emptyList()
             }
 
-            val body = response.body?.string() ?: return@withContext emptyList()
-            
-            val jsonStartIndex = body.indexOf("[")
-            if (jsonStartIndex == -1) {
-                return@withContext emptyList()
-            }
-            val jsonBody = body.substring(jsonStartIndex)
-            
-            if (!jsonBody.trim().startsWith("[")) {
+            val body = response.body?.string()
+            if (body.isNullOrBlank()) {
+                android.util.Log.e(TAG, "Empty response body from $targetUrl")
                 return@withContext emptyList()
             }
 
-            val categoriesArray = JSONArray(jsonBody)
+            // Some portals prepend a BOM or PHP warnings/notices before the JSON.
+            // Prefer the clean body; fall back to the first '[' only when needed.
+            val trimmedBody = body.trimStart('\uFEFF').trim()
+            val jsonBody = if (trimmedBody.startsWith("[")) {
+                trimmedBody
+            } else {
+                val jsonStartIndex = body.indexOf('[')
+                if (jsonStartIndex == -1) {
+                    android.util.Log.e(TAG, "No JSON array in response: ${body.take(200)}")
+                    return@withContext emptyList()
+                }
+                body.substring(jsonStartIndex).trim()
+            }
+
+            val categoriesArray = try {
+                JSONArray(jsonBody)
+            } catch (je: Exception) {
+                android.util.Log.e(TAG, "Malformed JSON (${je.message}): ${jsonBody.take(200)}")
+                return@withContext emptyList()
+            }
             for (i in 0 until categoriesArray.length()) {
                 val categoryObj = categoriesArray.optJSONObject(i) ?: continue
                 val categoryTitle = categoryObj.optString("title", "").takeIf { it.isNotBlank() } ?: ""
@@ -95,7 +115,10 @@ object OxooPortalHandler {
                     }
                 }
             }
+            android.util.Log.i(TAG, "Parsed ${channelsList.size} channels from ${uri.authority}")
         } catch (e: Exception) {
+            // Visible in logcat (tag: OxooPortal) instead of a silent empty list
+            android.util.Log.e(TAG, "fetchChannels failed for $portalUrl", e)
             e.printStackTrace()
         }
         return@withContext channelsList
@@ -120,6 +143,7 @@ object OxooPortalHandler {
 
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) {
+                android.util.Log.e(TAG, "single_details request failed: HTTP ${response.code} — $targetUrl (channel id=$channelId)")
                 return@withContext currentSources
             }
 
@@ -147,16 +171,25 @@ object OxooPortalHandler {
     }
 
     private fun extractHeaders(uri: Uri): Map<String, String> {
+        // Lenient parameter map: works for properly percent-encoded keys
+        // (key=ott5%24%25%24…) AND for RAW ones pasted as-is (key=ott5$%$ff-…).
+        // Android's Uri.getQueryParameter() percent-decodes with convertPlus=true
+        // and throwOnFailure=false, so a raw key's invalid "%$" escape silently
+        // becomes U+FFFD and a raw base64 token's '+' becomes a space — both
+        // garble the api-key/authorization headers and make the portal answer
+        // 401/403 (playlist shows zero channels).
+        val params = queryParams(uri)
+
         val headers = mutableMapOf<String, String>()
 
         // Shortcut convenience check
-        val apiKey = uri.getQueryParameter("api-key") ?: uri.getQueryParameter("key") ?: uri.getQueryParameter("api_key")
+        val apiKey = params["api-key"] ?: params["key"] ?: params["api_key"]
         if (apiKey != null) headers["api-key"] = apiKey
 
-        val auth = uri.getQueryParameter("authorization") ?: uri.getQueryParameter("token") ?: uri.getQueryParameter("auth")
+        val auth = params["authorization"] ?: params["token"] ?: params["auth"]
         if (auth != null) headers["authorization"] = auth
 
-        val ua = uri.getQueryParameter("user-agent") ?: uri.getQueryParameter("user_agent") ?: "okhttp/4.9.0"
+        val ua = params["user-agent"] ?: params["user_agent"] ?: "okhttp/4.9.0"
         headers["User-Agent"] = ua
 
         // Real Header support: add any other query parameter that isn't reserved
@@ -164,15 +197,66 @@ object OxooPortalHandler {
             "portal", "type", "key", "api_key", "api-key", "token", "auth",
             "authorization", "user-agent", "user_agent", "url"
         )
-        uri.queryParameterNames.forEach { paramName ->
-            if (!reservedParams.contains(paramName.lowercase())) {
-                val valStr = uri.getQueryParameter(paramName)
-                if (valStr != null) {
-                    headers[paramName] = valStr
-                }
+        params.forEach { (paramName, value) ->
+            if (value.isNotEmpty() && !reservedParams.contains(paramName.lowercase())) {
+                headers[paramName] = value
             }
         }
 
         return headers
+    }
+
+    /**
+     * Splits the raw (encoded) query of [uri] into name → value pairs with
+     * lenient percent-decoding. The first occurrence of a name wins, matching
+     * the documented behaviour of Uri.getQueryParameter().
+     */
+    private fun queryParams(uri: Uri): Map<String, String> {
+        val query = uri.encodedQuery ?: return emptyMap()
+        val params = LinkedHashMap<String, String>()
+        for (pair in query.split('&')) {
+            if (pair.isEmpty()) continue
+            val eq = pair.indexOf('=')
+            val name = if (eq < 0) pair else pair.substring(0, eq)
+            val value = if (eq < 0) "" else pair.substring(eq + 1)
+            params.putIfAbsent(lenientDecode(name), lenientDecode(value))
+        }
+        return params
+    }
+
+    /**
+     * Percent-decodes only valid "%XX" escapes (assembling multi-byte UTF-8
+     * sequences before decoding). Invalid escapes ("%$f"), a bare trailing
+     * "%" and "+" are kept verbatim — that's what makes unencoded keys and
+     * tokens survive round-trip.
+     */
+    private fun lenientDecode(s: String): String {
+        if (s.indexOf('%') < 0) return s
+        val out = StringBuilder(s.length)
+        val bytes = java.io.ByteArrayOutputStream()
+        fun flush() {
+            if (bytes.size() > 0) {
+                out.append(String(bytes.toByteArray(), Charsets.UTF_8))
+                bytes.reset()
+            }
+        }
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '%' && i + 2 < s.length) {
+                val h1 = Character.digit(s[i + 1], 16)
+                val h2 = Character.digit(s[i + 2], 16)
+                if (h1 >= 0 && h2 >= 0) {
+                    bytes.write((h1 shl 4) or h2)
+                    i += 3
+                    continue
+                }
+            }
+            flush()
+            out.append(c)
+            i++
+        }
+        flush()
+        return out.toString()
     }
 }

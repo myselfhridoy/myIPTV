@@ -31,7 +31,6 @@ import com.streambd.iptv.ui.viewmodels.PlaylistChannelsViewModel
 import com.streambd.iptv.utils.PlaybackTuning
 import com.streambd.iptv.utils.PlaybackService
 import kotlinx.coroutines.delay
-import java.net.URLDecoder
 
 object Routes {
     const val SPLASH = "splash"
@@ -206,10 +205,15 @@ fun AppNavigation(
                 PlaylistsScreen(playlistViewModel, navController)
             }
             composable(Routes.PLAYLIST_CHANNELS) { backStackEntry ->
+                // NOTE: androidx.navigation already Uri.decode's matched {title}/{url}
+                // path arguments (NavDeepLink), so do NOT decode again here. A second
+                // decode corrupts percent-escapes: e.g. an oxoo portal key "%24%25%24…"
+                // became an invalid "%$f" escape + raw spaces, the api-key header went
+                // out garbled, the portal rejected it and the playlist silently showed
+                // zero channels. PlaylistsScreen now Uri.encode's both args, which is
+                // the exact inverse of the library's decode.
                 val title = backStackEntry.arguments?.getString("title") ?: "Playlist"
-                val url = backStackEntry.arguments?.getString("url")?.let {
-                    try { URLDecoder.decode(it, "UTF-8") } catch (_: Exception) { it }
-                } ?: ""
+                val url = backStackEntry.arguments?.getString("url") ?: ""
                 PlaylistChannelsScreen(title, url, playlistChannelsViewModel, mainViewModel, navController)
             }
             composable(Routes.ADMIN_CONVERTER) {

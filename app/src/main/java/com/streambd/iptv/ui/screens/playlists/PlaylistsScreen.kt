@@ -90,7 +90,6 @@ import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.viewmodels.PlaylistViewModel
 import com.streambd.iptv.utils.PlaylistSpec
-import java.net.URLEncoder
 
 /**
  * Exact PlayZ TV Playlists Screen (Screenshots 18 & 19):
@@ -156,9 +155,14 @@ fun PlaylistsScreen(
                             modifier = if (index == 0) Modifier.initialFocus() else Modifier,
                             onClick = {
                                 val target = playlist.url ?: playlist.filePath ?: ""
-                                val encodedUrl = URLEncoder.encode(target, "UTF-8")
+                                // Uri.encode is the exact inverse of the Uri.decode that
+                                // androidx.navigation applies to matched {title}/{url}
+                                // path arguments. URLEncoder.encode would turn a literal
+                                // space into '+' (which Uri.decode does NOT convert back),
+                                // and an unencoded title containing '/' or spaces broke
+                                // the route match entirely.
                                 navController.navigate(
-                                    "playlist_channels/${playlist.title}/$encodedUrl"
+                                    "playlist_channels/${Uri.encode(playlist.title)}/${Uri.encode(target)}"
                                 )
                             },
                             onEdit = {
