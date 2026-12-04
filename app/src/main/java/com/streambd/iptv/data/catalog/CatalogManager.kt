@@ -86,7 +86,7 @@ object CatalogManager {
         // If everything loaded in the last 6h, reuse the merged snapshot
         // (cheap + instant re-opens; TMDB match cache still applies on top).
         val snapJson = readMergedSnapshot(appContext)
-        if (snapJson != null) return rowsFromSnapshot(appContext, snapJson)
+        if (snapJson != null) return@withContext rowsFromSnapshot(appContext, snapJson)
 
         val netflixD = async { runCatching { netflixTop10Items(appContext) }.getOrDefault(emptyList()) }
         val jsD = async { runCatching { jsCatalogAddonItems(appContext) }.getOrDefault(emptyList()) }
@@ -108,7 +108,7 @@ object CatalogManager {
         val matched = TmdbCatalogMatcher.matchItems(appContext, items)
         Log.d(TAG, "TMDB matched: ${matched.size}/${items.size}")
 
-        return groupRows(matched)
+        groupRows(matched)
     }
 
     /** Throttle helper for UI callers: true if a load happened <10 min ago. */
@@ -365,6 +365,34 @@ object CatalogManager {
     private suspend fun fetchAddonScript(addon: Addon): String? = fetchHtml(addon.url)
 
     /**
+     * Pulls the items array out of a catalog-addon JSON object:
+     * direct keys first (items/catalog/results/data), then rails merging
+     * (each rail's items become entries with a "__section" marker).
+     */
+    private fun extractItemsArray(obj: JSONObject): JSONArray? {
+        for (key in listOf("items", "catalog", "results", "data")) {
+            val v = obj.opt(key)
+            if (v is JSONArray) return v
+        }
+        val rails = obj.optJSONArray("rails") ?: return null
+        val merged = JSONArray()
+        for (i in 0 until rails.length()) {
+            val rail = rails.optJSONObject(i) ?: continue
+            val railTitle = rail.optString("title", rail.optString("name", ""))
+            for (key in listOf("items", "contents", "tiles", "entities")) {
+                val arr = rail.optJSONArray(key) ?: continue
+                for (j in 0 until arr.length()) {
+                    val el = arr.optJSONObject(j) ?: continue
+                    el.put("__section", railTitle)
+                    merged.put(el)
+                }
+                break
+            }
+        }
+        return merged
+    }
+
+    /**
      * Tolerant parsing of the addon payload:
      *   sb.catalog([...]) output  -> {"version":2,"items":[...]}
      *   also accepts: bare array, {"items":[...]}, {"rails":[...]},
@@ -382,31 +410,7 @@ object CatalogManager {
             }
             val itemsArray: JSONArray? = when (root) {
                 is JSONArray -> root
-                is JSONObject -> {
-                    for (key in listOf("items", "catalog", "results", "data")) {
-                        val v = root.opt(key)
-                        if (v is JSONArray) return@when v
-                    }
-                    // rails support: [{title/rails...}]
-                    val rails = root.optJSONArray("rails")
-                    if (rails != null) {
-                        val merged = JSONArray()
-                        for (i in 0 until rails.length()) {
-                            val rail = rails.optJSONObject(i) ?: continue
-                            val railTitle = rail.optString("title", rail.optString("name", ""))
-                            for (key in listOf("items", "contents", "tiles", "entities")) {
-                                val arr = rail.optJSONArray(key) ?: continue
-                                for (j in 0 until arr.length()) {
-                                    val el = arr.optJSONObject(j) ?: continue
-                                    el.put("__section", railTitle)
-                                    merged.put(el)
-                                }
-                                break
-                            }
-                        }
-                        merged
-                    } else null
-                }
+                is JSONObject -> extractItemsArray(root)
                 else -> null
             }
             itemsArray ?: return emptyList()
