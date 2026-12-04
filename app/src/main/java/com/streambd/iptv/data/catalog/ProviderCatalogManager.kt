@@ -95,24 +95,22 @@ object ProviderCatalogManager {
     )
 
     /**
-     * Live providers (TMDB watch-provider ids verified against the IN/TW region
-     * provider lists), then "coming soon" tiles for services neither TMDB nor
-     * JustWatch covers yet (Bongo, KLiKK).
+     * Live providers in display order (user-approved): TMDB watch-provider ids
+     * verified against the IN/TW region provider lists; JustWatch slugs where
+     * available as a supplement. All tiles are live — no "coming soon" tiles.
      */
     val PROVIDERS: List<ProviderDef> = listOf(
-        ProviderDef("hoichoi", "hoichoi", "hoichoi", 0xFFE4007FL, 0xFFA3005BL, "hoichoi", tmdbId = 315),
-        ProviderDef("sonyliv", "SonyLIV", "sony-liv", 0xFF232A6EL, 0xFF4B2E8EL, "SONY LIV", tmdbId = 237),
-        ProviderDef("lionsgate", "Lionsgate Play", "lionsgate-play", 0xFF101010L, 0xFF26262EL, "LIONSGATE PLAY", tmdbId = 561),
-        ProviderDef("epicon", "EpicOn", "epic-on", 0xFF0B0B0BL, 0xFF2A2A2AL, "EPIC ON", tmdbId = 476),
         ProviderDef("netflix", "Netflix", "netflix", 0xFFE50914L, 0xFF7E0610L, "NETFLIX", tmdbId = 8),
         ProviderDef("primevideo", "Prime Video", "amazon-prime-video", 0xFF00A8E1L, 0xFF005A78L, "prime video", tmdbId = 119),
-        ProviderDef("zee5", "ZEE5", "zee5", 0xFF5A2D82L, 0xFF2E1A47L, "ZEE5", tmdbId = 232),
+        ProviderDef("sonyliv", "SonyLIV", "sony-liv", 0xFF232A6EL, 0xFF4B2E8EL, "SONY LIV", tmdbId = 237),
         ProviderDef("jiohotstar", "JioHotstar", "jiohotstar", 0xFF101C40L, 0xFF5B2A86L, "Jio Hotstar", tmdbId = 2336),
-        ProviderDef("catchplay", "Catchplay+", null, 0xFFF26B3AL, 0xFFC74E24L, "C+", tmdbId = 159, tmdbRegion = "TW"),
-        ProviderDef("erosnow", "Eros Now", null, 0xFFD31F26L, 0xFF7E0E13L, "i", tmdbId = 2059),
-        ProviderDef("bongo", "Bongo", null, 0xFF151515L, 0xFF2E2E2EL, "BONGO", comingSoon = true),
+        ProviderDef("zee5", "ZEE5", "zee5", 0xFF5A2D82L, 0xFF2E1A47L, "ZEE5", tmdbId = 232),
+        ProviderDef("hoichoi", "hoichoi", "hoichoi", 0xFFE4007FL, 0xFFA3005BL, "hoichoi", tmdbId = 315),
         ProviderDef("shemaroom", "ShemarooMe", null, 0xFF1B1B1BL, 0xFF343434L, "shemaroo me", tmdbId = 474),
-        ProviderDef("klikk", "KLiKK", null, 0xFF191919L, 0xFF303030L, "KLiKK", comingSoon = true)
+        ProviderDef("erosnow", "Eros Now", null, 0xFFD31F26L, 0xFF7E0E13L, "i", tmdbId = 2059),
+        ProviderDef("lionsgate", "Lionsgate Play", "lionsgate-play", 0xFF101010L, 0xFF26262EL, "LIONSGATE PLAY", tmdbId = 561),
+        ProviderDef("epicon", "EpicOn", "epic-on", 0xFF0B0B0BL, 0xFF2A2A2AL, "EPIC ON", tmdbId = 476),
+        ProviderDef("catchplay", "Catchplay+", null, 0xFFF26B3AL, 0xFFC74E24L, "C+", tmdbId = 159, tmdbRegion = "TW")
     )
 
     // ─────────────────────────── TMDB genre names ───────────────────────────

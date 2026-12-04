@@ -66,28 +66,26 @@ Parsed JustWatch results are cached in `provider_catalog_prefs` for **6 hours**
 
 ## Provider registry
 
-`ProviderCatalogManager.PROVIDERS` (live first, then "coming soon"):
+`ProviderCatalogManager.PROVIDERS` — display order approved by the user; all
+tiles are live (no "coming soon" tiles):
 
-| id | name | TMDB provider id | JustWatch slug | state |
-|----|------|------------------|----------------|-------|
-| hoichoi | hoichoi | 315 | `hoichoi` | live |
-| sonyliv | SonyLIV | 237 | `sony-liv` | live |
-| lionsgate | Lionsgate Play | 561 | `lionsgate-play` | live |
-| epicon | EpicOn | 476 | `epic-on` | live |
-| netflix | Netflix | 8 | `netflix` | live |
-| primevideo | Prime Video | 119 | `amazon-prime-video` | live |
-| zee5 | ZEE5 | 232 | `zee5` | live |
-| jiohotstar | JioHotstar | 2336 | `jiohotstar` | live |
-| catchplay | Catchplay+ | 159 (region TW) | — | live |
-| erosnow | Eros Now | 2059 (Eros Now Select Apple TV channel, IN) | — | live |
-| shemaroom | ShemarooMe | 474 (movies only — TMDB lists no TV) | — | live |
-| bongo | Bongo | — | — | soon |
-| klikk | KLiKK | — | — | soon |
+| # | id | name | TMDB provider id | JustWatch slug |
+|---|----|------|------------------|----------------|
+| 1 | netflix | Netflix | 8 | `netflix` |
+| 2 | primevideo | Prime Video | 119 | `amazon-prime-video` |
+| 3 | sonyliv | SonyLIV | 237 | `sony-liv` |
+| 4 | jiohotstar | JioHotstar | 2336 | `jiohotstar` |
+| 5 | zee5 | ZEE5 | 232 | `zee5` |
+| 6 | hoichoi | hoichoi | 315 | `hoichoi` |
+| 7 | shemaroom | ShemarooMe | 474 (movies only — TMDB lists no TV) | — |
+| 8 | erosnow | Eros Now | 2059 (Eros Now Select Apple TV channel, IN) | — |
+| 9 | lionsgate | Lionsgate Play | 561 | `lionsgate-play` |
+| 10 | epicon | EpicOn | 476 | `epic-on` |
+| 11 | catchplay | Catchplay+ | 159 (region TW) | — |
 
 TMDB ids were verified against the live region provider lists
-(`/watch/providers/movie|tv?watch_region=IN|TW`). Bongo and KLiKK exist on
-neither TMDB nor JustWatch, so they stay "Soon" tiles (with logos) until a
-source appears.
+(`/watch/providers/movie|tv?watch_region=IN|TW`). Bongo and KLiKK were removed
+per user request (they exist on neither TMDB nor JustWatch).
 
 Badges are drawn with brand-approximating gradients + short labels
 (`badgeText`, `gradStart`/`gradEnd`) when no logo asset exists.
@@ -155,15 +153,14 @@ grid only closes on an explicit back press.
 
 ## Logos
 
-All **13** provider logos are bundled in `app/src/main/assets/logos/<id>.png`
+All **11** provider logos are bundled in `app/src/main/assets/logos/<id>.png`
 (332×332, circle-cropped by the badge):
 
-- **8 JustWatch icons** (`images.justwatch.com/icon/<iconId>/s332/<name>.png`):
+- **9 JustWatch icons** (`images.justwatch.com/icon/<iconId>/s332/<name>.png`):
   netflix, primevideo, sonyliv, hoichoi, lionsgate, epicon, zee5, jiohotstar,
   plus catchplay (`6919820`, from the SG provider page).
-- **Official brand assets**: erosnow (erosnow.com app icon), bongo (bongobd
-  app icon), shemaroom (ShemarooMe Play Store icon), klikk (KLiKK Play Store
-  icon — red "K" on charcoal).
+- **Official brand assets**: erosnow (erosnow.com app icon), shemaroom
+  (ShemarooMe Play Store icon).
 
 If a file is missing, the badge falls back to the brand gradient + short
 label. Add a provider's logo by dropping `<id>.png` next to the others — no
