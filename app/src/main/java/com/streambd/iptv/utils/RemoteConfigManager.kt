@@ -17,6 +17,7 @@ object RemoteConfigManager {
     private const val KEY_IPTV_PLAYLIST_URL = "iptv_playlist_url"
     private const val KEY_ADDON_REGISTRY_URL = "addon_registry_url"
     private const val KEY_LIVE_EVENTS_API_URL = "live_events_api_url"
+    private const val KEY_CATALOG_REGISTRY_URL = "catalog_registry_url"
 
     fun init() {
         val fetchInterval = if (com.streambd.iptv.BuildConfig.DEBUG) 0L else 3600L
@@ -67,5 +68,17 @@ object RemoteConfigManager {
         val value = remoteConfig.getString(KEY_LIVE_EVENTS_API_URL).replace("\\s".toRegex(), "")
         val encryptedStr = value.ifEmpty { DEFAULT_LIVE_EVENTS_API_URL }
         return CryptoUtils.decryptJson(encryptedStr)
+    }
+
+    /**
+     * Catalog addon registry URL (Movies-screen provider catalogs).
+     * Plain (non-encrypted) Remote Config value; empty string = feature off.
+     * Registry format is identical to the VOD addon registry:
+     *   [{"id":"netflix","name":"Netflix","url":"https://.../catalog.js","enabled":true}]
+     */
+    fun getCatalogRegistryUrl(): String {
+        return try {
+            remoteConfig.getString(KEY_CATALOG_REGISTRY_URL).trim()
+        } catch (e: Exception) { "" }
     }
 }

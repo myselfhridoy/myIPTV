@@ -133,6 +133,9 @@ fun VodScreen(
     val banglaMovies by viewModel.banglaMovies.collectAsState()
     val banglaTv by viewModel.banglaTv.collectAsState()
 
+    // Provider catalog rows (Netflix Top 10 + catalog addons) — background loaded
+    val catalogRows by viewModel.catalogRows.collectAsState()
+
     val searchResults by viewModel.searchResults.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
@@ -162,18 +165,23 @@ fun VodScreen(
         hindiMovies, hindiTv,
         southMovies, southTv,
         banglaMovies, banglaTv,
+        catalogRows,
         tvRowCap
     ) {
-        listOf(
-            MediaRow("trending_movies", "Trending Movies", "Trending", trendingMovies.take(tvRowCap)),
-            MediaRow("trending_tv", "Popular TV Shows", "Trending", trendingTv.take(tvRowCap)),
-            MediaRow("hindi_movies", "Bollywood Hits", "Bollywood", hindiMovies.take(tvRowCap)),
-            MediaRow("hindi_tv", "Hindi TV Shows", "Bollywood", hindiTv.take(tvRowCap)),
-            MediaRow("south_movies", "South Indian Blockbusters", "South", southMovies.take(tvRowCap)),
-            MediaRow("south_tv", "South Indian TV Shows", "South", southTv.take(tvRowCap)),
-            MediaRow("bangla_movies", "Bengali Movies", "Bengali", banglaMovies.take(tvRowCap)),
-            MediaRow("bangla_tv", "Bengali TV Shows", "Bengali", banglaTv.take(tvRowCap))
-        ).filter { it.list.isNotEmpty() }
+        buildList {
+            add(MediaRow("trending_movies", "Trending Movies", "Trending", trendingMovies.take(tvRowCap)))
+            add(MediaRow("trending_tv", "Popular TV Shows", "Trending", trendingTv.take(tvRowCap)))
+            add(MediaRow("hindi_movies", "Bollywood Hits", "Bollywood", hindiMovies.take(tvRowCap)))
+            add(MediaRow("hindi_tv", "Hindi TV Shows", "Bollywood", hindiTv.take(tvRowCap)))
+            add(MediaRow("south_movies", "South Indian Blockbusters", "South", southMovies.take(tvRowCap)))
+            add(MediaRow("south_tv", "South Indian TV Shows", "South", southTv.take(tvRowCap)))
+            add(MediaRow("bangla_movies", "Bengali Movies", "Bengali", banglaMovies.take(tvRowCap)))
+            add(MediaRow("bangla_tv", "Bengali TV Shows", "Bengali", banglaTv.take(tvRowCap)))
+            // Provider catalog shelves (Netflix Top 10, addon catalogs)
+            catalogRows.forEach { row ->
+                add(MediaRow("catalog_${row.key}", row.title, row.group, row.items.take(tvRowCap)))
+            }
+        }.filter { it.list.isNotEmpty() }
     }
 
     val filterGroups = remember(allMediaRows) {
@@ -232,6 +240,11 @@ fun VodScreen(
             }
             viewAllRowKey != null -> viewAllRowKey = null
         }
+    }
+
+    // Provider catalogs load in the background; TMDB rows never wait for them
+    LaunchedEffect(Unit) {
+        viewModel.loadCatalog(context)
     }
 
     LaunchedEffect(!searchOpen, allMediaRows.isNotEmpty(), isTV) {

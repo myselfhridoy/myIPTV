@@ -66,6 +66,34 @@ class TmdbViewModel : ViewModel() {
     val selectedMovieDetails: StateFlow<com.streambd.iptv.data.models.TmdbMovieDetails?> =
         _selectedMovieDetails.asStateFlow()
 
+    // ── Provider catalog rows (Netflix Top 10 + catalog addons) ──
+    private val _catalogRows = MutableStateFlow<List<com.streambd.iptv.data.catalog.CatalogManager.CatalogRow>>(emptyList())
+    val catalogRows: StateFlow<List<com.streambd.iptv.data.catalog.CatalogManager.CatalogRow>> = _catalogRows.asStateFlow()
+
+    private var catalogJob: Job? = null
+
+    /**
+     * Loads provider catalog rows in the background.
+     * Fast path (persistent cache) → instant; otherwise fetches + TMDB-matches.
+     * Failures are swallowed — the Movies screen must never break because of a provider.
+     */
+    fun loadCatalog(context: Context) {
+        if (catalogJob?.isActive == true) return
+        if (_catalogRows.value.isNotEmpty()) return // already loaded
+        catalogJob = viewModelScope.launch {
+            runCatching {
+                com.streambd.iptv.data.catalog.CatalogManager.loadCatalogRows(context)
+            }.onSuccess { rows ->
+                if (rows.isNotEmpty()) {
+                    _catalogRows.value = rows
+                    com.streambd.iptv.data.catalog.CatalogManager.markLoaded()
+                }
+            }.onFailure {
+                // Non-fatal: provider catalogs are a bonus, TMDB rows stand alone
+            }
+        }
+    }
+
     private var searchJob: Job? = null
 
     init {
