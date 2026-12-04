@@ -13,6 +13,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 /**
@@ -20,13 +21,15 @@ import java.util.concurrent.TimeUnit
  *
  * Each provider tile on the Movies screen maps to a JustWatch provider page
  * (`/in/provider/<slug>` + `/movies` + `/tv-shows` subpages). We scrape only
- * TITLE METADATA (TMDB id, name, year, poster) from the embedded JSON payload —
- * never any provider VOD/stream URL. Playback always goes through
- * TMDB details → the user's own installed addons, exactly like every other
- * row in the app.
+ * TITLE METADATA (name, year, genres) — never any provider VOD/stream URL.
+ * Titles are then matched to REAL TMDB ids via [TmdbCatalogMatcher], so the
+ * existing TMDB details screen (seasons/episodes/addons) works unchanged.
  *
- * Parsed results are cached in prefs for 6 hours, so reopening a provider is
- * instant and offline-tolerant.
+ * Loading is progressive:
+ *  1. titles come from a 6h prefs cache or a fresh fetch (two pages in parallel),
+ *  2. the first [PAGE_SIZE] titles are matched with 5 concurrent TMDB searches,
+ *     emitting shelf rows after every match,
+ *  3. [continueSession] matches the next page on demand (See-All grid scroll).
  */
 object ProviderCatalogManager {
 
@@ -36,6 +39,7 @@ object ProviderCatalogManager {
     private const val PREFS_NAME = "provider_catalog_prefs"
     private const val JW_BASE = "https://www.justwatch.com/in/provider/"
     private const val ROW_CAP = 60
+    private const val PAGE_SIZE = 30
 
     private const val BROWSER_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -50,8 +54,11 @@ object ProviderCatalogManager {
 
     /**
      * @param jwSlug JustWatch provider slug; `null` = not on JustWatch → tile shows "Soon".
-     * @param gradStart/gradEnd ARGB gradient colors approximating the brand (badge circle).
-     * @param badgeText short label rendered inside the circular badge.
+     * @param gradStart/gradEnd ARGB gradient colors approximating the brand (badge fallback).
+     * @param badgeText short label rendered inside the circular badge when no logo asset exists.
+     *
+     * Logos: drop a PNG at `app/src/main/assets/logos/<id>.png` and the hub badge
+     * shows it (circle-cropped); otherwise the gradient + badgeText fallback is used.
      */
     data class ProviderDef(
         val id: String,
@@ -81,115 +88,193 @@ object ProviderCatalogManager {
         ProviderDef("klikk", "KLiKK", null, 0xFF191919L, 0xFF303030L, "KLiKK", comingSoon = true)
     )
 
-    // ─────────────────────────── loading ───────────────────────────
+    // ─────────────────────────── sessions (progressive matching) ───────────────────────────
+
+    private class Session(
+        val provider: ProviderDef,
+        val items: List<CatalogManager.CatalogItem>,
+        var cursor: Int = 0,
+        val matched: LinkedHashMap<Int, Pair<CatalogManager.CatalogItem, TmdbMedia>> = LinkedHashMap()
+    )
+
+    private val sessions = HashMap<String, Session>()
+
+    /** True while more titles remain to be matched (for the See-All scroll trigger). */
+    fun hasMore(providerId: String): Boolean = synchronized(sessions) {
+        val s = sessions[providerId] ?: return@synchronized false
+        s.cursor < s.items.size
+    }
 
     /**
-     * Loads one provider's catalog as shelf rows ("X Movies", "X Series").
-     * Cache-first; on miss fetches the two JustWatch subpages in parallel.
-     * Returns an empty list on any failure — the UI shows a retry state.
+     * Loads titles (cache-first), opens a matching session and matches the first
+     * [PAGE_SIZE] titles, calling [onRows] after every resolved title.
      */
-    suspend fun loadProviderRows(
+    suspend fun startSession(
         context: Context,
-        provider: ProviderDef
+        provider: ProviderDef,
+        onRows: (List<CatalogManager.CatalogRow>) -> Unit
     ): List<CatalogManager.CatalogRow> = withContext(Dispatchers.IO) {
         if (provider.comingSoon || provider.jwSlug.isNullOrBlank()) return@withContext emptyList()
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val cacheKey = "pc_${provider.id}"
 
-        readCachedTitles(prefs, cacheKey)?.let { cached ->
-            val rows = matchToRows(appContext, provider, cached)
-            if (rows.isNotEmpty()) return@withContext rows
+        var titles = readCachedTitles(prefs, cacheKey)
+        if (titles == null) {
+            val slug = provider.jwSlug
+            val (moviesHtml, showsHtml) = coroutineScope {
+                val moviesD = async { fetchHtml(JW_BASE + slug + "/movies") }
+                val showsD = async { fetchHtml(JW_BASE + slug + "/tv-shows") }
+                moviesD.await() to showsD.await()
+            }
+            val fetched = mutableListOf<JustWatchProviderParser.JwTitle>()
+            fetched += runCatching { JustWatchProviderParser.parseTitles(moviesHtml) }
+                .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
+            fetched += runCatching { JustWatchProviderParser.parseTitles(showsHtml) }
+                .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
+            if (fetched.isEmpty()) {
+                Log.w(TAG, "No titles parsed for ${provider.id} (page layout changed?)")
+                return@withContext emptyList()
+            }
+            writeCachedTitles(prefs, cacheKey, fetched)
+            titles = fetched
         }
 
-        val slug = provider.jwSlug
-        val (moviesHtml, showsHtml) = coroutineScope {
-            val moviesD = async { fetchHtml(JW_BASE + slug + "/movies") }
-            val showsD = async { fetchHtml(JW_BASE + slug + "/tv-shows") }
-            moviesD.await() to showsD.await()
-        }
-
-        val titles = mutableListOf<JustWatchProviderParser.JwTitle>()
-        titles += runCatching { JustWatchProviderParser.parseTitles(moviesHtml) }
-            .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
-        titles += runCatching { JustWatchProviderParser.parseTitles(showsHtml) }
-            .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
-
-        if (titles.isEmpty()) {
-            Log.w(TAG, "No titles parsed for ${provider.id} (page layout changed?)")
-            return@withContext emptyList()
-        }
-
-        writeCachedTitles(prefs, cacheKey, titles)
-        matchToRows(appContext, provider, titles)
+        val session = Session(
+            provider = provider,
+            items = titles.map { toCatalogItem(provider, it) }
+        )
+        synchronized(sessions) { sessions[provider.id] = session }
+        matchPage(appContext, provider, session, onRows)
     }
 
-    // ─────────────────────────── TMDB mapping ───────────────────────────
-
-    /**
-     * Maps JustWatch titles to REAL TMDB ids via [TmdbCatalogMatcher]
-     * (title + year + type → searchMulti → scored match → persistent cache).
-     *
-     * JustWatch's own `objectId` is an INTERNAL id (e.g. ts4), NOT a TMDB id,
-     * so it must never be used for the details screen — that would open the
-     * wrong title and break season/episode data.
-     */
-    private suspend fun matchToRows(
+    /** Matches the next [PAGE_SIZE] titles (called when the See-All grid scrolls). */
+    suspend fun continueSession(
         context: Context,
         provider: ProviderDef,
-        titles: List<JustWatchProviderParser.JwTitle>
-    ): List<CatalogManager.CatalogRow> {
-        val items = titles.map { t ->
-            CatalogManager.CatalogItem(
-                title = t.title,
-                year = t.year,
-                typeHint = if (t.isShow) "tv" else "movie",
-                providerKey = "provider_${provider.id}",
-                providerName = provider.name,
-                sectionKey = if (t.isShow) "tv" else "movies",
-                sectionName = if (t.isShow) "${provider.name} Series" else "${provider.name} Movies"
-            )
+        onRows: (List<CatalogManager.CatalogRow>) -> Unit
+    ): List<CatalogManager.CatalogRow> = withContext(Dispatchers.IO) {
+        val session = synchronized(sessions) { sessions[provider.id] }
+            ?: return@withContext emptyList()
+        if (session.cursor >= session.items.size) {
+            return@withContext buildRows(provider, session)
         }
+        matchPage(context.applicationContext, provider, session, onRows)
+    }
 
-        // Bigger budget + shorter delay than the default: a provider catalog is
-        // ~80-90 titles and opens on demand (then it's cached).
-        val matched = TmdbCatalogMatcher.matchItems(
+    private suspend fun matchPage(
+        context: Context,
+        provider: ProviderDef,
+        session: Session,
+        onRows: (List<CatalogManager.CatalogRow>) -> Unit
+    ): List<CatalogManager.CatalogRow> {
+        val from = session.cursor
+        val to = minOf(from + PAGE_SIZE, session.items.size)
+        // Advance the cursor first: a failed/interrupted page is not retried
+        // within this session, which keeps concurrent callers from duplicating.
+        session.cursor = to
+        val page = session.items.subList(from, to)
+
+        TmdbCatalogMatcher.matchItemsStreaming(
             context = context,
-            items = items,
-            maxSearches = 100,
+            items = page,
+            onMatched = { pair ->
+                synchronized(session) {
+                    session.matched.putIfAbsent(pair.second.id, pair)
+                }
+                val rows = synchronized(session) { buildRows(provider, session) }
+                onRows(rows)
+            },
+            maxSearches = PAGE_SIZE + 10,
+            concurrency = 5,
             delayMs = 60L
         )
 
+        val rows = synchronized(session) { buildRows(provider, session) }
+        onRows(rows)
+        return rows
+    }
+
+    // ─────────────────────────── mapping ───────────────────────────
+
+    private fun toCatalogItem(
+        provider: ProviderDef,
+        t: JustWatchProviderParser.JwTitle
+    ): CatalogManager.CatalogItem = CatalogManager.CatalogItem(
+        title = t.title,
+        year = t.year,
+        typeHint = if (t.isShow) "tv" else "movie",
+        providerKey = "provider_${provider.id}",
+        providerName = provider.name,
+        sectionKey = if (t.isShow) "tv" else "movies",
+        sectionName = if (t.isShow) "${provider.name} Series" else "${provider.name} Movies",
+        genres = t.genres
+    )
+
+    /**
+     * Builds the shelf rows from everything matched so far:
+     * Movies, Series, New & Upcoming, plus the top movie genres and top series
+     * genres (min 4 titles each).
+     */
+    private fun buildRows(
+        provider: ProviderDef,
+        session: Session
+    ): List<CatalogManager.CatalogRow> {
+        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
         val movies = LinkedHashMap<Int, TmdbMedia>()
         val shows = LinkedHashMap<Int, TmdbMedia>()
-        for ((item, media) in matched) {
-            if (item.sectionKey == "tv") shows.putIfAbsent(media.id, media)
-            else movies.putIfAbsent(media.id, media)
+        val upcoming = LinkedHashMap<Int, TmdbMedia>()
+        val genreMovies = LinkedHashMap<String, MutableList<TmdbMedia>>()
+        val genreShows = LinkedHashMap<String, MutableList<TmdbMedia>>()
+        val genreMovieCount = HashMap<String, Int>()
+        val genreShowCount = HashMap<String, Int>()
+
+        for ((_, pair) in session.matched) {
+            val item = pair.first
+            val media = pair.second
+            val isShow = item.sectionKey == "tv"
+            if (isShow) shows.putIfAbsent(media.id, media) else movies.putIfAbsent(media.id, media)
+            if ((item.year ?: 0) >= currentYear) upcoming.putIfAbsent(media.id, media)
+            for (g in item.genres.take(2)) {
+                if (isShow) {
+                    genreShowCount[g] = (genreShowCount[g] ?: 0) + 1
+                    genreShows.getOrPut(g) { mutableListOf() }.add(media)
+                } else {
+                    genreMovieCount[g] = (genreMovieCount[g] ?: 0) + 1
+                    genreMovies.getOrPut(g) { mutableListOf() }.add(media)
+                }
+            }
         }
 
         val rows = mutableListOf<CatalogManager.CatalogRow>()
-        if (movies.isNotEmpty()) {
+
+        fun addRow(key: String, title: String, items: List<TmdbMedia>) {
+            if (items.isEmpty()) return
             rows.add(
                 CatalogManager.CatalogRow(
-                    key = "prov_${provider.id}_movies",
-                    title = "${provider.name} Movies",
+                    key = key,
+                    title = title,
                     group = provider.name,
-                    items = movies.values.take(ROW_CAP)
+                    items = items.take(ROW_CAP)
                 )
             )
         }
-        if (shows.isNotEmpty()) {
-            rows.add(
-                CatalogManager.CatalogRow(
-                    key = "prov_${provider.id}_series",
-                    title = "${provider.name} Series",
-                    group = provider.name,
-                    items = shows.values.take(ROW_CAP)
-                )
-            )
+
+        addRow("prov_${provider.id}_movies", "${provider.name} Movies", movies.values.toList())
+        addRow("prov_${provider.id}_series", "${provider.name} Series", shows.values.toList())
+        addRow("prov_${provider.id}_new", "New & Upcoming", upcoming.values.toList())
+
+        genreMovieCount.entries.sortedByDescending { it.value }.take(3).forEach { (g, cnt) ->
+            if (cnt >= 4) addRow("prov_${provider.id}_gm_${slug(g)}", g, genreMovies[g] ?: emptyList())
+        }
+        genreShowCount.entries.sortedByDescending { it.value }.take(2).forEach { (g, cnt) ->
+            if (cnt >= 4) addRow("prov_${provider.id}_gs_${slug(g)}", "$g Series", genreShows[g] ?: emptyList())
         }
         return rows
     }
+
+    private fun slug(s: String): String =
+        s.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
 
     // ─────────────────────────── cache ───────────────────────────
 
@@ -209,6 +294,10 @@ object ProviderCatalogManager {
                 if (title.isBlank()) continue
                 val id = o.optInt("id", 0)
                 if (id <= 0) continue
+                val genres = mutableListOf<String>()
+                o.optJSONArray("g")?.let { ga ->
+                    for (j in 0 until ga.length()) ga.optString(j, "").takeIf { it.isNotBlank() }?.let { genres.add(it) }
+                }
                 out.add(
                     JustWatchProviderParser.JwTitle(
                         tmdbId = id,
@@ -216,7 +305,8 @@ object ProviderCatalogManager {
                         year = o.optInt("y", 0).takeIf { it in 1900..2100 },
                         posterUrl = o.optString("p", "").ifBlank { null },
                         score = (o.opt("s") as? Number)?.toDouble(),
-                        isShow = o.optBoolean("sh", false)
+                        isShow = o.optBoolean("sh", false),
+                        genres = genres
                     )
                 )
             }
@@ -234,6 +324,8 @@ object ProviderCatalogManager {
         try {
             val arr = JSONArray()
             for (t in titles) {
+                val gArr = JSONArray()
+                t.genres.forEach { gArr.put(it) }
                 arr.put(
                     JSONObject()
                         .put("id", t.tmdbId)
@@ -242,6 +334,7 @@ object ProviderCatalogManager {
                         .put("p", t.posterUrl ?: "")
                         .put("s", t.score ?: 0.0)
                         .put("sh", t.isShow)
+                        .put("g", gArr)
                 )
             }
             prefs.edit()

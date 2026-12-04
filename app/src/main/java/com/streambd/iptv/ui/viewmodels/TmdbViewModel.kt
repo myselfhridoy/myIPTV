@@ -84,18 +84,28 @@ class TmdbViewModel : ViewModel() {
     private val _providerLoading = MutableStateFlow(false)
     val providerLoading: StateFlow<Boolean> = _providerLoading.asStateFlow()
 
+    private val _providerLoadingMore = MutableStateFlow(false)
+    val providerLoadingMore: StateFlow<Boolean> = _providerLoadingMore.asStateFlow()
+
+    private val _providerHasMore = MutableStateFlow(false)
+    val providerHasMore: StateFlow<Boolean> = _providerHasMore.asStateFlow()
+
     private var providerJob: Job? = null
+    private var providerMoreJob: Job? = null
 
     /** Remembers which provider tile was tapped; the catalog screen reads it. */
     fun selectProvider(provider: com.streambd.iptv.data.catalog.ProviderCatalogManager.ProviderDef) {
         _selectedProvider.value = provider
         _providerRows.value = emptyList()
+        _providerHasMore.value = false
+        providerMoreJob?.cancel()
     }
 
     /**
-     * Loads the selected provider's catalog (Movies / Series rows).
-     * Cache-first via ProviderCatalogManager; failures leave rows empty so the
-     * screen can offer a retry. Never throws into the UI.
+     * Opens the provider's catalog progressively: the first page of titles is
+     * matched (5 concurrent TMDB searches) and rows are emitted after every
+     * match, so posters appear within a couple of seconds. Failures leave rows
+     * empty so the screen can offer a retry. Never throws into the UI.
      */
     fun loadProviderCatalog(context: Context) {
         val provider = _selectedProvider.value ?: return
@@ -105,13 +115,50 @@ class TmdbViewModel : ViewModel() {
         providerJob = viewModelScope.launch {
             _providerLoading.value = true
             runCatching {
-                com.streambd.iptv.data.catalog.ProviderCatalogManager.loadProviderRows(context, provider)
-            }.onSuccess { rows ->
-                if (rows.isNotEmpty()) _providerRows.value = rows
+                com.streambd.iptv.data.catalog.ProviderCatalogManager.startSession(
+                    context = context,
+                    provider = provider
+                ) { rows ->
+                    if (rows.isNotEmpty()) {
+                        _providerRows.value = rows
+                        _providerLoading.value = false
+                    }
+                }
             }.onFailure {
                 // Non-fatal: the screen shows an empty/retry state
             }
             _providerLoading.value = false
+            _providerHasMore.value =
+                com.streambd.iptv.data.catalog.ProviderCatalogManager.hasMore(provider.id)
+        }
+    }
+
+    /**
+     * Matches the NEXT page of titles — called when the user scrolls the
+     * See-All grid towards its end, so the whole provider catalog keeps
+     * filling in as they browse.
+     */
+    fun loadMoreProviderCatalog(context: Context) {
+        val provider = _selectedProvider.value ?: return
+        if (provider.comingSoon) return
+        if (providerMoreJob?.isActive == true) return
+        if (_providerRows.value.isEmpty()) return
+        if (!com.streambd.iptv.data.catalog.ProviderCatalogManager.hasMore(provider.id)) return
+        providerMoreJob = viewModelScope.launch {
+            _providerLoadingMore.value = true
+            runCatching {
+                com.streambd.iptv.data.catalog.ProviderCatalogManager.continueSession(
+                    context = context,
+                    provider = provider
+                ) { rows ->
+                    if (rows.isNotEmpty()) _providerRows.value = rows
+                }
+            }.onFailure {
+                // Non-fatal
+            }
+            _providerLoadingMore.value = false
+            _providerHasMore.value =
+                com.streambd.iptv.data.catalog.ProviderCatalogManager.hasMore(provider.id)
         }
     }
 

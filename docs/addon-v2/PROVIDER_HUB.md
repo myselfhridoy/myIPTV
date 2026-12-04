@@ -92,6 +92,44 @@ else changes — the catalog screen, caching and click path are generic.
 - `ui/navigation/AppNavigation.kt` — `Routes.PROVIDER_CATALOG`
 - `data/models/TmdbModels.kt` — optional `jw_poster` field (external poster URL)
 
+## Progressive loading + See All (fast first paint)
+
+Matching ~85 titles sequentially took tens of seconds, so the flow is now:
+
+1. **First page (30 titles)** matches with **5 concurrent** TMDB searches and
+   every resolved title emits shelf rows immediately → posters appear within a
+   couple of seconds.
+2. Shelves show the first 20 posters + a **"See All"** action.
+3. See All opens a grid; scrolling towards its end triggers
+   `loadMoreProviderCatalog` → the **next 30 titles** match and append, so the
+   whole provider catalog keeps filling while the user browses. A footer shows
+   "Loading more…" / "Keep scrolling for more" / final count.
+
+Session state (titles, match cursor, matched map) lives in
+`ProviderCatalogManager.sessions`, keyed by provider id.
+
+## Categories beyond Movies/Series
+
+`buildRows` emits, in order: **Movies**, **Series**, **New & Upcoming**
+(year ≥ current year), then the **top 3 movie genres** and **top 2 series
+genres** (min 4 titles each). Genre names come from the JustWatch payload
+(`Genre:*` objects → `translation({"language":"en"})`); a rail appears only
+when enough titles carry it.
+
+## Logos
+
+Real provider logos live in `app/src/main/assets/logos/<id>.png`
+(circle-cropped by the badge). If a file is missing, the badge falls back to
+the brand gradient + short label. Add a provider's logo by dropping
+`<id>.png` next to the others — no code change needed.
+
+## Playback (source) speed
+
+`QuickJsAddonManager` resolves addons concurrently: the QuickJS semaphore was
+raised 2 → 4 and the per-addon execution timeout cut 180 s → 45 s, so a hung
+addon no longer blocks the others (or the spinner) for three minutes. Sources
+still stream into the UI per addon as they arrive.
+
 ## Note on the old catalog shelves
 
 The previous in-Movies-screen catalog shelves (Netflix Top 10 + catalog-addon

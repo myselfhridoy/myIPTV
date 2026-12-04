@@ -64,7 +64,8 @@ object CatalogManager {
         val providerKey: String,           // e.g. "netflix_top10", registry addon id
         val providerName: String,          // display name, e.g. "Netflix"
         val sectionKey: String = "main",
-        val sectionName: String = ""       // row title, e.g. "Top 10"
+        val sectionName: String = "",      // row title, e.g. "Top 10"
+        val genres: List<String> = emptyList() // JustWatch genre names, for genre rails
     )
 
     data class CatalogRow(

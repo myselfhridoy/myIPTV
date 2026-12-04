@@ -6,9 +6,14 @@ import com.google.gson.Gson
 import com.streambd.iptv.data.api.RetrofitClient
 import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.utils.RemoteConfigManager
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Matches catalog items (title strings from provider sites) to TMDB entries.
@@ -40,92 +45,145 @@ object TmdbCatalogMatcher {
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val api = RetrofitClient.tmdbApiService
         val apiKey = RemoteConfigManager.getTmdbApiKey()
+        val budget = AtomicInteger(0)
+        val searchedThisLoad = ConcurrentHashMap.newKeySet<String>()
         val out = mutableListOf<Pair<CatalogManager.CatalogItem, TmdbMedia>>()
-        val now = System.currentTimeMillis()
-
-        var searchesThisLoad = 0
-        // Avoid duplicate TMDB searches for identical titles within one load
-        val searchedThisLoad = HashSet<String>()
-
         for (item in items) {
-            val cacheKey = cacheKey(item)
+            val r = matchOne(appContext, item, api, apiKey, prefs, budget, maxSearches, searchedThisLoad, delayMs)
+            if (r != null) out += r
+        }
+        return out
+    }
 
-            // 1. Persistent cache hit?
-            val cachedRaw = prefs.getString(cacheKey, null)
-            if (cachedRaw != null) {
-                try {
-                    val c = JSONObject(cachedRaw)
-                    val ts = c.optLong("ts", 0)
-                    if (c.optBoolean("neg", false)) {
-                        if (now - ts < NEG_TTL_MS) continue // known-unmatchable, skip
+    /**
+     * Same matching as [matchItems], but:
+     *  • searches run [concurrency] titles at a time (TMDB search is I/O-bound),
+     *  • every resolved title is pushed to [onMatched] immediately.
+     *
+     * The provider hub uses this so shelves fill in progressively — the user
+     * sees posters within a couple of seconds instead of waiting for the whole
+     * catalog to resolve.
+     */
+    suspend fun matchItemsStreaming(
+        context: Context,
+        items: List<CatalogManager.CatalogItem>,
+        onMatched: (Pair<CatalogManager.CatalogItem, TmdbMedia>) -> Unit,
+        maxSearches: Int = 100,
+        concurrency: Int = 5,
+        delayMs: Long = 60L
+    ): List<Pair<CatalogManager.CatalogItem, TmdbMedia>> = coroutineScope {
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val api = RetrofitClient.tmdbApiService
+        val apiKey = RemoteConfigManager.getTmdbApiKey()
+        val budget = AtomicInteger(0)
+        val searchedThisLoad = ConcurrentHashMap.newKeySet<String>()
+        val results = java.util.Collections.synchronizedList(
+            mutableListOf<Pair<CatalogManager.CatalogItem, TmdbMedia>>()
+        )
+
+        items.chunked(maxOf(1, concurrency)).map { chunk ->
+            async {
+                for (item in chunk) {
+                    val r = matchOne(appContext, item, api, apiKey, prefs, budget, maxSearches, searchedThisLoad, delayMs)
+                    if (r != null) {
+                        results.add(r)
+                        onMatched(r)
                     } else {
-                        val mediaJson = c.optString("media", "")
-                        if (mediaJson.isNotBlank() && now - ts < POS_TTL_MS) {
-                            val media = gson.fromJson(mediaJson, TmdbMedia::class.java)
-                            if (media != null && media.poster_path != null) {
-                                out += item to media
-                                continue
-                            }
-                        }
+                        delay(delayMs)
                     }
-                } catch (e: Exception) { /* corrupted entry — re-search below */ }
-            }
-
-            // 2. Budget guard (items past the budget are NOT negative-cached,
-            // so they get matched on a later load — progressive fill-in)
-            if (searchesThisLoad >= maxSearches) {
-                Log.d(TAG, "Search budget reached; ${items.size - out.size} items skipped this load")
-                break
-            }
-
-            // 3. Live TMDB search
-            val queryTitles = listOfNotNull(item.originalTitle, item.title)
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .distinct()
-
-            var best: TmdbMedia? = null
-            var bestScore = 0
-
-            for (q in queryTitles) {
-                val qKey = q.lowercase(Locale.US)
-                if (qKey in searchedThisLoad) continue
-                searchedThisLoad.add(qKey)
-                searchesThisLoad++
-                try {
-                    val resp = api.searchMulti(apiKey, q)
-                    for (r in resp.results) {
-                        if (r.media_type == "person" || r.adult == true) continue
-                        val s = score(item, r)
-                        if (s > bestScore) {
-                            bestScore = s
-                            best = r
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "TMDB search failed for '$q': ${e.message}")
                 }
-                if (bestScore >= 120) break // perfect match (exact + type + year)
-                if (searchesThisLoad < maxSearches) delay(delayMs)
             }
+        }.awaitAll()
 
-            val usable = best != null && bestScore >= MATCH_THRESHOLD && best.poster_path != null
-            // 4. Cache the outcome (positive or negative)
+        results.toList()
+    }
+
+    /**
+     * Match a single catalog item: persistent cache first, then a live TMDB
+     * search (scored), then cache the outcome. Returns null when the item is
+     * known-unmatchable, the budget is exhausted, or nothing scored well.
+     */
+    private suspend fun matchOne(
+        context: Context,
+        item: CatalogManager.CatalogItem,
+        api: com.streambd.iptv.data.api.TmdbApiService,
+        apiKey: String,
+        prefs: android.content.SharedPreferences,
+        budget: AtomicInteger,
+        maxSearches: Int,
+        searchedThisLoad: ConcurrentHashMap.KeySetView<String, Boolean>,
+        delayMs: Long
+    ): Pair<CatalogManager.CatalogItem, TmdbMedia>? {
+        val now = System.currentTimeMillis()
+        val cacheKey = cacheKey(item)
+
+        // 1. Persistent cache hit?
+        val cachedRaw = prefs.getString(cacheKey, null)
+        if (cachedRaw != null) {
             try {
-                val obj = JSONObject()
-                    .put("ts", System.currentTimeMillis())
-                if (usable) {
-                    obj.put("media", gson.toJson(best))
+                val c = JSONObject(cachedRaw)
+                val ts = c.optLong("ts", 0)
+                if (c.optBoolean("neg", false)) {
+                    if (now - ts < NEG_TTL_MS) return null // known-unmatchable, skip
                 } else {
-                    obj.put("neg", true)
+                    val mediaJson = c.optString("media", "")
+                    if (mediaJson.isNotBlank() && now - ts < POS_TTL_MS) {
+                        val media = gson.fromJson(mediaJson, TmdbMedia::class.java)
+                        if (media != null && media.poster_path != null) return item to media
+                    }
                 }
-                prefs.edit().putString(cacheKey, obj.toString()).apply()
-            } catch (e: Exception) { /* non-fatal */ }
-
-            if (usable) out += item to best!!
+            } catch (e: Exception) { /* corrupted entry — re-search below */ }
         }
 
-        return out
+        // 2. Budget guard (items past the budget are NOT negative-cached,
+        // so they get matched on a later load — progressive fill-in)
+        if (budget.get() >= maxSearches) return null
+
+        // 3. Live TMDB search
+        val queryTitles = listOfNotNull(item.originalTitle, item.title)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
+        var best: TmdbMedia? = null
+        var bestScore = 0
+
+        for (q in queryTitles) {
+            val qKey = q.lowercase(Locale.US)
+            if (!searchedThisLoad.add(qKey)) continue
+            budget.incrementAndGet()
+            try {
+                val resp = api.searchMulti(apiKey, q)
+                for (r in resp.results) {
+                    if (r.media_type == "person" || r.adult == true) continue
+                    val s = score(item, r)
+                    if (s > bestScore) {
+                        bestScore = s
+                        best = r
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "TMDB search failed for '$q': ${e.message}")
+            }
+            if (bestScore >= 120) break // perfect match (exact + type + year)
+            if (budget.get() < maxSearches) delay(delayMs)
+        }
+
+        val usable = best != null && bestScore >= MATCH_THRESHOLD && best.poster_path != null
+        // 4. Cache the outcome (positive or negative)
+        try {
+            val obj = JSONObject()
+                .put("ts", System.currentTimeMillis())
+            if (usable) {
+                obj.put("media", gson.toJson(best))
+            } else {
+                obj.put("neg", true)
+            }
+            prefs.edit().putString(cacheKey, obj.toString()).apply()
+        } catch (e: Exception) { /* non-fatal */ }
+
+        return if (usable) item to best!! else null
     }
 
     /**

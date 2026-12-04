@@ -1,12 +1,15 @@
 package com.streambd.iptv.ui.screens.providers
 
+import android.graphics.BitmapFactory
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,11 +33,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +75,9 @@ import java.util.Locale
  * provider badges, each with an "Exclusive" (or "Soon") pill on top —
  * modelled after the reference OTT-aggregator screens.
  *
+ * Badges show the bundled logo (`assets/logos/<id>.png`, circle-cropped) when
+ * present, otherwise a brand-gradient circle with short label text.
+ *
  * Tapping a live provider opens [ProviderCatalogScreen]; "coming soon"
  * providers show a toast instead of navigating.
  */
@@ -84,7 +101,7 @@ fun ProviderHubSection(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            items(ProviderCatalogManager.PROVIDERS, key = { it.id }) { provider ->
+            lazyItems(ProviderCatalogManager.PROVIDERS, key = { it.id }) { provider ->
                 ProviderTile(
                     provider = provider,
                     onClick = {
@@ -109,6 +126,14 @@ private fun ProviderTile(
     provider: ProviderDef,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val logo = remember(provider.id, context) {
+        runCatching {
+            context.assets.open("logos/${provider.id}.png")
+                .use { BitmapFactory.decodeStream(it) }
+        }.getOrNull()
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -116,7 +141,7 @@ private fun ProviderTile(
             .clickable(onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.TopCenter) {
-            // Circular brand badge
+            // Circular badge: bundled logo (circle-cropped) or gradient fallback
             Box(
                 modifier = Modifier
                     .size(72.dp)
@@ -128,16 +153,25 @@ private fun ProviderTile(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = provider.badgeText,
-                    color = Color.White,
-                    fontSize = badgeFontSize(provider.badgeText),
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 7.dp)
-                )
+                if (logo != null) {
+                    Image(
+                        bitmap = logo.asImageBitmap(),
+                        contentDescription = provider.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = provider.badgeText,
+                        color = Color.White,
+                        fontSize = badgeFontSize(provider.badgeText),
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 7.dp)
+                    )
+                }
             }
 
             // Exclusive / Soon pill overlapping the top of the badge
@@ -189,8 +223,9 @@ private fun badgeFontSize(text: String): androidx.compose.ui.unit.TextUnit {
 // ─────────────────────────── Provider catalog screen ───────────────────────────
 
 /**
- * Per-provider catalog: shelf rows of that provider's Movies and Series
- * (metadata sourced from JustWatch; posters from the JustWatch CDN).
+ * Per-provider catalog: shelf rows (Movies, Series, New & Upcoming, genres)
+ * that fill in progressively while TMDB matches resolve. "See All" opens a
+ * grid that keeps loading more titles as the user scrolls towards its end.
  *
  * Tapping an item follows the exact same path as every other row in the app:
  * `selectMedia → Routes.TMDB_DETAILS` → season/episode selector for series →
@@ -205,6 +240,8 @@ fun ProviderCatalogScreen(
     val provider = viewModel.selectedProvider.collectAsState().value
     val rows by viewModel.providerRows.collectAsState()
     val loading by viewModel.providerLoading.collectAsState()
+    val loadingMore by viewModel.providerLoadingMore.collectAsState()
+    val hasMore by viewModel.providerHasMore.collectAsState()
 
     if (provider == null) {
         LaunchedEffect(Unit) { navController.popBackStack() }
@@ -214,6 +251,11 @@ fun ProviderCatalogScreen(
 
     LaunchedEffect(p.id) {
         viewModel.loadProviderCatalog(context)
+    }
+
+    var viewAllKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeRow = remember(rows, viewAllKey) {
+        viewAllKey?.let { key -> rows.firstOrNull { it.key == key } }
     }
 
     val handleItemClick: (TmdbMedia) -> Unit = { media ->
@@ -226,9 +268,23 @@ fun ProviderCatalogScreen(
             .fillMaxSize()
             .background(PlayzAppGlassBrush)
     ) {
-        AppTopBar(title = p.name, onBack = { navController.popBackStack() })
+        AppTopBar(
+            title = activeRow?.title ?: p.name,
+            onBack = {
+                if (viewAllKey != null) viewAllKey = null
+                else navController.popBackStack()
+            }
+        )
 
         when {
+            activeRow != null -> ProviderSeeAllGrid(
+                items = activeRow.items,
+                loadingMore = loadingMore,
+                hasMore = hasMore,
+                onScrollNearEnd = { viewModel.loadMoreProviderCatalog(context) },
+                onClick = handleItemClick
+            )
+
             loading && rows.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = PlayzPrimary)
@@ -251,7 +307,11 @@ fun ProviderCatalogScreen(
                 ) {
                     rows.forEach { row ->
                         item(key = row.key) {
-                            ProviderShelf(row = row, onClick = handleItemClick)
+                            ProviderShelf(
+                                row = row,
+                                onSeeAll = { viewAllKey = row.key },
+                                onClick = handleItemClick
+                            )
                             Spacer(Modifier.height(12.dp))
                         }
                     }
@@ -264,15 +324,20 @@ fun ProviderCatalogScreen(
 @Composable
 private fun ProviderShelf(
     row: CatalogRow,
+    onSeeAll: () -> Unit,
     onClick: (TmdbMedia) -> Unit
 ) {
     Column {
-        SectionHeader(title = row.title)
+        SectionHeader(
+            title = row.title,
+            actionLabel = "See All",
+            onAction = onSeeAll
+        )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(row.items, key = { media -> "${media.media_type}_${media.id}" }) { media ->
+            lazyItems(row.items.take(20), key = { media -> "${media.media_type}_${media.id}" }) { media ->
                 PosterCard(
                     title = media.displayTitle,
                     imageUrl = media.posterUrlCompact.ifEmpty { media.posterUrl },
@@ -281,6 +346,78 @@ private fun ProviderShelf(
                     modifier = Modifier.width(128.dp),
                     onClick = { onClick(media) }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProviderSeeAllGrid(
+    items: List<TmdbMedia>,
+    loadingMore: Boolean,
+    hasMore: Boolean,
+    onScrollNearEnd: () -> Unit,
+    onClick: (TmdbMedia) -> Unit
+) {
+    val gridState = rememberLazyGridState()
+
+    // Scroll towards the end → match the next page of titles
+    LaunchedEffect(gridState, items.size) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last ->
+                if (items.isNotEmpty() && last >= items.size - 5) onScrollNearEnd()
+            }
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 110.dp),
+        state = gridState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = 12.dp,
+            bottom = 24.dp
+        ),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(items, key = { media -> "${media.media_type}_${media.id}" }) { media ->
+            PosterCard(
+                title = media.displayTitle,
+                imageUrl = media.posterUrlCompact.ifEmpty { media.posterUrl },
+                rating = media.vote_average?.takeIf { it > 0 }
+                    ?.let { String.format(Locale.US, "%.1f", it) },
+                onClick = { onClick(media) }
+            )
+        }
+        item(key = "grid_footer") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (loadingMore) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = PlayzPrimary
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Loading more…",
+                        color = PlayzTextSecondary,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    Text(
+                        text = if (hasMore) "Keep scrolling for more" else "${items.size} titles",
+                        color = PlayzTextSecondary,
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
     }

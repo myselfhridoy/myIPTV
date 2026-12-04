@@ -28,7 +28,8 @@ object JustWatchProviderParser {
         val year: Int? = null,
         val posterUrl: String? = null,
         val score: Double? = null,
-        val isShow: Boolean = false
+        val isShow: Boolean = false,
+        val genres: List<String> = emptyList()
     )
 
     private const val POSTER_BASE = "https://images.justwatch.com"
@@ -56,6 +57,7 @@ object JustWatchProviderParser {
     fun parseTitlesFromPayload(payloadJson: String): List<JwTitle> {
         val arr = JSONArray(payloadJson)
         val out = LinkedHashMap<Int, JwTitle>()
+        val genreNames = buildGenreNames(arr)
 
         for (i in 0 until arr.length()) {
             val el = arr.opt(i) as? JSONObject ?: continue
@@ -91,6 +93,20 @@ object JustWatchProviderParser {
                     score = (deref(arr, scoring.opt("tmdbScore")) as? Number)?.toDouble()
                 }
 
+                // Genres: content.genres = [{"__ref": "Genre:<b64>"}, …]
+                val genres = mutableListOf<String>()
+                val genresRef = deref(arr, content.opt("genres"))
+                if (genresRef is JSONArray) {
+                    for (g in 0 until genresRef.length()) {
+                        if (genres.size >= 3) break
+                        // elements are themselves indices into the payload →
+                        // {"__ref": <index>} → "Genre:<b64>" string
+                        val gObj = deref(arr, genresRef.opt(g)) as? JSONObject ?: continue
+                        val ref = deref(arr, gObj.opt("__ref")) as? String ?: continue
+                        genreNames[ref]?.let { if (it !in genres) genres.add(it) }
+                    }
+                }
+
                 out.putIfAbsent(
                     tmdbId,
                     JwTitle(
@@ -99,7 +115,8 @@ object JustWatchProviderParser {
                         year = year,
                         posterUrl = posterUrl,
                         score = score,
-                        isShow = isShow
+                        isShow = isShow,
+                        genres = genres
                     )
                 )
             }
@@ -147,6 +164,33 @@ object JustWatchProviderParser {
             }
         }
         return cur
+    }
+
+    /**
+     * Maps `"Genre:<b64>"` cache keys → human genre names. The name lives in
+     * the `translation({"language":"en"})` field of each Genre object.
+     */
+    private fun buildGenreNames(arr: JSONArray): Map<String, String> {
+        val map = HashMap<String, String>()
+        for (i in 0 until arr.length()) {
+            val el = arr.opt(i) as? JSONObject ?: continue
+            val keys = el.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                if (!key.startsWith("Genre:")) continue
+                val obj = deref(arr, el.opt(key)) as? JSONObject ?: continue
+                val tKeys = obj.keys()
+                while (tKeys.hasNext()) {
+                    val tk = tKeys.next()
+                    if (tk.startsWith("translation(")) {
+                        val name = (deref(arr, obj.opt(tk)) as? String)?.trim().orEmpty()
+                        if (name.isNotEmpty()) map[key] = name
+                        break
+                    }
+                }
+            }
+        }
+        return map
     }
 
     private fun toInt(v: Any?): Int? = when (v) {
