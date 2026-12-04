@@ -18,69 +18,89 @@ after the reference OTT-aggregator UI (circular brand badges with a cyan
 ## Content-sourcing rule (standing constraint)
 
 **Provider sites supply TITLE METADATA ONLY.** No provider VOD/stream URL is
-ever fetched or played. Posters come from the JustWatch CDN (metadata image),
-and playback is always resolved through TMDB + the user's own installed
-addons — exactly like every other row in the app.
+ever fetched or played. Posters come from TMDB (or the JustWatch CDN for
+scraped titles), and playback is always resolved through TMDB + the user's own
+installed addons — exactly like every other row in the app.
 
 ## Data source
 
-JustWatch public SSR pages (no API key, no login):
+Two complementary sources, fetched in parallel per provider:
 
-- `https://www.justwatch.com/in/provider/<slug>/movies`
-- `https://www.justwatch.com/in/provider/<slug>/tv-shows`
+### 1. TMDB discover (PRIMARY)
 
-Each page embeds its full state in a flattened JSON payload
-(`<script id="__NUXT_DATA__">`). `JustWatchProviderParser` derefs that payload
-and extracts per title: **title, release year, type** (movie/series).
+`GET /discover/movie|tv?with_watch_providers=<tmdbId>&watch_region=<region>&sort_by=popularity.desc&page=N`
+
+- Results carry **real TMDB ids** — no matching step, no score threshold, no
+  lost titles. Posters/genres/dates come straight from TMDB.
+- Up to 500 pages (20 titles each) per type are paginable — thousands of
+  titles for the big services (Netflix ≈ 8 200, Prime ≈ 6 600, JioHotstar
+  ≈ 6 900, ZEE5 ≈ 3 400, Catchplay ≈ 4 600, SonyLIV ≈ 1 400 …).
+- `genre_ids` are mapped to names with the static TMDB genre tables in
+  `ProviderCatalogManager` (movie + TV maps), so genre rails keep working.
+- Endpoints: `TmdbApiService.discoverMoviesByProvider` /
+  `discoverTvByProvider` (kotlinx converter, `ignoreUnknownKeys`).
+
+### 2. JustWatch SSR pages (SUPPLEMENT)
+
+`https://www.justwatch.com/in/provider/<slug>/movies|tv-shows` (+ `?page=N`)
+
+Covers titles TMDB does not flag as available on the provider (regional
+originals etc.). Each page embeds its full state in a flattened JSON payload
+(`<script id="__NUXT_DATA__">`); `JustWatchProviderParser` derefs it and
+extracts **title, release year, type** per title. Only ~38 fresh titles per
+page survive dedup, capped at `MAX_JW_PAGES = 25`.
 
 ### TMDB mapping (important)
 
 JustWatch's `objectId` is an **internal id** (e.g. `ts4`, `tm2896123`) — it is
 **NOT** a TMDB id. (Proof: JustWatch `ts4` = "Breaking Bad", but TMDB id 4 is
-"The Amazing Mrs Pritchard"; TMDB's Breaking Bad is 1396.) Using it for the
-details screen opens the wrong title and breaks season/episode data.
+"The Amazing Mrs Pritchard"; TMDB's Breaking Bad is 1396.) So scraped JustWatch
+titles are mapped to real TMDB ids through `TmdbCatalogMatcher` (title + year +
+type → `searchMulti` → scored match → persistent cache; budget 100 searches,
+60 ms delay). TMDB-discover titles skip this step entirely. Both land in
+`Session.matched` keyed by TMDB id (`putIfAbsent`), so duplicates between the
+two sources are impossible by construction.
 
-So catalog titles are mapped to real TMDB ids through
-`TmdbCatalogMatcher` (title + year + type → `searchMulti` → scored match →
-persistent cache; provider loads use a budget of 100 searches, 60 ms delay).
-The resulting `TmdbMedia` carries the real TMDB id + TMDB poster, so the
-existing TMDB details screen — seasons, episodes, addon source selection —
-works unchanged. Titles that miss the match threshold are skipped for that
-load and retried on the next open (progressive fill-in).
-
-Parsed results are cached in `provider_catalog_prefs` for **6 hours**
-(per provider), so reopening a provider is instant and offline-tolerant.
+Parsed JustWatch results are cached in `provider_catalog_prefs` for **6 hours**
+(per provider); TMDB discover is always fetched fresh (it is one cheap call).
 
 ## Provider registry
 
 `ProviderCatalogManager.PROVIDERS` (live first, then "coming soon"):
 
-| id | name | JustWatch slug | state |
-|----|------|----------------|-------|
-| hoichoi | hoichoi | `hoichoi` | live |
-| sonyliv | SonyLIV | `sony-liv` | live |
-| lionsgate | Lionsgate Play | `lionsgate-play` | live |
-| epicon | EpicOn | `epic-on` | live |
-| netflix | Netflix | `netflix` | live |
-| primevideo | Prime Video | `amazon-prime-video` | live |
-| zee5 | ZEE5 | `zee5` | live |
-| jiohotstar | JioHotstar | `jiohotstar` | live |
-| catchplay | Catchplay+ | — | soon |
-| erosnow | Eros Now | — | soon |
-| bongo | Bongo | — | soon |
-| shemaroom | ShemarooMe | — | soon |
-| klikk | KLiKK | — | soon |
+| id | name | TMDB provider id | JustWatch slug | state |
+|----|------|------------------|----------------|-------|
+| hoichoi | hoichoi | 315 | `hoichoi` | live |
+| sonyliv | SonyLIV | 237 | `sony-liv` | live |
+| lionsgate | Lionsgate Play | 561 | `lionsgate-play` | live |
+| epicon | EpicOn | 476 | `epic-on` | live |
+| netflix | Netflix | 8 | `netflix` | live |
+| primevideo | Prime Video | 119 | `amazon-prime-video` | live |
+| zee5 | ZEE5 | 232 | `zee5` | live |
+| jiohotstar | JioHotstar | 2336 | `jiohotstar` | live |
+| catchplay | Catchplay+ | 159 (region TW) | — | live |
+| erosnow | Eros Now | 2059 (Eros Now Select Apple TV channel, IN) | — | live |
+| shemaroom | ShemarooMe | 474 (movies only — TMDB lists no TV) | — | live |
+| bongo | Bongo | — | — | soon |
+| klikk | KLiKK | — | — | soon |
+
+TMDB ids were verified against the live region provider lists
+(`/watch/providers/movie|tv?watch_region=IN|TW`). Bongo and KLiKK exist on
+neither TMDB nor JustWatch, so they stay "Soon" tiles (with logos) until a
+source appears.
 
 Badges are drawn with brand-approximating gradients + short labels
-(`badgeText`, `gradStart`/`gradEnd`). To use real logo images later, drop PNGs
-into `app/src/main/assets/` and swap the badge `Box` for an `Image` — the
-registry fields are already per-provider.
+(`badgeText`, `gradStart`/`gradEnd`) when no logo asset exists.
 
 ### Adding a provider
 
-Add one `ProviderDef(...)` entry to `PROVIDERS` with its JustWatch slug
-(check `https://www.justwatch.com/in/provider/<slug>` returns 200). Nothing
-else changes — the catalog screen, caching and click path are generic.
+Add one `ProviderDef(...)` entry to `PROVIDERS`:
+- `tmdbId` — from `https://api.themoviedb.org/3/watch/providers/movie?watch_region=<r>`
+  (best source: real ids, huge catalogs, zero matching);
+- `jwSlug` — optional JustWatch supplement (check
+  `https://www.justwatch.com/in/provider/<slug>` returns 200).
+
+Nothing else changes — the catalog screen, caching and click path are generic.
 
 ## Files
 
@@ -94,42 +114,53 @@ else changes — the catalog screen, caching and click path are generic.
 
 ## Progressive loading + See All (fast first paint)
 
-Matching ~85 titles sequentially took tens of seconds, so the flow is now:
+1. **First paint is TMDB-driven**: `startSession` fetches TMDB discover page 1
+   (movies + shows in parallel) *and* JustWatch page 1 at the same time. TMDB
+   rows render within ~a second (real ids, no matching), then JustWatch titles
+   stream through `TmdbCatalogMatcher` (5 concurrent searches, 60 ms delay,
+   rows emitted after every match).
+2. Shelves (rails) show up to `ROW_CAP = 60` posters + a **"See All"** action.
+3. See All opens a grid backed by `CatalogRow.fullItems` — the **uncapped**
+   list — so scrolling never hits a 60-title wall. Near the end,
+   `loadMoreProviderCatalog` → `continueSession` advances **both** sources by
+   one page each (TMDB `page=N+1` for movies and shows; JustWatch
+   `/movies?page=N` + `/tv-shows?page=N`, ~38 fresh titles after dedup, capped
+   at `MAX_JW_PAGES = 25`) and keeps emitting rows until everything is
+   exhausted. A footer shows "Loading more…" / "Keep scrolling for more" /
+   final count.
 
-1. **First page (30 titles)** matches with **5 concurrent** TMDB searches and
-   every resolved title emits shelf rows immediately → posters appear within a
-   couple of seconds.
-2. Shelves show the first 20 posters + a **"See All"** action.
-3. See All opens a grid; scrolling towards its end triggers
-   `loadMoreProviderCatalog` → the **next 30 titles** match and append. When
-   the current titles run out, `fetchAndAppendPage` pulls the **next JustWatch
-   subpage** (`/movies?page=N`, `/tv-shows?page=N` — SSR pagination verified
-   working, ~38 fresh titles per page after dedup) and keeps going up to
-   `MAX_JW_PAGES`, so effectively the whole JustWatch list for that provider
-   loads while the user browses. A footer shows "Loading more…" /
-   "Keep scrolling for more" / final count.
-
-Movies and shows are **interleaved** in the session item list, so every page
+Movies and shows are **interleaved** in the JustWatch item list, so every page
 slice carries both types — the Series row appears on the first load, not only
-after paging.
+after paging. TMDB pages are per-type by endpoint, so both rows fill from
+page 1.
 
-Session state (titles, match cursor, matched map) lives in
+Session state (items, cursors, per-source done flags, matched map) lives in
 `ProviderCatalogManager.sessions`, keyed by provider id.
 
 ## Categories beyond Movies/Series
 
 `buildRows` emits, in order: **Movies**, **Series**, **New & Upcoming**
 (year ≥ current year), then the **top 3 movie genres** and **top 2 series
-genres** (min 4 titles each). Genre names come from the JustWatch payload
-(`Genre:*` objects → `translation({"language":"en"})`); a rail appears only
-when enough titles carry it.
+genres** (min 4 titles each). Genre names come from the TMDB `genre_ids`
+(static movie/TV maps) for discover titles, and from the JustWatch payload
+(`Genre:*` objects → `translation({"language":"en"})`) for scraped titles; a
+rail appears only when enough titles carry it.
 
 ## Logos
 
-Real provider logos live in `app/src/main/assets/logos/<id>.png`
-(circle-cropped by the badge). If a file is missing, the badge falls back to
-the brand gradient + short label. Add a provider's logo by dropping
-`<id>.png` next to the others — no code change needed.
+All **13** provider logos are bundled in `app/src/main/assets/logos/<id>.png`
+(332×332, circle-cropped by the badge):
+
+- **8 JustWatch icons** (`images.justwatch.com/icon/<iconId>/s332/<name>.png`):
+  netflix, primevideo, sonyliv, hoichoi, lionsgate, epicon, zee5, jiohotstar,
+  plus catchplay (`6919820`, from the SG provider page).
+- **Official brand assets**: erosnow (erosnow.com app icon), bongo (bongobd
+  app icon), shemaroom (ShemarooMe Play Store icon), klikk (KLiKK Play Store
+  icon — red "K" on charcoal).
+
+If a file is missing, the badge falls back to the brand gradient + short
+label. Add a provider's logo by dropping `<id>.png` next to the others — no
+code change needed.
 
 ## Playback (source) speed
 

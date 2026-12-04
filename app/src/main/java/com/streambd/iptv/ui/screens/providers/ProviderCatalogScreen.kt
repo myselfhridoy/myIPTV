@@ -278,7 +278,7 @@ fun ProviderCatalogScreen(
 
         when {
             activeRow != null -> ProviderSeeAllGrid(
-                items = activeRow.items,
+                items = activeRow.fullItems.ifEmpty { activeRow.items },
                 loadingMore = loadingMore,
                 hasMore = hasMore,
                 onScrollNearEnd = { viewModel.loadMoreProviderCatalog(context) },

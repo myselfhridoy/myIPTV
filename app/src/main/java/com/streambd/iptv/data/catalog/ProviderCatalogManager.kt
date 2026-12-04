@@ -3,8 +3,11 @@ package com.streambd.iptv.data.catalog
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import com.streambd.iptv.data.api.RetrofitClient
 import com.streambd.iptv.data.models.TmdbMedia
+import com.streambd.iptv.utils.RemoteConfigManager
 import com.streambd.iptv.utils.await
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -19,17 +22,27 @@ import java.util.concurrent.TimeUnit
 /**
  * Provider Hub data layer.
  *
- * Each provider tile on the Movies screen maps to a JustWatch provider page
- * (`/in/provider/<slug>` + `/movies` + `/tv-shows` subpages). We scrape only
- * TITLE METADATA (name, year, genres) — never any provider VOD/stream URL.
- * Titles are then matched to REAL TMDB ids via [TmdbCatalogMatcher], so the
- * existing TMDB details screen (seasons/episodes/addons) works unchanged.
+ * Two complementary sources feed every provider catalog:
+ *
+ *  1. **TMDB discover** (`/discover/movie|tv?with_watch_providers=<id>&watch_region=<r>`)
+ *     — the PRIMARY source. Results carry REAL TMDB ids, so they need no
+ *     matching and appear instantly (page of 20 per type). Up to 500 pages
+ *     per type are paginable, giving thousands of titles per big provider.
+ *  2. **JustWatch subpages** (`/in/provider/<slug>` + `/movies` + `/tv-shows`,
+ *     `?page=N`) — a SUPPLEMENT for titles TMDB does not flag as available on
+ *     the provider (e.g. regional originals). Only TITLE METADATA is scraped
+ *     (name, year, genres) — never any provider VOD/stream URL — and every
+ *     scraped title is matched to a real TMDB id via [TmdbCatalogMatcher].
+ *
+ * Both sources interleave movies and shows so every page slice carries both.
+ * Duplicates are impossible by construction: TMDB results and matched JustWatch
+ * titles all land in `Session.matched`, keyed by TMDB id (putIfAbsent).
  *
  * Loading is progressive:
- *  1. titles come from a 6h prefs cache or a fresh fetch (two pages in parallel),
- *  2. the first [PAGE_SIZE] titles are matched with 5 concurrent TMDB searches,
- *     emitting shelf rows after every match,
- *  3. [continueSession] matches the next page on demand (See-All grid scroll).
+ *  1. startSession fetches TMDB page 1 (both types) + JustWatch page 1 in
+ *     parallel; TMDB rows render immediately, JustWatch matches stream in;
+ *  2. [continueSession] (See-All grid scroll) advances BOTH sources by one
+ *     page each and keeps emitting rows until everything is exhausted.
  */
 object ProviderCatalogManager {
 
@@ -41,7 +54,7 @@ object ProviderCatalogManager {
     private const val ROW_CAP = 60
     private const val PAGE_SIZE = 30
 
-    /** Safety cap on JustWatch subpage pagination per provider (~hundreds of titles). */
+    /** Safety cap on JustWatch subpage pagination per provider. */
     private const val MAX_JW_PAGES = 25
 
     private const val BROWSER_UA =
@@ -56,7 +69,9 @@ object ProviderCatalogManager {
     // ─────────────────────────── provider registry ───────────────────────────
 
     /**
-     * @param jwSlug JustWatch provider slug; `null` = not on JustWatch → tile shows "Soon".
+     * @param jwSlug JustWatch IN provider slug; `null` = not scraped from JustWatch.
+     * @param tmdbId TMDB watch-provider id (`with_watch_providers`); `null` = no TMDB catalog.
+     * @param tmdbRegion watch_region for the TMDB discover query (Catchplay is a SEA service).
      * @param gradStart/gradEnd ARGB gradient colors approximating the brand (badge fallback).
      * @param badgeText short label rendered inside the circular badge when no logo asset exists.
      *
@@ -71,27 +86,51 @@ object ProviderCatalogManager {
         val gradEnd: Long,
         val badgeText: String,
         val exclusive: Boolean = true,
-        val comingSoon: Boolean = false
+        val comingSoon: Boolean = false,
+        val tmdbId: Int? = null,
+        val tmdbRegion: String = "IN"
     )
 
-    /** Live providers first (JustWatch-verified slugs), then "coming soon" tiles. */
+    /**
+     * Live providers (TMDB watch-provider ids verified against the IN/TW region
+     * provider lists), then "coming soon" tiles for services neither TMDB nor
+     * JustWatch covers yet (Bongo, KLiKK).
+     */
     val PROVIDERS: List<ProviderDef> = listOf(
-        ProviderDef("hoichoi", "hoichoi", "hoichoi", 0xFFE4007FL, 0xFFA3005BL, "hoichoi"),
-        ProviderDef("sonyliv", "SonyLIV", "sony-liv", 0xFF232A6EL, 0xFF4B2E8EL, "SONY LIV"),
-        ProviderDef("lionsgate", "Lionsgate Play", "lionsgate-play", 0xFF101010L, 0xFF26262EL, "LIONSGATE PLAY"),
-        ProviderDef("epicon", "EpicOn", "epic-on", 0xFF0B0B0BL, 0xFF2A2A2AL, "EPIC ON"),
-        ProviderDef("netflix", "Netflix", "netflix", 0xFFE50914L, 0xFF7E0610L, "NETFLIX"),
-        ProviderDef("primevideo", "Prime Video", "amazon-prime-video", 0xFF00A8E1L, 0xFF005A78L, "prime video"),
-        ProviderDef("zee5", "ZEE5", "zee5", 0xFF5A2D82L, 0xFF2E1A47L, "ZEE5"),
-        ProviderDef("jiohotstar", "JioHotstar", "jiohotstar", 0xFF101C40L, 0xFF5B2A86L, "Jio Hotstar"),
-        ProviderDef("catchplay", "Catchplay+", null, 0xFFF26B3AL, 0xFFC74E24L, "C+", comingSoon = true),
-        ProviderDef("erosnow", "Eros Now", null, 0xFFD31F26L, 0xFF7E0E13L, "i", comingSoon = true),
+        ProviderDef("hoichoi", "hoichoi", "hoichoi", 0xFFE4007FL, 0xFFA3005BL, "hoichoi", tmdbId = 315),
+        ProviderDef("sonyliv", "SonyLIV", "sony-liv", 0xFF232A6EL, 0xFF4B2E8EL, "SONY LIV", tmdbId = 237),
+        ProviderDef("lionsgate", "Lionsgate Play", "lionsgate-play", 0xFF101010L, 0xFF26262EL, "LIONSGATE PLAY", tmdbId = 561),
+        ProviderDef("epicon", "EpicOn", "epic-on", 0xFF0B0B0BL, 0xFF2A2A2AL, "EPIC ON", tmdbId = 476),
+        ProviderDef("netflix", "Netflix", "netflix", 0xFFE50914L, 0xFF7E0610L, "NETFLIX", tmdbId = 8),
+        ProviderDef("primevideo", "Prime Video", "amazon-prime-video", 0xFF00A8E1L, 0xFF005A78L, "prime video", tmdbId = 119),
+        ProviderDef("zee5", "ZEE5", "zee5", 0xFF5A2D82L, 0xFF2E1A47L, "ZEE5", tmdbId = 232),
+        ProviderDef("jiohotstar", "JioHotstar", "jiohotstar", 0xFF101C40L, 0xFF5B2A86L, "Jio Hotstar", tmdbId = 2336),
+        ProviderDef("catchplay", "Catchplay+", null, 0xFFF26B3AL, 0xFFC74E24L, "C+", tmdbId = 159, tmdbRegion = "TW"),
+        ProviderDef("erosnow", "Eros Now", null, 0xFFD31F26L, 0xFF7E0E13L, "i", tmdbId = 2059),
         ProviderDef("bongo", "Bongo", null, 0xFF151515L, 0xFF2E2E2EL, "BONGO", comingSoon = true),
-        ProviderDef("shemaroom", "ShemarooMe", null, 0xFF1B1B1BL, 0xFF343434L, "shemaroo me", comingSoon = true),
+        ProviderDef("shemaroom", "ShemarooMe", null, 0xFF1B1B1BL, 0xFF343434L, "shemaroo me", tmdbId = 474),
         ProviderDef("klikk", "KLiKK", null, 0xFF191919L, 0xFF303030L, "KLiKK", comingSoon = true)
     )
 
-    // ─────────────────────────── sessions (progressive matching) ───────────────────────────
+    // ─────────────────────────── TMDB genre names ───────────────────────────
+
+    private val TMDB_MOVIE_GENRES = mapOf(
+        28 to "Action", 12 to "Adventure", 16 to "Animation", 35 to "Comedy",
+        80 to "Crime", 99 to "Documentary", 18 to "Drama", 10751 to "Family",
+        14 to "Fantasy", 36 to "History", 27 to "Horror", 10402 to "Music",
+        9648 to "Mystery", 10749 to "Romance", 878 to "Sci-Fi", 10770 to "TV Movie",
+        53 to "Thriller", 10752 to "War", 37 to "Western"
+    )
+
+    private val TMDB_TV_GENRES = mapOf(
+        10759 to "Action & Adventure", 16 to "Animation", 35 to "Comedy",
+        99 to "Documentary", 18 to "Drama", 10751 to "Family", 10762 to "Kids",
+        9648 to "Mystery", 10763 to "News", 10764 to "Reality",
+        10765 to "Sci-Fi & Fantasy", 10766 to "Soap", 10767 to "Talk",
+        10768 to "War & Politics", 37 to "Western"
+    )
+
+    // ─────────────────────────── sessions ───────────────────────────
 
     private class Session(
         val provider: ProviderDef,
@@ -99,68 +138,88 @@ object ProviderCatalogManager {
         val seenTitles: HashSet<String> = HashSet(),
         var cursor: Int = 0,
         var jwPage: Int = 1,
-        var noMorePages: Boolean = false,
+        var noMoreJw: Boolean = false,
+        var noMoreTmdb: Boolean = false,
+        var tmdbMoviesPage: Int = 0,   // 0 = not fetched yet
+        var tmdbShowsPage: Int = 0,
+        var tmdbMoviesDone: Boolean = false,
+        var tmdbShowsDone: Boolean = false,
         val matched: LinkedHashMap<Int, Pair<CatalogManager.CatalogItem, TmdbMedia>> = LinkedHashMap()
     )
 
     private val sessions = HashMap<String, Session>()
 
-    /**
-     * True while more titles remain to be matched OR more JustWatch pages can
-     * still be fetched (the See-All scroll trigger keeps the catalog filling).
-     */
+    /** True while more titles remain — JustWatch matching queue OR either source's pages. */
     fun hasMore(providerId: String): Boolean = synchronized(sessions) {
         val s = sessions[providerId] ?: return@synchronized false
-        s.cursor < s.items.size || !s.noMorePages
+        s.cursor < s.items.size || !s.noMoreJw || !s.noMoreTmdb
     }
 
     /**
-     * Loads titles (cache-first), opens a matching session and matches the first
-     * [PAGE_SIZE] titles, calling [onRows] after every resolved title.
+     * Opens a provider catalog session: TMDB discover page 1 (both types) and
+     * JustWatch page 1 are fetched in parallel. TMDB results carry real ids and
+     * render immediately; JustWatch titles then stream through TMDB matching.
      */
     suspend fun startSession(
         context: Context,
         provider: ProviderDef,
         onRows: (List<CatalogManager.CatalogRow>) -> Unit
     ): List<CatalogManager.CatalogRow> = withContext(Dispatchers.IO) {
-        if (provider.comingSoon || provider.jwSlug.isNullOrBlank()) return@withContext emptyList()
+        if (provider.comingSoon || (provider.jwSlug.isNullOrBlank() && provider.tmdbId == null)) {
+            return@withContext emptyList()
+        }
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val cacheKey = "pc_${provider.id}"
 
-        var titles = readCachedTitles(prefs, cacheKey)
-        if (titles == null) {
-            val slug = provider.jwSlug
-            val (moviesHtml, showsHtml) = coroutineScope {
-                val moviesD = async { fetchHtml(JW_BASE + slug + "/movies") }
-                val showsD = async { fetchHtml(JW_BASE + slug + "/tv-shows") }
-                moviesD.await() to showsD.await()
+        val (titles, tmdbMovies, tmdbShows) = coroutineScope {
+            val jwD = async {
+                if (provider.jwSlug.isNullOrBlank()) emptyList() else fetchJwTitles(prefs, cacheKey, provider)
             }
-            val fetched = mutableListOf<JustWatchProviderParser.JwTitle>()
-            fetched += runCatching { JustWatchProviderParser.parseTitles(moviesHtml) }
-                .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
-            fetched += runCatching { JustWatchProviderParser.parseTitles(showsHtml) }
-                .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
-            if (fetched.isEmpty()) {
-                Log.w(TAG, "No titles parsed for ${provider.id} (page layout changed?)")
-                return@withContext emptyList()
+            val tmdbD = async {
+                if (provider.tmdbId == null) {
+                    TmdbPageResult(emptyList(), 0) to TmdbPageResult(emptyList(), 0)
+                } else {
+                    val m = async { fetchTmdbPage(provider, isShow = false, page = 1) }
+                    val s = async { fetchTmdbPage(provider, isShow = true, page = 1) }
+                    m.await() to s.await()
+                }
             }
-            writeCachedTitles(prefs, cacheKey, fetched)
-            titles = fetched
+            val tmdb = tmdbD.await()
+            Triple(jwD.await(), tmdb.first, tmdb.second)
         }
 
-        // Interleave movies and shows so EVERY page of titles carries both —
-        // otherwise the first page is all movies and the Series row stays empty.
+        if (titles.isEmpty() && tmdbMovies.pairs.isEmpty() && tmdbShows.pairs.isEmpty()) {
+            Log.w(TAG, "No titles for ${provider.id} (both sources empty?)")
+            return@withContext emptyList()
+        }
+
         val session = Session(
             provider = provider,
             items = interleaveByType(titles).map { toCatalogItem(provider, it) }.toMutableList(),
-            seenTitles = titles.map { it.title.trim().lowercase() }.toHashSet()
+            seenTitles = titles.map { it.title.trim().lowercase() }.toHashSet(),
+            tmdbMoviesPage = if (provider.tmdbId != null) 1 else 0,
+            tmdbShowsPage = if (provider.tmdbId != null) 1 else 0,
+            tmdbMoviesDone = tmdbMovies.pairs.isEmpty() || tmdbMovies.totalPages <= 1,
+            tmdbShowsDone = tmdbShows.pairs.isEmpty() || tmdbShows.totalPages <= 1
         )
+        // TMDB results are real-id pairs — no matching needed, insert directly.
+        insertTmdbPairs(session, tmdbMovies.pairs)
+        insertTmdbPairs(session, tmdbShows.pairs)
         synchronized(sessions) { sessions[provider.id] = session }
-        matchPage(appContext, provider, session, onRows)
+
+        // First paint: TMDB rows are visible within ~a second.
+        var rows = synchronized(session) { buildRows(provider, session) }
+        if (rows.isNotEmpty()) onRows(rows)
+
+        // Then stream the JustWatch matches on top.
+        if (session.items.isNotEmpty()) {
+            rows = matchPage(appContext, provider, session, onRows)
+        }
+        rows
     }
 
-    /** Matches the next [PAGE_SIZE] titles (called when the See-All grid scrolls). */
+    /** Matches/fetches the NEXT page of both sources (called when the See-All grid scrolls). */
     suspend fun continueSession(
         context: Context,
         provider: ProviderDef,
@@ -169,27 +228,88 @@ object ProviderCatalogManager {
         val session = synchronized(sessions) { sessions[provider.id] }
             ?: return@withContext emptyList()
 
-        // Current titles exhausted → pull the NEXT JustWatch page (movies and
-        // tv-shows subpages honour `?page=N`) and append fresh titles.
-        if (session.cursor >= session.items.size && !session.noMorePages) {
+        if (session.cursor >= session.items.size && (!session.noMoreJw || !session.noMoreTmdb)) {
             fetchAndAppendPage(session)
         }
         if (session.cursor >= session.items.size) {
-            return@withContext buildRows(provider, session)
+            // Nothing left to match (e.g. TMDB-only provider): emit what we have.
+            val rows = synchronized(session) { buildRows(provider, session) }
+            if (rows.isNotEmpty()) onRows(rows)
+            return@withContext rows
         }
         matchPage(context.applicationContext, provider, session, onRows)
     }
 
+    /** Fetches JustWatch title metadata (6 h prefs cache) for one provider. */
+    private suspend fun fetchJwTitles(
+        prefs: SharedPreferences,
+        cacheKey: String,
+        provider: ProviderDef
+    ): List<JustWatchProviderParser.JwTitle> {
+        val cached = readCachedTitles(prefs, cacheKey)
+        if (cached != null) return cached
+        val slug = provider.jwSlug ?: return emptyList()
+        val (moviesHtml, showsHtml) = coroutineScope {
+            val moviesD = async { fetchHtml(JW_BASE + slug + "/movies") }
+            val showsD = async { fetchHtml(JW_BASE + slug + "/tv-shows") }
+            moviesD.await() to showsD.await()
+        }
+        val fetched = mutableListOf<JustWatchProviderParser.JwTitle>()
+        fetched += runCatching { JustWatchProviderParser.parseTitles(moviesHtml) }
+            .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
+        fetched += runCatching { JustWatchProviderParser.parseTitles(showsHtml) }
+            .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
+        if (fetched.isNotEmpty()) writeCachedTitles(prefs, cacheKey, fetched)
+        return fetched
+    }
+
     /**
-     * Fetches JustWatch subpage `?page=N+1` for both movies and tv-shows,
-     * drops titles already seen (pages overlap a little), interleaves the
-     * fresh movies/shows and appends them to the session. Marks the session
-     * finished when a page yields nothing new or the safety cap is reached.
+     * Advances BOTH sources by one page: TMDB discover (movies + tv-shows,
+     * real ids, instant) and the next JustWatch subpage (fresh titles only,
+     * deduped via [Session.seenTitles]). Marks a source exhausted when its
+     * pages run out or a fetch fails.
      */
     private suspend fun fetchAndAppendPage(session: Session) {
-        val slug = session.provider.jwSlug
+        val provider = session.provider
+
+        // ── TMDB discover ──
+        if (provider.tmdbId == null) {
+            session.noMoreTmdb = true
+        } else {
+            coroutineScope {
+                val nextMovies = session.tmdbMoviesPage + 1
+                val nextShows = session.tmdbShowsPage + 1
+                val movieTask: Deferred<TmdbPageResult>? =
+                    if (!session.tmdbMoviesDone) async { fetchTmdbPage(provider, isShow = false, page = nextMovies) } else null
+                val showTask: Deferred<TmdbPageResult>? =
+                    if (!session.tmdbShowsDone) async { fetchTmdbPage(provider, isShow = true, page = nextShows) } else null
+
+                val moviesRes = movieTask?.await()
+                if (moviesRes != null) {
+                    insertTmdbPairs(session, moviesRes.pairs)
+                    session.tmdbMoviesPage = nextMovies
+                    if (moviesRes.pairs.isEmpty() || nextMovies >= moviesRes.totalPages) session.tmdbMoviesDone = true
+                } else {
+                    session.tmdbMoviesDone = true
+                }
+
+                val showsRes = showTask?.await()
+                if (showsRes != null) {
+                    insertTmdbPairs(session, showsRes.pairs)
+                    session.tmdbShowsPage = nextShows
+                    if (showsRes.pairs.isEmpty() || nextShows >= showsRes.totalPages) session.tmdbShowsDone = true
+                } else {
+                    session.tmdbShowsDone = true
+                }
+
+                session.noMoreTmdb = session.tmdbMoviesDone && session.tmdbShowsDone
+            }
+        }
+
+        // ── JustWatch subpages ──
+        val slug = provider.jwSlug
         if (slug.isNullOrBlank() || session.jwPage >= MAX_JW_PAGES) {
-            session.noMorePages = true
+            session.noMoreJw = true
             return
         }
         val next = session.jwPage + 1
@@ -198,7 +318,6 @@ object ProviderCatalogManager {
             val showsD = async { fetchHtml(JW_BASE + slug + "/tv-shows?page=$next") }
             moviesD.await() to showsD.await()
         }
-
         val fetched = mutableListOf<JustWatchProviderParser.JwTitle>()
         fetched += runCatching { JustWatchProviderParser.parseTitles(moviesHtml) }
             .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
@@ -207,16 +326,80 @@ object ProviderCatalogManager {
 
         val fresh = fetched.filter { session.seenTitles.add(it.title.trim().lowercase()) }
         if (fresh.isEmpty()) {
-            session.noMorePages = true
+            session.noMoreJw = true
             return
         }
         session.jwPage = next
-
-        val interleaved = interleaveByType(fresh)
         synchronized(session) {
-            session.items.addAll(interleaved.map { toCatalogItem(session.provider, it) })
+            session.items.addAll(interleaveByType(fresh).map { toCatalogItem(provider, it) })
         }
     }
+
+    // ─────────────────────────── TMDB discover ───────────────────────────
+
+    private data class TmdbPageResult(
+        val pairs: List<Pair<CatalogManager.CatalogItem, TmdbMedia>>,
+        val totalPages: Int
+    )
+
+    private suspend fun fetchTmdbPage(
+        provider: ProviderDef,
+        isShow: Boolean,
+        page: Int
+    ): TmdbPageResult {
+        val tmdbId = provider.tmdbId ?: return TmdbPageResult(emptyList(), 0)
+        return try {
+            val api = RetrofitClient.tmdbApiService
+            val apiKey = RemoteConfigManager.getTmdbApiKey()
+            val resp = if (isShow) {
+                api.discoverTvByProvider(apiKey, tmdbId, provider.tmdbRegion, page = page)
+            } else {
+                api.discoverMoviesByProvider(apiKey, tmdbId, provider.tmdbRegion, page = page)
+            }
+            TmdbPageResult(resp.results.map { toTmdbPair(provider, it, isShow) }, resp.total_pages)
+        } catch (e: Exception) {
+            Log.w(TAG, "TMDB discover failed (${provider.id} ${if (isShow) "tv" else "movie"} p$page): ${e.message}")
+            TmdbPageResult(emptyList(), 0)
+        }
+    }
+
+    /** Inserts discover pairs into the session; returns how many were NEW ids. */
+    private fun insertTmdbPairs(
+        session: Session,
+        pairs: List<Pair<CatalogManager.CatalogItem, TmdbMedia>>
+    ): Int {
+        var added = 0
+        synchronized(session) {
+            for (pair in pairs) {
+                if (session.matched.putIfAbsent(pair.second.id, pair) == null) added++
+            }
+        }
+        return added
+    }
+
+    private fun toTmdbPair(
+        provider: ProviderDef,
+        media: TmdbMedia,
+        isShow: Boolean
+    ): Pair<CatalogManager.CatalogItem, TmdbMedia> {
+        val genreMap = if (isShow) TMDB_TV_GENRES else TMDB_MOVIE_GENRES
+        val genres = media.genre_ids.mapNotNull { genreMap[it] }.take(3)
+        val year = (media.release_date ?: media.first_air_date ?: "").take(4).toIntOrNull()
+        val item = CatalogManager.CatalogItem(
+            title = media.displayTitle,
+            originalTitle = media.original_title ?: media.original_name,
+            year = year,
+            typeHint = if (isShow) "tv" else "movie",
+            providerKey = "provider_${provider.id}",
+            providerName = provider.name,
+            sectionKey = if (isShow) "tv" else "movies",
+            sectionName = if (isShow) "${provider.name} Series" else "${provider.name} Movies",
+            genres = genres
+        )
+        return item to media
+    }
+
+    // ─────────────────────────── matching / rows ───────────────────────────
 
     /** Movies and shows alternated, so any slice of the list carries both. */
     private fun interleaveByType(
@@ -284,9 +467,10 @@ object ProviderCatalogManager {
     )
 
     /**
-     * Builds the shelf rows from everything matched so far:
+     * Builds the shelf rows from everything resolved so far:
      * Movies, Series, New & Upcoming, plus the top movie genres and top series
-     * genres (min 4 titles each).
+     * genres (min 4 titles each). Rails are capped at [ROW_CAP] for memory;
+     * `fullItems` keeps the complete list for the See-All grid.
      */
     private fun buildRows(
         provider: ProviderDef,
@@ -327,7 +511,8 @@ object ProviderCatalogManager {
                     key = key,
                     title = title,
                     group = provider.name,
-                    items = items.take(ROW_CAP)
+                    items = items.take(ROW_CAP),
+                    fullItems = items
                 )
             )
         }

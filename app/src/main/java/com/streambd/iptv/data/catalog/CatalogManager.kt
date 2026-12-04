@@ -72,7 +72,8 @@ object CatalogManager {
         val key: String,                   // unique: providerKey + sectionKey
         val title: String,                 // row title shown above the shelf
         val group: String,                 // filter chip group = provider name
-        val items: List<TmdbMedia>
+        val items: List<TmdbMedia>,        // rail shelf (capped for memory)
+        val fullItems: List<TmdbMedia> = items // uncapped list for the "See All" grid
     )
 
     // ─────────────────────────── entry point ───────────────────────────

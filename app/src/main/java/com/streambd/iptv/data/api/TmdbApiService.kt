@@ -63,4 +63,28 @@ interface TmdbApiService {
         @Query("page") page: Int = 1,
         @Query("include_adult") includeAdult: Boolean = false
     ): TmdbResponse<TmdbMedia>
+
+    /** Provider-hub catalogs: movies streaming on a given TMDB watch provider. */
+    @GET("discover/movie")
+    suspend fun discoverMoviesByProvider(
+        @Query("api_key") apiKey: String,
+        @Query("with_watch_providers") withWatchProviders: Int,
+        @Query("watch_region") watchRegion: String,
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("page") page: Int = 1,
+        @Query("language") language: String = "en-US",
+        @Query("include_adult") includeAdult: Boolean = false
+    ): TmdbResponse<TmdbMedia>
+
+    /** Provider-hub catalogs: series streaming on a given TMDB watch provider. */
+    @GET("discover/tv")
+    suspend fun discoverTvByProvider(
+        @Query("api_key") apiKey: String,
+        @Query("with_watch_providers") withWatchProviders: Int,
+        @Query("watch_region") watchRegion: String,
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("page") page: Int = 1,
+        @Query("language") language: String = "en-US",
+        @Query("include_adult") includeAdult: Boolean = false
+    ): TmdbResponse<TmdbMedia>
 }
