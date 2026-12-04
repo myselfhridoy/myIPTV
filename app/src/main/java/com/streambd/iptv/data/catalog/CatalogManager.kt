@@ -11,6 +11,7 @@ import com.streambd.iptv.utils.await
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -199,19 +200,23 @@ object CatalogManager {
             list.add(media)
         }
 
-        return rowOrder.mapNotNull { rowKey ->
-            val secMap = sections[rowKey] ?: return@mapNotNull null
-            secMap.mapNotNull { (secKey, medias) ->
-                if (medias.isEmpty()) return@mapNotNull null
-                val rep = meta[rowKey + "|" + secKey] ?: return@mapNotNull null
-                CatalogRow(
-                    key = rowKey + "_" + secKey,
-                    title = rep.sectionName.ifBlank { rep.providerName },
-                    group = rep.providerName,
-                    items = medias
+        val rows = mutableListOf<CatalogRow>()
+        for (rowKey in rowOrder) {
+            val secMap = sections[rowKey] ?: continue
+            for ((secKey, medias) in secMap) {
+                if (medias.isEmpty()) continue
+                val rep = meta[rowKey + "|" + secKey] ?: continue
+                rows.add(
+                    CatalogRow(
+                        key = rowKey + "_" + secKey,
+                        title = rep.sectionName.ifBlank { rep.providerName },
+                        group = rep.providerName,
+                        items = medias
+                    )
                 )
             }
-        }.flatten()
+        }
+        return rows
     }
 
     // ─────────────────────────── built-in: Netflix Top 10 ───────────────────────────
@@ -333,7 +338,7 @@ object CatalogManager {
             }
             fetched
         }
-        if (isNullOrBlank(registryJson)) return emptyList()
+        if (registryJson.isNullOrBlank()) return emptyList()
 
         val addons: List<Addon> = try {
             gson.fromJson(registryJson, object : com.google.gson.reflect.TypeToken<List<Addon>>() {}.type)
@@ -346,18 +351,20 @@ object CatalogManager {
         if (active.isEmpty()) return emptyList()
 
         // Run addons in parallel (each has its own QuickJS runtime + timeout)
-        val results = active.map { addon ->
-            async {
-                runCatching {
-                    val jsCode = fetchAddonScript(addon) ?: return@runCatching emptyList<CatalogItem>()
-                    val payload = QuickJsCatalogParser.executeCatalogJs(context, jsCode, namespace = "catalog:${addon.id}")
-                    parseCatalogPayload(payload, addon)
-                }.getOrElse {
-                    Log.w(TAG, "Catalog addon ${addon.name} failed: ${it.message}")
-                    emptyList<CatalogItem>()
+        val results = coroutineScope {
+            active.map { addon ->
+                async {
+                    runCatching {
+                        val jsCode = fetchAddonScript(addon) ?: return@runCatching emptyList<CatalogItem>()
+                        val payload = QuickJsCatalogParser.executeCatalogJs(context, jsCode, namespace = "catalog:${addon.id}")
+                        parseCatalogPayload(payload, addon)
+                    }.getOrElse {
+                        Log.w(TAG, "Catalog addon ${addon.name} failed: ${it.message}")
+                        emptyList<CatalogItem>()
+                    }
                 }
-            }
-        }.awaitAll()
+            }.awaitAll()
+        }
 
         return results.flatten()
     }

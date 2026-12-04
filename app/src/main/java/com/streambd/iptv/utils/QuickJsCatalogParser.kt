@@ -11,7 +11,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Cookie
 import okhttp3.Dns
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -21,6 +23,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
 import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -40,6 +43,76 @@ object QuickJsCatalogParser {
     private const val TAG = "QuickJsCatalog"
     private const val JS_TIMEOUT_MS = 60_000L
     private val jsExecutionSemaphore = Semaphore(3)
+
+    // ── Self-contained runtime support (deliberately NOT depending on
+    //    AddonV2Runtime, so this feature works with or without the SDK v2 patch) ──
+
+    private val codeCache = ConcurrentHashMap<String, String>()
+
+    private fun loadAssetCode(context: Context, assetName: String): String =
+        codeCache.getOrPut(assetName) {
+            try {
+                context.assets.open(assetName).bufferedReader().use { it.readText() }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to load asset $assetName: ${e.message}")
+                ""
+            }
+        }
+
+    private fun parseSingleCookie(cookieStr: String, url: HttpUrl): Cookie? {
+        return try {
+            val pair = cookieStr.substringBefore(';').trim()
+            if (pair.isEmpty() || !pair.contains('=')) return null
+            val name = pair.substringBefore('=').trim()
+            val value = pair.substringAfter('=').trim()
+            if (name.isEmpty()) return null
+            // Manual Builder construction for okhttp 4.x (the version media3
+            // resolves here) — 4.x has no public single-arg Cookie.parse(String)
+            // and Builder.secure() is flag-only (no boolean argument).
+            val builder = Cookie.Builder()
+                .name(name)
+                .value(value)
+                .domain(url.host)
+                .path("/")
+                .expiresAt(System.currentTimeMillis() + 30L * 24 * 3600 * 1000)
+            if (url.scheme.equals("https", ignoreCase = true)) builder.secure()
+            builder.build()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Persistent per-addon key/value storage (SharedPreferences-backed). */
+    private class CatalogAddonStorage(context: Context, namespace: String) {
+        private val prefs = context.getSharedPreferences(prefsName(namespace), Context.MODE_PRIVATE)
+
+        fun get(key: String): String? {
+            if (key.isEmpty()) return null
+            return try { prefs.getString(key, null) } catch (e: Exception) { null }
+        }
+
+        fun set(key: String, value: String) {
+            if (key.isEmpty()) return
+            try { prefs.edit().putString(key, value).apply() } catch (e: Exception) { Log.e(TAG, "storage set failed", e) }
+        }
+
+        fun remove(key: String) {
+            if (key.isEmpty()) return
+            try { prefs.edit().remove(key).apply() } catch (e: Exception) { }
+        }
+
+        fun keys(): List<String> {
+            return try { prefs.all.keys.toList() } catch (e: Exception) { emptyList() }
+        }
+
+        companion object {
+            fun prefsName(ns: String): String {
+                val clean = ns.filter { it.isLetterOrDigit() || it == '_' || it == '-' || it == '.' }.take(48)
+                val hash = Integer.toHexString(ns.hashCode())
+                return "catalog_storage_" + (if (clean.isEmpty()) "ns" else clean) + "_" + hash
+            }
+        }
+    }
 
     // SSRF guard — same policy as the other QuickJS runtimes
     private val safeDns = object : Dns {
@@ -198,7 +271,7 @@ object QuickJsCatalogParser {
                             }
 
                             // ---- SDK v2 natives (sb.*) ----
-                            val sbStorage = AddonV2Runtime.storage(context, namespace)
+                            val sbStorage = CatalogAddonStorage(context, namespace)
 
                             function("__sbStorageGet") { args ->
                                 sbStorage.get(args.getOrNull(0)?.toString() ?: "") ?: ""
@@ -264,7 +337,7 @@ object QuickJsCatalogParser {
                                 val u = args.getOrNull(0)?.toString() ?: return@function false
                                 val c = args.getOrNull(1)?.toString() ?: return@function false
                                 val httpUrl = u.toHttpUrlOrNull() ?: return@function false
-                                val cookie = AddonV2Runtime.parseSingleCookie(c, httpUrl) ?: return@function false
+                                val cookie = parseSingleCookie(c, httpUrl) ?: return@function false
                                 catalogCookieJar.saveFromResponse(httpUrl, listOf(cookie))
                                 true
                             }
@@ -320,9 +393,9 @@ object QuickJsCatalogParser {
                             """.trimIndent()
 
                             evaluate<Any?>(polyfill)
-                            val sdkCode = AddonV2Runtime.sdkCode(context)
+                            val sdkCode = loadAssetCode(context, "addon_sdk_v2.js")
                             if (sdkCode.isNotBlank()) evaluate<Any?>(sdkCode)
-                            val cryptoCode = AddonV2Runtime.cryptoJsCode(context)
+                            val cryptoCode = loadAssetCode(context, "crypto-js.min.js")
                             if (cryptoCode.isNotBlank()) evaluate<Any?>(cryptoCode)
                             evaluate<Any?>("var module = { exports: {} }; var exports = module.exports;")
                             evaluate<Any?>(jsCode)
