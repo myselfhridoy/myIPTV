@@ -140,11 +140,18 @@ Session state (items, cursors, per-source done flags, matched map) lives in
 ## Categories beyond Movies/Series
 
 `buildRows` emits, in order: **Movies**, **Series**, **New & Upcoming**
-(year ≥ current year), then the **top 3 movie genres** and **top 2 series
-genres** (min 4 titles each). Genre names come from the TMDB `genre_ids`
-(static movie/TV maps) for discover titles, and from the JustWatch payload
-(`Genre:*` objects → `translation({"language":"en"})`) for scraped titles; a
-rail appears only when enough titles carry it.
+(year ≥ current year), then genre rails (min 4 titles each). Genre names come
+from the TMDB `genre_ids` (static movie/TV maps) for discover titles, and from
+the JustWatch payload (`Genre:*` objects → `translation({"language":"en"})`)
+for scraped titles.
+
+**Genre rails are sticky**: each rebuild's top-3 movie / top-2 series genres
+join the session's sticky sets once they reach the min count (max 6 per type),
+and every sticky genre keeps its rail thereafter, ordered by current count.
+Counts only grow, so rail keys never vanish mid-browse — an open "See All"
+grid can't be orphaned by re-sorting, and sections stay findable. As a second
+safety net, `ProviderCatalogScreen` holds the opened row (`heldRow`), so the
+grid only closes on an explicit back press.
 
 ## Logos
 

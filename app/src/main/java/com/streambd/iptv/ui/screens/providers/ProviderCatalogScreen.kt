@@ -253,10 +253,16 @@ fun ProviderCatalogScreen(
         viewModel.loadProviderCatalog(context)
     }
 
-    var viewAllKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val activeRow = remember(rows, viewAllKey) {
-        viewAllKey?.let { key -> rows.firstOrNull { it.key == key } }
+    // "See All" state: the opened row is HELD, so the grid can never close on
+    // its own — even if a rail's key were to disappear from `rows` (e.g. genre
+    // rails re-sorting). While the row exists it is kept fresh from `rows`.
+    var openRowKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var heldRow by remember { mutableStateOf<CatalogRow?>(null) }
+    val latestRow = remember(rows, openRowKey) {
+        openRowKey?.let { key -> rows.firstOrNull { it.key == key } }
     }
+    LaunchedEffect(latestRow) { if (latestRow != null) heldRow = latestRow }
+    val activeRow = if (openRowKey != null) latestRow ?: heldRow else null
 
     val handleItemClick: (TmdbMedia) -> Unit = { media ->
         viewModel.selectMedia(media)
@@ -271,8 +277,12 @@ fun ProviderCatalogScreen(
         AppTopBar(
             title = activeRow?.title ?: p.name,
             onBack = {
-                if (viewAllKey != null) viewAllKey = null
-                else navController.popBackStack()
+                if (openRowKey != null) {
+                    openRowKey = null
+                    heldRow = null
+                } else {
+                    navController.popBackStack()
+                }
             }
         )
 
@@ -309,7 +319,10 @@ fun ProviderCatalogScreen(
                         item(key = row.key) {
                             ProviderShelf(
                                 row = row,
-                                onSeeAll = { viewAllKey = row.key },
+                                onSeeAll = {
+                                    openRowKey = row.key
+                                    heldRow = row
+                                },
                                 onClick = handleItemClick
                             )
                             Spacer(Modifier.height(12.dp))

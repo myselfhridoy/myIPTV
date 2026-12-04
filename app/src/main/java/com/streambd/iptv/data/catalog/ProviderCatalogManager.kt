@@ -57,6 +57,9 @@ object ProviderCatalogManager {
     /** Safety cap on JustWatch subpage pagination per provider. */
     private const val MAX_JW_PAGES = 25
 
+    /** Max sticky genre rails per type (movies / series) per provider session. */
+    private const val MAX_GENRE_RAILS = 6
+
     private const val BROWSER_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -144,6 +147,14 @@ object ProviderCatalogManager {
         var tmdbShowsPage: Int = 0,
         var tmdbMoviesDone: Boolean = false,
         var tmdbShowsDone: Boolean = false,
+        /**
+         * Genre rails that already qualified at least once. Counts only grow,
+         * so a genre that earned a rail keeps it forever — otherwise the
+         * top-N cut would shuffle rails under the user and a row could vanish
+         * while its "See All" grid was open (closing the grid on its own).
+         */
+        val stickyMovieGenres: LinkedHashSet<String> = LinkedHashSet(),
+        val stickyShowGenres: LinkedHashSet<String> = LinkedHashSet(),
         val matched: LinkedHashMap<Int, Pair<CatalogManager.CatalogItem, TmdbMedia>> = LinkedHashMap()
     )
 
@@ -521,12 +532,26 @@ object ProviderCatalogManager {
         addRow("prov_${provider.id}_series", "${provider.name} Series", shows.values.toList())
         addRow("prov_${provider.id}_new", "New & Upcoming", upcoming.values.toList())
 
+        // Genre rails are STICKY: the top-3 (movies) / top-2 (series) genres of
+        // each rebuild join the session's sticky sets once they reach the min
+        // count, and every sticky genre with >= 4 titles keeps its rail from
+        // then on (ordered by current count). Row keys therefore never vanish
+        // mid-browse — an open "See All" grid can't be orphaned, and a genre
+        // section the user has already seen stays findable.
         genreMovieCount.entries.sortedByDescending { it.value }.take(3).forEach { (g, cnt) ->
-            if (cnt >= 4) addRow("prov_${provider.id}_gm_${slug(g)}", g, genreMovies[g] ?: emptyList())
+            if (cnt >= 4 && session.stickyMovieGenres.size < MAX_GENRE_RAILS) session.stickyMovieGenres.add(g)
         }
         genreShowCount.entries.sortedByDescending { it.value }.take(2).forEach { (g, cnt) ->
-            if (cnt >= 4) addRow("prov_${provider.id}_gs_${slug(g)}", "$g Series", genreShows[g] ?: emptyList())
+            if (cnt >= 4 && session.stickyShowGenres.size < MAX_GENRE_RAILS) session.stickyShowGenres.add(g)
         }
+        session.stickyMovieGenres
+            .mapNotNull { g -> genreMovieCount[g]?.let { g to it } }
+            .sortedByDescending { it.second }
+            .forEach { (g, _) -> addRow("prov_${provider.id}_gm_${slug(g)}", g, genreMovies[g] ?: emptyList()) }
+        session.stickyShowGenres
+            .mapNotNull { g -> genreShowCount[g]?.let { g to it } }
+            .sortedByDescending { it.second }
+            .forEach { (g, _) -> addRow("prov_${provider.id}_gs_${slug(g)}", "$g Series", genreShows[g] ?: emptyList()) }
         return rows
     }
 
