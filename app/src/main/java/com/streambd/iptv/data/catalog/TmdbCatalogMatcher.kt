@@ -32,7 +32,9 @@ object TmdbCatalogMatcher {
 
     suspend fun matchItems(
         context: Context,
-        items: List<CatalogManager.CatalogItem>
+        items: List<CatalogManager.CatalogItem>,
+        maxSearches: Int = MAX_SEARCHES_PER_LOAD,
+        delayMs: Long = SEARCH_DELAY_MS
     ): List<Pair<CatalogManager.CatalogItem, TmdbMedia>> {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -69,8 +71,9 @@ object TmdbCatalogMatcher {
                 } catch (e: Exception) { /* corrupted entry — re-search below */ }
             }
 
-            // 2. Budget guard
-            if (searchesThisLoad >= MAX_SEARCHES_PER_LOAD) {
+            // 2. Budget guard (items past the budget are NOT negative-cached,
+            // so they get matched on a later load — progressive fill-in)
+            if (searchesThisLoad >= maxSearches) {
                 Log.d(TAG, "Search budget reached; ${items.size - out.size} items skipped this load")
                 break
             }
@@ -103,7 +106,7 @@ object TmdbCatalogMatcher {
                     Log.w(TAG, "TMDB search failed for '$q': ${e.message}")
                 }
                 if (bestScore >= 120) break // perfect match (exact + type + year)
-                if (searchesThisLoad < MAX_SEARCHES_PER_LOAD) delay(SEARCH_DELAY_MS)
+                if (searchesThisLoad < maxSearches) delay(delayMs)
             }
 
             val usable = best != null && bestScore >= MATCH_THRESHOLD && best.poster_path != null

@@ -411,17 +411,6 @@ fun VodScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 10.dp, bottom = d.bottomBarClearance)
                     ) {
-                        // Provider hub — circular brand tiles above all TMDB rows
-                        item(key = "provider_hub") {
-                            ProviderHubSection(
-                                onProviderClick = { prov ->
-                                    viewModel.selectProvider(prov)
-                                    navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
-                                }
-                            )
-                            Spacer(Modifier.height(8.dp))
-                        }
-
                         if (filterGroups.isNotEmpty()) {
                             item(key = "playz_vod_filters") {
                                 LazyRow(
@@ -449,6 +438,17 @@ fun VodScreen(
                                 )
                                 Spacer(Modifier.height(14.dp))
                             }
+                        }
+
+                        // Provider hub — circular brand tiles, below the hero slider
+                        item(key = "provider_hub") {
+                            ProviderHubSection(
+                                onProviderClick = { prov ->
+                                    viewModel.selectProvider(prov)
+                                    navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
+                                }
+                            )
+                            Spacer(Modifier.height(8.dp))
                         }
 
                         items(items = visibleRows, key = { it.key }) { row ->
@@ -515,16 +515,6 @@ fun VodScreen(
                         }
                     }
 
-                    // Provider hub — circular brand tiles above all TMDB rows
-                    ProviderHubSection(
-                        onProviderClick = { prov ->
-                            viewModel.selectProvider(prov)
-                            navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
-                        },
-                        modifier = Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp)
-                    )
-                    Spacer(Modifier.height(10.dp))
-
                     if (heroItems.isNotEmpty()) {
                         Row(
                             modifier = Modifier
@@ -546,6 +536,16 @@ fun VodScreen(
                         }
                         Spacer(Modifier.height(14.dp))
                     }
+
+                    // Provider hub — circular brand tiles, below the hero slider
+                    ProviderHubSection(
+                        onProviderClick = { prov ->
+                            viewModel.selectProvider(prov)
+                            navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
+                        },
+                        modifier = Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
 
                     visibleRows.forEachIndexed { index, row ->
                         TvMediaSection(

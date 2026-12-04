@@ -98,7 +98,7 @@ object ProviderCatalogManager {
         val cacheKey = "pc_${provider.id}"
 
         readCachedTitles(prefs, cacheKey)?.let { cached ->
-            val rows = buildRows(provider, cached)
+            val rows = matchToRows(appContext, provider, cached)
             if (rows.isNotEmpty()) return@withContext rows
         }
 
@@ -121,29 +121,50 @@ object ProviderCatalogManager {
         }
 
         writeCachedTitles(prefs, cacheKey, titles)
-        buildRows(provider, titles)
+        matchToRows(appContext, provider, titles)
     }
 
-    // ─────────────────────────── mapping ───────────────────────────
+    // ─────────────────────────── TMDB mapping ───────────────────────────
 
-    private fun buildRows(
+    /**
+     * Maps JustWatch titles to REAL TMDB ids via [TmdbCatalogMatcher]
+     * (title + year + type → searchMulti → scored match → persistent cache).
+     *
+     * JustWatch's own `objectId` is an INTERNAL id (e.g. ts4), NOT a TMDB id,
+     * so it must never be used for the details screen — that would open the
+     * wrong title and break season/episode data.
+     */
+    private suspend fun matchToRows(
+        context: Context,
         provider: ProviderDef,
         titles: List<JustWatchProviderParser.JwTitle>
     ): List<CatalogManager.CatalogRow> {
+        val items = titles.map { t ->
+            CatalogManager.CatalogItem(
+                title = t.title,
+                year = t.year,
+                typeHint = if (t.isShow) "tv" else "movie",
+                providerKey = "provider_${provider.id}",
+                providerName = provider.name,
+                sectionKey = if (t.isShow) "tv" else "movies",
+                sectionName = if (t.isShow) "${provider.name} Series" else "${provider.name} Movies"
+            )
+        }
+
+        // Bigger budget + shorter delay than the default: a provider catalog is
+        // ~80-90 titles and opens on demand (then it's cached).
+        val matched = TmdbCatalogMatcher.matchItems(
+            context = context,
+            items = items,
+            maxSearches = 100,
+            delayMs = 60L
+        )
+
         val movies = LinkedHashMap<Int, TmdbMedia>()
         val shows = LinkedHashMap<Int, TmdbMedia>()
-
-        for (t in titles) {
-            val media = TmdbMedia(
-                id = t.tmdbId,
-                title = if (!t.isShow) t.title else null,
-                name = if (t.isShow) t.title else null,
-                media_type = if (t.isShow) "tv" else "movie",
-                jw_poster = t.posterUrl,
-                vote_average = t.score,
-                adult = false
-            )
-            if (t.isShow) shows.putIfAbsent(t.tmdbId, media) else movies.putIfAbsent(t.tmdbId, media)
+        for ((item, media) in matched) {
+            if (item.sectionKey == "tv") shows.putIfAbsent(media.id, media)
+            else movies.putIfAbsent(media.id, media)
         }
 
         val rows = mutableListOf<CatalogManager.CatalogRow>()

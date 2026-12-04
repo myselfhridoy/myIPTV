@@ -31,14 +31,22 @@ JustWatch public SSR pages (no API key, no login):
 
 Each page embeds its full state in a flattened JSON payload
 (`<script id="__NUXT_DATA__">`). `JustWatchProviderParser` derefs that payload
-and extracts per title:
+and extracts per title: **title, release year, type** (movie/series).
 
-- **TMDB id** (`objectId` — JustWatch keys movies/shows by TMDB id),
-- title, release year, TMDB score, poster URL template.
+### TMDB mapping (important)
 
-Because real TMDB ids come straight from the catalog, **no TMDB search is
-needed** for these rows (unlike the name-based Netflix Top-10 flow, which uses
-`TmdbCatalogMatcher`).
+JustWatch's `objectId` is an **internal id** (e.g. `ts4`, `tm2896123`) — it is
+**NOT** a TMDB id. (Proof: JustWatch `ts4` = "Breaking Bad", but TMDB id 4 is
+"The Amazing Mrs Pritchard"; TMDB's Breaking Bad is 1396.) Using it for the
+details screen opens the wrong title and breaks season/episode data.
+
+So catalog titles are mapped to real TMDB ids through
+`TmdbCatalogMatcher` (title + year + type → `searchMulti` → scored match →
+persistent cache; provider loads use a budget of 100 searches, 60 ms delay).
+The resulting `TmdbMedia` carries the real TMDB id + TMDB poster, so the
+existing TMDB details screen — seasons, episodes, addon source selection —
+works unchanged. Titles that miss the match threshold are skipped for that
+load and retried on the next open (progressive fill-in).
 
 Parsed results are cached in `provider_catalog_prefs` for **6 hours**
 (per provider), so reopening a provider is instant and offline-tolerant.
