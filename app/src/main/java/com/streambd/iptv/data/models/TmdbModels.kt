@@ -30,7 +30,9 @@ data class TmdbMedia(
     val release_date: String? = null,
     val first_air_date: String? = null,
     val vote_average: Double? = null,
-    val vote_count: Int? = null
+    val vote_count: Int? = null,
+    /** Optional external poster URL (JustWatch CDN) used by provider-hub catalogs. */
+    val jw_poster: String? = null
 ) {
     val displayTitle: String
         get() = title ?: name ?: original_title ?: original_name ?: "Unknown"
@@ -39,11 +41,19 @@ data class TmdbMedia(
         get() = release_date ?: first_air_date ?: ""
 
     val posterUrl: String
-        get() = if (poster_path != null) "https://image.tmdb.org/t/p/w500$poster_path" else ""
+        get() = when {
+            !jw_poster.isNullOrBlank() -> jw_poster
+            poster_path != null -> "https://image.tmdb.org/t/p/w500$poster_path"
+            else -> ""
+        }
 
     /** Lighter poster asset for browse grids and low-RAM TV boxes (~60% smaller). */
     val posterUrlCompact: String
-        get() = if (poster_path != null) "https://image.tmdb.org/t/p/w342$poster_path" else ""
+        get() = when {
+            !jw_poster.isNullOrBlank() -> jw_poster
+            poster_path != null -> "https://image.tmdb.org/t/p/w342$poster_path"
+            else -> ""
+        }
 
     val backdropUrl: String
         get() = if (backdrop_path != null) "https://image.tmdb.org/t/p/w1280$backdrop_path" else ""

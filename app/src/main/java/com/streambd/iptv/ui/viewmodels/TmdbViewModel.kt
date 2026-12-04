@@ -72,6 +72,49 @@ class TmdbViewModel : ViewModel() {
 
     private var catalogJob: Job? = null
 
+    // ── Provider hub: per-provider catalogs (JustWatch-sourced metadata) ──
+    private val _selectedProvider =
+        MutableStateFlow<com.streambd.iptv.data.catalog.ProviderCatalogManager.ProviderDef?>(null)
+    val selectedProvider: StateFlow<com.streambd.iptv.data.catalog.ProviderCatalogManager.ProviderDef?> =
+        _selectedProvider.asStateFlow()
+
+    private val _providerRows = MutableStateFlow<List<com.streambd.iptv.data.catalog.CatalogManager.CatalogRow>>(emptyList())
+    val providerRows: StateFlow<List<com.streambd.iptv.data.catalog.CatalogManager.CatalogRow>> = _providerRows.asStateFlow()
+
+    private val _providerLoading = MutableStateFlow(false)
+    val providerLoading: StateFlow<Boolean> = _providerLoading.asStateFlow()
+
+    private var providerJob: Job? = null
+
+    /** Remembers which provider tile was tapped; the catalog screen reads it. */
+    fun selectProvider(provider: com.streambd.iptv.data.catalog.ProviderCatalogManager.ProviderDef) {
+        _selectedProvider.value = provider
+        _providerRows.value = emptyList()
+    }
+
+    /**
+     * Loads the selected provider's catalog (Movies / Series rows).
+     * Cache-first via ProviderCatalogManager; failures leave rows empty so the
+     * screen can offer a retry. Never throws into the UI.
+     */
+    fun loadProviderCatalog(context: Context) {
+        val provider = _selectedProvider.value ?: return
+        if (provider.comingSoon) return
+        if (providerJob?.isActive == true) return
+        if (_providerRows.value.isNotEmpty()) return
+        providerJob = viewModelScope.launch {
+            _providerLoading.value = true
+            runCatching {
+                com.streambd.iptv.data.catalog.ProviderCatalogManager.loadProviderRows(context, provider)
+            }.onSuccess { rows ->
+                if (rows.isNotEmpty()) _providerRows.value = rows
+            }.onFailure {
+                // Non-fatal: the screen shows an empty/retry state
+            }
+            _providerLoading.value = false
+        }
+    }
+
     /**
      * Loads provider catalog rows in the background.
      * Fast path (persistent cache) → instant; otherwise fetches + TMDB-matches.

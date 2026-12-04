@@ -86,6 +86,7 @@ import com.streambd.iptv.ui.components.RemoteImage
 import com.streambd.iptv.ui.components.SectionHeader
 import com.streambd.iptv.ui.components.ShimmerBox
 import com.streambd.iptv.ui.navigation.Routes
+import com.streambd.iptv.ui.screens.providers.ProviderHubSection
 import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
 import com.streambd.iptv.ui.theme.PlayzBgBottom
@@ -133,9 +134,6 @@ fun VodScreen(
     val banglaMovies by viewModel.banglaMovies.collectAsState()
     val banglaTv by viewModel.banglaTv.collectAsState()
 
-    // Provider catalog rows (Netflix Top 10 + catalog addons) — background loaded
-    val catalogRows by viewModel.catalogRows.collectAsState()
-
     val searchResults by viewModel.searchResults.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
@@ -165,7 +163,6 @@ fun VodScreen(
         hindiMovies, hindiTv,
         southMovies, southTv,
         banglaMovies, banglaTv,
-        catalogRows,
         tvRowCap
     ) {
         buildList {
@@ -177,10 +174,6 @@ fun VodScreen(
             add(MediaRow("south_tv", "South Indian TV Shows", "South", southTv.take(tvRowCap)))
             add(MediaRow("bangla_movies", "Bengali Movies", "Bengali", banglaMovies.take(tvRowCap)))
             add(MediaRow("bangla_tv", "Bengali TV Shows", "Bengali", banglaTv.take(tvRowCap)))
-            // Provider catalog shelves (Netflix Top 10, addon catalogs)
-            catalogRows.forEach { row ->
-                add(MediaRow("catalog_${row.key}", row.title, row.group, row.items.take(tvRowCap)))
-            }
         }.filter { it.list.isNotEmpty() }
     }
 
@@ -240,11 +233,6 @@ fun VodScreen(
             }
             viewAllRowKey != null -> viewAllRowKey = null
         }
-    }
-
-    // Provider catalogs load in the background; TMDB rows never wait for them
-    LaunchedEffect(Unit) {
-        viewModel.loadCatalog(context)
     }
 
     LaunchedEffect(!searchOpen, allMediaRows.isNotEmpty(), isTV) {
@@ -423,6 +411,17 @@ fun VodScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 10.dp, bottom = d.bottomBarClearance)
                     ) {
+                        // Provider hub — circular brand tiles above all TMDB rows
+                        item(key = "provider_hub") {
+                            ProviderHubSection(
+                                onProviderClick = { prov ->
+                                    viewModel.selectProvider(prov)
+                                    navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
+                                }
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+
                         if (filterGroups.isNotEmpty()) {
                             item(key = "playz_vod_filters") {
                                 LazyRow(
@@ -515,6 +514,16 @@ fun VodScreen(
                             }
                         }
                     }
+
+                    // Provider hub — circular brand tiles above all TMDB rows
+                    ProviderHubSection(
+                        onProviderClick = { prov ->
+                            viewModel.selectProvider(prov)
+                            navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
+                        },
+                        modifier = Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
 
                     if (heroItems.isNotEmpty()) {
                         Row(

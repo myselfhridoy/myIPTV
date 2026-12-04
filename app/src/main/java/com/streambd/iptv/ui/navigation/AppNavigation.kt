@@ -38,6 +38,7 @@ object Routes {
     const val LIVE_CATEGORY_CHANNELS = "live_category_channels"
     const val LIVE_PLAYER = "live_player"
     const val TMDB_DETAILS = "tmdb_details"
+    const val PROVIDER_CATALOG = "provider_catalog"
     const val SOURCE_SELECTION = "source_selection"
     const val VOD_PLAYER = "vod_player"
     const val PLAYLISTS = "playlists"
@@ -194,6 +195,9 @@ fun AppNavigation(
             }
             composable(Routes.TMDB_DETAILS) {
                 TmdbDetailsScreen(mainViewModel, tmdbViewModel, navController)
+            }
+            composable(Routes.PROVIDER_CATALOG) {
+                com.streambd.iptv.ui.screens.providers.ProviderCatalogScreen(tmdbViewModel, navController)
             }
             composable(Routes.SOURCE_SELECTION) {
                 SourceSelectionScreen(mainViewModel, tmdbViewModel, navController)
