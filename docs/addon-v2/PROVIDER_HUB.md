@@ -101,9 +101,17 @@ Matching ~85 titles sequentially took tens of seconds, so the flow is now:
    couple of seconds.
 2. Shelves show the first 20 posters + a **"See All"** action.
 3. See All opens a grid; scrolling towards its end triggers
-   `loadMoreProviderCatalog` → the **next 30 titles** match and append, so the
-   whole provider catalog keeps filling while the user browses. A footer shows
-   "Loading more…" / "Keep scrolling for more" / final count.
+   `loadMoreProviderCatalog` → the **next 30 titles** match and append. When
+   the current titles run out, `fetchAndAppendPage` pulls the **next JustWatch
+   subpage** (`/movies?page=N`, `/tv-shows?page=N` — SSR pagination verified
+   working, ~38 fresh titles per page after dedup) and keeps going up to
+   `MAX_JW_PAGES`, so effectively the whole JustWatch list for that provider
+   loads while the user browses. A footer shows "Loading more…" /
+   "Keep scrolling for more" / final count.
+
+Movies and shows are **interleaved** in the session item list, so every page
+slice carries both types — the Series row appears on the first load, not only
+after paging.
 
 Session state (titles, match cursor, matched map) lives in
 `ProviderCatalogManager.sessions`, keyed by provider id.

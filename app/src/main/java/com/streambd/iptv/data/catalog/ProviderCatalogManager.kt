@@ -41,6 +41,9 @@ object ProviderCatalogManager {
     private const val ROW_CAP = 60
     private const val PAGE_SIZE = 30
 
+    /** Safety cap on JustWatch subpage pagination per provider (~hundreds of titles). */
+    private const val MAX_JW_PAGES = 25
+
     private const val BROWSER_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -92,17 +95,23 @@ object ProviderCatalogManager {
 
     private class Session(
         val provider: ProviderDef,
-        val items: List<CatalogManager.CatalogItem>,
+        val items: MutableList<CatalogManager.CatalogItem>,
+        val seenTitles: HashSet<String> = HashSet(),
         var cursor: Int = 0,
+        var jwPage: Int = 1,
+        var noMorePages: Boolean = false,
         val matched: LinkedHashMap<Int, Pair<CatalogManager.CatalogItem, TmdbMedia>> = LinkedHashMap()
     )
 
     private val sessions = HashMap<String, Session>()
 
-    /** True while more titles remain to be matched (for the See-All scroll trigger). */
+    /**
+     * True while more titles remain to be matched OR more JustWatch pages can
+     * still be fetched (the See-All scroll trigger keeps the catalog filling).
+     */
     fun hasMore(providerId: String): Boolean = synchronized(sessions) {
         val s = sessions[providerId] ?: return@synchronized false
-        s.cursor < s.items.size
+        s.cursor < s.items.size || !s.noMorePages
     }
 
     /**
@@ -140,9 +149,12 @@ object ProviderCatalogManager {
             titles = fetched
         }
 
+        // Interleave movies and shows so EVERY page of titles carries both —
+        // otherwise the first page is all movies and the Series row stays empty.
         val session = Session(
             provider = provider,
-            items = titles.map { toCatalogItem(provider, it) }
+            items = interleaveByType(titles).map { toCatalogItem(provider, it) }.toMutableList(),
+            seenTitles = titles.map { it.title.trim().lowercase() }.toHashSet()
         )
         synchronized(sessions) { sessions[provider.id] = session }
         matchPage(appContext, provider, session, onRows)
@@ -156,10 +168,70 @@ object ProviderCatalogManager {
     ): List<CatalogManager.CatalogRow> = withContext(Dispatchers.IO) {
         val session = synchronized(sessions) { sessions[provider.id] }
             ?: return@withContext emptyList()
+
+        // Current titles exhausted → pull the NEXT JustWatch page (movies and
+        // tv-shows subpages honour `?page=N`) and append fresh titles.
+        if (session.cursor >= session.items.size && !session.noMorePages) {
+            fetchAndAppendPage(session)
+        }
         if (session.cursor >= session.items.size) {
             return@withContext buildRows(provider, session)
         }
         matchPage(context.applicationContext, provider, session, onRows)
+    }
+
+    /**
+     * Fetches JustWatch subpage `?page=N+1` for both movies and tv-shows,
+     * drops titles already seen (pages overlap a little), interleaves the
+     * fresh movies/shows and appends them to the session. Marks the session
+     * finished when a page yields nothing new or the safety cap is reached.
+     */
+    private suspend fun fetchAndAppendPage(session: Session) {
+        val slug = session.provider.jwSlug
+        if (slug.isNullOrBlank() || session.jwPage >= MAX_JW_PAGES) {
+            session.noMorePages = true
+            return
+        }
+        val next = session.jwPage + 1
+        val (moviesHtml, showsHtml) = coroutineScope {
+            val moviesD = async { fetchHtml(JW_BASE + slug + "/movies?page=$next") }
+            val showsD = async { fetchHtml(JW_BASE + slug + "/tv-shows?page=$next") }
+            moviesD.await() to showsD.await()
+        }
+
+        val fetched = mutableListOf<JustWatchProviderParser.JwTitle>()
+        fetched += runCatching { JustWatchProviderParser.parseTitles(moviesHtml) }
+            .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
+        fetched += runCatching { JustWatchProviderParser.parseTitles(showsHtml) }
+            .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
+
+        val fresh = fetched.filter { session.seenTitles.add(it.title.trim().lowercase()) }
+        if (fresh.isEmpty()) {
+            session.noMorePages = true
+            return
+        }
+        session.jwPage = next
+
+        val interleaved = interleaveByType(fresh)
+        synchronized(session) {
+            session.items.addAll(interleaved.map { toCatalogItem(session.provider, it) })
+        }
+    }
+
+    /** Movies and shows alternated, so any slice of the list carries both. */
+    private fun interleaveByType(
+        titles: List<JustWatchProviderParser.JwTitle>
+    ): List<JustWatchProviderParser.JwTitle> {
+        val movies = titles.filter { !it.isShow }
+        val shows = titles.filter { it.isShow }
+        val out = ArrayList<JustWatchProviderParser.JwTitle>(titles.size)
+        var i = 0
+        var j = 0
+        while (i < movies.size || j < shows.size) {
+            if (i < movies.size) out.add(movies[i++])
+            if (j < shows.size) out.add(shows[j++])
+        }
+        return out
     }
 
     private suspend fun matchPage(
@@ -173,7 +245,7 @@ object ProviderCatalogManager {
         // Advance the cursor first: a failed/interrupted page is not retried
         // within this session, which keeps concurrent callers from duplicating.
         session.cursor = to
-        val page = session.items.subList(from, to)
+        val page = session.items.subList(from, to).toList()
 
         TmdbCatalogMatcher.matchItemsStreaming(
             context = context,
