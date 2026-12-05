@@ -2,8 +2,10 @@ package com.streambd.iptv.ui.screens.providers
 
 import android.graphics.BitmapFactory
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -35,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -46,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -242,6 +248,8 @@ fun ProviderCatalogScreen(
     val loading by viewModel.providerLoading.collectAsState()
     val loadingMore by viewModel.providerLoadingMore.collectAsState()
     val hasMore by viewModel.providerHasMore.collectAsState()
+    val pageRevision by viewModel.providerPageRevision.collectAsState()
+    val pageError by viewModel.providerPageError.collectAsState()
 
     if (provider == null) {
         LaunchedEffect(Unit) { navController.popBackStack() }
@@ -263,6 +271,11 @@ fun ProviderCatalogScreen(
     }
     LaunchedEffect(latestRow) { if (latestRow != null) heldRow = latestRow }
     val activeRow = if (openRowKey != null) latestRow ?: heldRow else null
+    val closeSeeAll = {
+        openRowKey = null
+        heldRow = null
+    }
+    BackHandler(enabled = openRowKey != null) { closeSeeAll() }
 
     val handleItemClick: (TmdbMedia) -> Unit = { media ->
         viewModel.selectMedia(media)
@@ -278,8 +291,7 @@ fun ProviderCatalogScreen(
             title = activeRow?.title ?: p.name,
             onBack = {
                 if (openRowKey != null) {
-                    openRowKey = null
-                    heldRow = null
+                    closeSeeAll()
                 } else {
                     navController.popBackStack()
                 }
@@ -289,9 +301,12 @@ fun ProviderCatalogScreen(
         when {
             activeRow != null -> ProviderSeeAllGrid(
                 items = activeRow.fullItems.ifEmpty { activeRow.items },
-                loadingMore = loadingMore,
+                isLoading = loading || loadingMore,
                 hasMore = hasMore,
+                pageRevision = pageRevision,
+                pageError = pageError,
                 onScrollNearEnd = { viewModel.loadMoreProviderCatalog(context) },
+                onRetry = { viewModel.loadMoreProviderCatalog(context, retry = true) },
                 onClick = handleItemClick
             )
 
@@ -367,19 +382,41 @@ private fun ProviderShelf(
 @Composable
 private fun ProviderSeeAllGrid(
     items: List<TmdbMedia>,
-    loadingMore: Boolean,
+    isLoading: Boolean,
     hasMore: Boolean,
+    pageRevision: Long,
+    pageError: Boolean,
     onScrollNearEnd: () -> Unit,
+    onRetry: () -> Unit,
     onClick: (TmdbMedia) -> Unit
 ) {
     val gridState = rememberLazyGridState()
+    val currentCount by rememberUpdatedState(items.size)
+    val currentLoading by rememberUpdatedState(isLoading)
+    val currentHasMore by rememberUpdatedState(hasMore)
+    val currentPageError by rememberUpdatedState(pageError)
+    val currentPageRevision by rememberUpdatedState(pageRevision)
+    val requestNext by rememberUpdatedState(onScrollNearEnd)
 
-    // Scroll towards the end → match the next page of titles
-    LaunchedEffect(gridState, items.size) {
-        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-            .collect { last ->
-                if (items.isNotEmpty() && last >= items.size - 5) onScrollNearEnd()
+    // Observe the viewport *and* request completion. A page may add nothing to
+    // this particular genre, or finish while the viewport hasn't moved. In
+    // either case a new revision rechecks the end and continues automatically.
+    LaunchedEffect(gridState) {
+        watchProviderPagination(
+            snapshotFlow {
+                val count = currentCount
+                val lastPoster = gridState.layoutInfo.visibleItemsInfo
+                    .lastOrNull { it.index < count }?.index ?: -1
+                ProviderPaginationSnapshot(
+                    itemCount = count,
+                    lastVisibleIndex = lastPoster,
+                    hasMore = currentHasMore,
+                    isLoading = currentLoading,
+                    hasError = currentPageError,
+                    pageRevision = currentPageRevision
+                )
             }
+        ) { requestNext() }
     }
 
     LazyVerticalGrid(
@@ -404,32 +441,78 @@ private fun ProviderSeeAllGrid(
                 onClick = { onClick(media) }
             )
         }
-        item(key = "grid_footer") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 14.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (loadingMore) {
+        item(key = "grid_footer", span = { GridItemSpan(maxLineSpan) }) {
+            ProviderGridFooter(
+                count = items.size,
+                isLoading = isLoading,
+                hasMore = hasMore,
+                hasError = pageError,
+                onRetry = onRetry
+            )
+        }
+    }
+}
+
+/** A centered, word-free loading indicator; no distracting scroll prompt. */
+@Composable
+private fun ProviderGridFooter(
+    count: Int,
+    isLoading: Boolean,
+    hasMore: Boolean,
+    hasError: Boolean,
+    onRetry: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 8.dp)
+            .height(52.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(PlayzPrimary.copy(alpha = 0.08f))
+                        .border(1.dp, PlayzPrimary.copy(alpha = 0.20f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier
+                            .size(19.dp)
+                            .semantics { contentDescription = "Loading titles" },
                         strokeWidth = 2.dp,
                         color = PlayzPrimary
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Loading more…",
-                        color = PlayzTextSecondary,
-                        fontSize = 12.sp
+                }
+            }
+            hasError -> {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(PlayzPrimary.copy(alpha = 0.10f))
+                        .border(1.dp, PlayzPrimary.copy(alpha = 0.25f), RoundedCornerShape(22.dp))
+                        .clickable(onClick = onRetry)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("↻", color = PlayzPrimary, fontSize = 16.sp)
+                    Text("Try again", color = PlayzTextPrimary, fontSize = 12.sp)
+                }
+            }
+            !hasMore -> {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(6.dp).clip(CircleShape)
+                            .background(PlayzPrimary.copy(alpha = 0.7f))
                     )
-                } else {
-                    Text(
-                        text = if (hasMore) "Keep scrolling for more" else "${items.size} titles",
-                        color = PlayzTextSecondary,
-                        fontSize = 12.sp
-                    )
+                    Text("$count titles", color = PlayzTextSecondary, fontSize = 12.sp)
                 }
             }
         }

@@ -6,8 +6,8 @@ after the reference OTT-aggregator UI (circular brand badges with a cyan
 
 ## User flow
 
-1. **Movies screen** → "Unlimited Entertainment" section at the top
-   (mobile: first item of the LazyColumn; TV: above the hero row).
+1. **Movies screen** → "Unlimited Entertainment" section directly below the
+   hero slider on both mobile and TV.
 2. Tap a provider badge → **ProviderCatalogScreen** (route `provider_catalog`).
 3. The screen shows that provider's catalog in its own category shelves:
    **"X Movies"** and **"X Series"**.
@@ -113,19 +113,26 @@ Nothing else changes — the catalog screen, caching and click path are generic.
 ## Progressive loading + See All (fast first paint)
 
 1. **First paint is TMDB-driven**: `startSession` fetches TMDB discover page 1
-   (movies + shows in parallel) *and* JustWatch page 1 at the same time. TMDB
-   rows render within ~a second (real ids, no matching), then JustWatch titles
-   stream through `TmdbCatalogMatcher` (5 concurrent searches, 60 ms delay,
-   rows emitted after every match).
+   (movies + shows in parallel) *and* JustWatch page 1 at the same time. After
+   these requests finish, real-ID TMDB rows render before the JustWatch titles
+   stream through `TmdbCatalogMatcher` (concurrent search chunks, 60 ms delay,
+   rows emitted after each match).
 2. Shelves (rails) show up to `ROW_CAP = 60` posters + a **"See All"** action.
 3. See All opens a grid backed by `CatalogRow.fullItems` — the **uncapped**
    list — so scrolling never hits a 60-title wall. Near the end,
-   `loadMoreProviderCatalog` → `continueSession` advances **both** sources by
-   one page each (TMDB `page=N+1` for movies and shows; JustWatch
-   `/movies?page=N` + `/tv-shows?page=N`, ~38 fresh titles after dedup, capped
-   at `MAX_JW_PAGES = 25`) and keeps emitting rows until everything is
-   exhausted. A footer shows "Loading more…" / "Keep scrolling for more" /
-   final count.
+   `loadMoreProviderCatalog` → `continueSession` fetches the next TMDB pages
+   for movies and shows. TMDB rows are emitted before supplementary matching,
+   even if JustWatch titles are still queued. Another JustWatch page is fetched
+   when the queue is empty (`/movies?page=N` + `/tv-shows?page=N`, capped at
+   `MAX_JW_PAGES = 25`); TMDB pages are capped at the API's 500-page limit.
+   The grid observes the visible position, loading state, and a page-completion
+   revision. It prefetches near the end and automatically checks again when a
+   page completes, even if it had no matching posters for the open genre. Only
+   one request runs at a time; the initial session finishes before pagination
+   begins. A compact, centered indicator replaces loading and scroll-prompt
+   text; a small title count appears after all sources finish. Failed TMDB
+   pages and interrupted matching batches remain retryable; errors pause
+   auto-retry and offer a Retry button.
 
 Movies and shows are **interleaved** in the JustWatch item list, so every page
 slice carries both types — the Series row appears on the first load, not only

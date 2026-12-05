@@ -90,75 +90,127 @@ class TmdbViewModel : ViewModel() {
     private val _providerHasMore = MutableStateFlow(false)
     val providerHasMore: StateFlow<Boolean> = _providerHasMore.asStateFlow()
 
+    // A completion revision matters even when a page adds no posters to the
+    // currently open category. The grid can then check its position again.
+    private val _providerPageRevision = MutableStateFlow(0L)
+    val providerPageRevision: StateFlow<Long> = _providerPageRevision.asStateFlow()
+
+    private val _providerPageError = MutableStateFlow(false)
+    val providerPageError: StateFlow<Boolean> = _providerPageError.asStateFlow()
+
     private var providerJob: Job? = null
     private var providerMoreJob: Job? = null
 
+    // Ignore late callbacks when the user switches providers, including a
+    // quick re-selection of the same provider while an old job is cancelling.
+    private val providerStateLock = Any()
+    @Volatile private var providerGeneration = 0L
+
     /** Remembers which provider tile was tapped; the catalog screen reads it. */
     fun selectProvider(provider: com.streambd.iptv.data.catalog.ProviderCatalogManager.ProviderDef) {
-        _selectedProvider.value = provider
-        _providerRows.value = emptyList()
-        _providerHasMore.value = false
-        providerMoreJob?.cancel()
-    }
-
-    /**
-     * Opens the provider's catalog progressively: the first page of titles is
-     * matched (5 concurrent TMDB searches) and rows are emitted after every
-     * match, so posters appear within a couple of seconds. Failures leave rows
-     * empty so the screen can offer a retry. Never throws into the UI.
-     */
-    fun loadProviderCatalog(context: Context) {
-        val provider = _selectedProvider.value ?: return
-        if (provider.comingSoon) return
-        if (providerJob?.isActive == true) return
-        if (_providerRows.value.isNotEmpty()) return
-        providerJob = viewModelScope.launch {
-            _providerLoading.value = true
-            runCatching {
-                com.streambd.iptv.data.catalog.ProviderCatalogManager.startSession(
-                    context = context,
-                    provider = provider
-                ) { rows ->
-                    if (rows.isNotEmpty()) {
-                        _providerRows.value = rows
-                        _providerLoading.value = false
-                    }
-                }
-            }.onFailure {
-                // Non-fatal: the screen shows an empty/retry state
-            }
+        synchronized(providerStateLock) {
+            providerGeneration++
+            providerJob?.cancel()
+            providerMoreJob?.cancel()
+            providerJob = null
+            providerMoreJob = null
+            _selectedProvider.value = provider
+            _providerRows.value = emptyList()
             _providerLoading.value = false
-            _providerHasMore.value =
-                com.streambd.iptv.data.catalog.ProviderCatalogManager.hasMore(provider.id)
+            _providerLoadingMore.value = false
+            _providerHasMore.value = false
+            _providerPageError.value = false
+            _providerPageRevision.value = 0L
         }
     }
 
     /**
-     * Matches the NEXT page of titles — called when the user scrolls the
-     * See-All grid towards its end, so the whole provider catalog keeps
-     * filling in as they browse.
+     * Opens a provider catalog and emits its first rows progressively. Loading
+     * remains true until the initial matching job actually finishes: the rows
+     * can already be displayed, but a second page must not race that job.
      */
-    fun loadMoreProviderCatalog(context: Context) {
+    fun loadProviderCatalog(context: Context) {
         val provider = _selectedProvider.value ?: return
         if (provider.comingSoon) return
-        if (providerMoreJob?.isActive == true) return
-        if (_providerRows.value.isEmpty()) return
-        if (!com.streambd.iptv.data.catalog.ProviderCatalogManager.hasMore(provider.id)) return
-        providerMoreJob = viewModelScope.launch {
-            _providerLoadingMore.value = true
-            runCatching {
-                com.streambd.iptv.data.catalog.ProviderCatalogManager.continueSession(
-                    context = context,
+        if (_providerLoading.value || _providerRows.value.isNotEmpty()) return
+        val generation = providerGeneration
+        val appContext = context.applicationContext
+        _providerLoading.value = true
+        _providerPageError.value = false
+        providerJob = viewModelScope.launch {
+            try {
+                com.streambd.iptv.data.catalog.ProviderCatalogManager.startSession(
+                    context = appContext,
                     provider = provider
                 ) { rows ->
-                    if (rows.isNotEmpty()) _providerRows.value = rows
+                    synchronized(providerStateLock) {
+                        if (providerGeneration == generation && rows.isNotEmpty()) {
+                            _providerRows.value = rows
+                        }
+                    }
                 }
-            }.onFailure {
-                // Non-fatal
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Non-fatal: if no rows arrived, the screen offers a retry.
+            } finally {
+                synchronized(providerStateLock) {
+                    if (providerGeneration == generation) {
+                        _providerHasMore.value =
+                            com.streambd.iptv.data.catalog.ProviderCatalogManager.hasMore(provider.id)
+                        _providerPageRevision.value += 1L
+                        _providerLoading.value = false
+                    }
+                }
             }
-            _providerLoadingMore.value = false
-            _providerHasMore.value =
-                com.streambd.iptv.data.catalog.ProviderCatalogManager.hasMore(provider.id)
+        }
+    }
+
+    /**
+     * Fetch one page at a time. Completion always advances the revision, even
+     * for a page containing no titles in the open genre. If an unexpected
+     * error occurs, auto-pagination pauses and the footer offers a retry.
+     */
+    fun loadMoreProviderCatalog(context: Context, retry: Boolean = false) {
+        val provider = _selectedProvider.value ?: return
+        if (provider.comingSoon || _providerLoading.value || _providerLoadingMore.value) return
+        if (_providerRows.value.isEmpty() || !_providerHasMore.value) return
+        if (_providerPageError.value && !retry) return
+        val generation = providerGeneration
+        val appContext = context.applicationContext
+
+        // Reserve the request synchronously, before launching, so repeated
+        // viewport events cannot start duplicate jobs.
+        _providerLoadingMore.value = true
+        _providerPageError.value = false
+        providerMoreJob = viewModelScope.launch {
+            var failed = false
+            try {
+                com.streambd.iptv.data.catalog.ProviderCatalogManager.continueSession(
+                    context = appContext,
+                    provider = provider
+                ) { rows ->
+                    synchronized(providerStateLock) {
+                        if (providerGeneration == generation && rows.isNotEmpty()) {
+                            _providerRows.value = rows
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed = true
+            } finally {
+                synchronized(providerStateLock) {
+                    if (providerGeneration == generation) {
+                        _providerHasMore.value =
+                            com.streambd.iptv.data.catalog.ProviderCatalogManager.hasMore(provider.id)
+                        _providerPageError.value = failed && _providerHasMore.value
+                        _providerPageRevision.value += 1L
+                        _providerLoadingMore.value = false
+                    }
+                }
+            }
         }
     }
 

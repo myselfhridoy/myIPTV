@@ -7,6 +7,7 @@ import com.streambd.iptv.data.api.RetrofitClient
 import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.utils.RemoteConfigManager
 import com.streambd.iptv.utils.await
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -16,6 +17,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -40,9 +42,10 @@ import java.util.concurrent.TimeUnit
  *
  * Loading is progressive:
  *  1. startSession fetches TMDB page 1 (both types) + JustWatch page 1 in
- *     parallel; TMDB rows render immediately, JustWatch matches stream in;
- *  2. [continueSession] (See-All grid scroll) advances BOTH sources by one
- *     page each and keeps emitting rows until everything is exhausted.
+ *     parallel; TMDB rows render first, then JustWatch matches stream in;
+ *  2. [continueSession] advances TMDB on each request and fetches a new
+ *     JustWatch page when its matching queue is empty. TMDB rows are emitted
+ *     before the supplementary matching work finishes.
  */
 object ProviderCatalogManager {
 
@@ -54,8 +57,9 @@ object ProviderCatalogManager {
     private const val ROW_CAP = 60
     private const val PAGE_SIZE = 30
 
-    /** Safety cap on JustWatch subpage pagination per provider. */
+    /** Page limits of the respective catalog sources. */
     private const val MAX_JW_PAGES = 25
+    private const val MAX_TMDB_PAGES = 500
 
     /** Max sticky genre rails per type (movies / series) per provider session. */
     private const val MAX_GENRE_RAILS = 6
@@ -198,19 +202,29 @@ object ProviderCatalogManager {
             Triple(jwD.await(), tmdb.first, tmdb.second)
         }
 
-        if (titles.isEmpty() && tmdbMovies.pairs.isEmpty() && tmdbShows.pairs.isEmpty()) {
+        val initialTitles = titles.orEmpty()
+        if (initialTitles.isEmpty() && tmdbMovies.pairs.isEmpty() && tmdbShows.pairs.isEmpty()) {
             Log.w(TAG, "No titles for ${provider.id} (both sources empty?)")
             return@withContext emptyList()
         }
 
+        // A network failure is not the end of a catalog: keep that source on
+        // page zero so the first paginated request can retry page one.
+        val moviesDone = provider.tmdbId == null ||
+            (!tmdbMovies.failed && (tmdbMovies.pairs.isEmpty() || tmdbMovies.totalPages <= 1))
+        val showsDone = provider.tmdbId == null ||
+            (!tmdbShows.failed && (tmdbShows.pairs.isEmpty() || tmdbShows.totalPages <= 1))
         val session = Session(
             provider = provider,
-            items = interleaveByType(titles).map { toCatalogItem(provider, it) }.toMutableList(),
-            seenTitles = titles.map { it.title.trim().lowercase() }.toHashSet(),
-            tmdbMoviesPage = if (provider.tmdbId != null) 1 else 0,
-            tmdbShowsPage = if (provider.tmdbId != null) 1 else 0,
-            tmdbMoviesDone = tmdbMovies.pairs.isEmpty() || tmdbMovies.totalPages <= 1,
-            tmdbShowsDone = tmdbShows.pairs.isEmpty() || tmdbShows.totalPages <= 1
+            items = interleaveByType(initialTitles).map { toCatalogItem(provider, it) }.toMutableList(),
+            seenTitles = initialTitles.map { it.title.trim().lowercase() }.toHashSet(),
+            jwPage = if (titles == null) 0 else 1,
+            noMoreJw = provider.jwSlug.isNullOrBlank() || (titles != null && titles.isEmpty()),
+            noMoreTmdb = moviesDone && showsDone,
+            tmdbMoviesPage = if (provider.tmdbId != null && !tmdbMovies.failed) 1 else 0,
+            tmdbShowsPage = if (provider.tmdbId != null && !tmdbShows.failed) 1 else 0,
+            tmdbMoviesDone = moviesDone,
+            tmdbShowsDone = showsDone
         )
         // TMDB results are real-id pairs — no matching needed, insert directly.
         insertTmdbPairs(session, tmdbMovies.pairs)
@@ -228,7 +242,7 @@ object ProviderCatalogManager {
         rows
     }
 
-    /** Matches/fetches the NEXT page of both sources (called when the See-All grid scrolls). */
+    /** Fetches the next TMDB page and progresses the supplementary matching queue. */
     suspend fun continueSession(
         context: Context,
         provider: ProviderDef,
@@ -237,8 +251,12 @@ object ProviderCatalogManager {
         val session = synchronized(sessions) { sessions[provider.id] }
             ?: return@withContext emptyList()
 
-        if (session.cursor >= session.items.size && (!session.noMoreJw || !session.noMoreTmdb)) {
-            fetchAndAppendPage(session)
+        // Always advance TMDB first; a pending JustWatch matching queue must
+        // not hold back the next page of real-ID posters. Only fetch another
+        // JustWatch page once its existing queue has been consumed.
+        val needsJwPage = session.cursor >= session.items.size && !session.noMoreJw
+        if (!session.noMoreTmdb || needsJwPage) {
+            fetchAndAppendPage(session, fetchJw = needsJwPage, onRows = onRows)
         }
         if (session.cursor >= session.items.size) {
             // Nothing left to match (e.g. TMDB-only provider): emit what we have.
@@ -254,7 +272,7 @@ object ProviderCatalogManager {
         prefs: SharedPreferences,
         cacheKey: String,
         provider: ProviderDef
-    ): List<JustWatchProviderParser.JwTitle> {
+    ): List<JustWatchProviderParser.JwTitle>? {
         val cached = readCachedTitles(prefs, cacheKey)
         if (cached != null) return cached
         val slug = provider.jwSlug ?: return emptyList()
@@ -263,6 +281,8 @@ object ProviderCatalogManager {
             val showsD = async { fetchHtml(JW_BASE + slug + "/tv-shows") }
             moviesD.await() to showsD.await()
         }
+        // Null means a transport/HTTP failure, not an empty final page.
+        if (moviesHtml == null || showsHtml == null) return null
         val fetched = mutableListOf<JustWatchProviderParser.JwTitle>()
         fetched += runCatching { JustWatchProviderParser.parseTitles(moviesHtml) }
             .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
@@ -273,18 +293,24 @@ object ProviderCatalogManager {
     }
 
     /**
-     * Advances BOTH sources by one page: TMDB discover (movies + tv-shows,
-     * real ids, instant) and the next JustWatch subpage (fresh titles only,
-     * deduped via [Session.seenTitles]). Marks a source exhausted when its
-     * pages run out or a fetch fails.
+     * Advance TMDB on every request, then fetch another JustWatch page only
+     * after the current matching queue is consumed. TMDB posters are emitted
+     * immediately, before the slower supplementary work. A failed fetch keeps
+     * its page number so a retry cannot skip titles.
      */
-    private suspend fun fetchAndAppendPage(session: Session) {
+    private suspend fun fetchAndAppendPage(
+        session: Session,
+        fetchJw: Boolean,
+        onRows: (List<CatalogManager.CatalogRow>) -> Unit
+    ) {
         val provider = session.provider
+        var tmdbAdded = 0
+        var tmdbFailed = false
 
         // ── TMDB discover ──
         if (provider.tmdbId == null) {
             session.noMoreTmdb = true
-        } else {
+        } else if (!session.noMoreTmdb) {
             coroutineScope {
                 val nextMovies = session.tmdbMoviesPage + 1
                 val nextShows = session.tmdbShowsPage + 1
@@ -295,27 +321,42 @@ object ProviderCatalogManager {
 
                 val moviesRes = movieTask?.await()
                 if (moviesRes != null) {
-                    insertTmdbPairs(session, moviesRes.pairs)
-                    session.tmdbMoviesPage = nextMovies
-                    if (moviesRes.pairs.isEmpty() || nextMovies >= moviesRes.totalPages) session.tmdbMoviesDone = true
-                } else {
-                    session.tmdbMoviesDone = true
+                    if (moviesRes.failed) {
+                        tmdbFailed = true
+                    } else {
+                        tmdbAdded += insertTmdbPairs(session, moviesRes.pairs)
+                        session.tmdbMoviesPage = nextMovies
+                        if (moviesRes.pairs.isEmpty() || nextMovies >= minOf(moviesRes.totalPages, MAX_TMDB_PAGES)) {
+                            session.tmdbMoviesDone = true
+                        }
+                    }
                 }
 
                 val showsRes = showTask?.await()
                 if (showsRes != null) {
-                    insertTmdbPairs(session, showsRes.pairs)
-                    session.tmdbShowsPage = nextShows
-                    if (showsRes.pairs.isEmpty() || nextShows >= showsRes.totalPages) session.tmdbShowsDone = true
-                } else {
-                    session.tmdbShowsDone = true
+                    if (showsRes.failed) {
+                        tmdbFailed = true
+                    } else {
+                        tmdbAdded += insertTmdbPairs(session, showsRes.pairs)
+                        session.tmdbShowsPage = nextShows
+                        if (showsRes.pairs.isEmpty() || nextShows >= minOf(showsRes.totalPages, MAX_TMDB_PAGES)) {
+                            session.tmdbShowsDone = true
+                        }
+                    }
                 }
-
                 session.noMoreTmdb = session.tmdbMoviesDone && session.tmdbShowsDone
             }
         }
 
-        // ── JustWatch subpages ──
+        if (tmdbAdded > 0) {
+            val rows = synchronized(session) { buildRows(provider, session) }
+            if (rows.isNotEmpty()) onRows(rows)
+        }
+        // Do not silently mark a timed-out page as the end of the catalog.
+        if (tmdbFailed) throw IOException("TMDB provider page could not be loaded")
+        if (!fetchJw || session.noMoreJw) return
+
+        // ── JustWatch subpages (supplementary metadata) ──
         val slug = provider.jwSlug
         if (slug.isNullOrBlank() || session.jwPage >= MAX_JW_PAGES) {
             session.noMoreJw = true
@@ -327,20 +368,26 @@ object ProviderCatalogManager {
             val showsD = async { fetchHtml(JW_BASE + slug + "/tv-shows?page=$next") }
             moviesD.await() to showsD.await()
         }
+        if (moviesHtml == null || showsHtml == null) {
+            // Keep the failed JW page available for retry. While the primary
+            // TMDB catalog still has pages, let the user keep browsing them.
+            if (session.noMoreTmdb) throw IOException("Provider metadata page could not be loaded")
+            return
+        }
         val fetched = mutableListOf<JustWatchProviderParser.JwTitle>()
         fetched += runCatching { JustWatchProviderParser.parseTitles(moviesHtml) }
             .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
         fetched += runCatching { JustWatchProviderParser.parseTitles(showsHtml) }
             .getOrElse { emptyList<JustWatchProviderParser.JwTitle>() }
 
-        val fresh = fetched.filter { session.seenTitles.add(it.title.trim().lowercase()) }
-        if (fresh.isEmpty()) {
-            session.noMoreJw = true
-            return
-        }
         session.jwPage = next
-        synchronized(session) {
-            session.items.addAll(interleaveByType(fresh).map { toCatalogItem(provider, it) })
+        if (fetched.isEmpty() || next >= MAX_JW_PAGES) session.noMoreJw = true
+        // An all-duplicate page is not necessarily the last one.
+        val fresh = fetched.filter { session.seenTitles.add(it.title.trim().lowercase()) }
+        if (fresh.isNotEmpty()) {
+            synchronized(session) {
+                session.items.addAll(interleaveByType(fresh).map { toCatalogItem(provider, it) })
+            }
         }
     }
 
@@ -348,7 +395,8 @@ object ProviderCatalogManager {
 
     private data class TmdbPageResult(
         val pairs: List<Pair<CatalogManager.CatalogItem, TmdbMedia>>,
-        val totalPages: Int
+        val totalPages: Int,
+        val failed: Boolean = false
     )
 
     private suspend fun fetchTmdbPage(
@@ -366,9 +414,11 @@ object ProviderCatalogManager {
                 api.discoverMoviesByProvider(apiKey, tmdbId, provider.tmdbRegion, page = page)
             }
             TmdbPageResult(resp.results.map { toTmdbPair(provider, it, isShow) }, resp.total_pages)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "TMDB discover failed (${provider.id} ${if (isShow) "tv" else "movie"} p$page): ${e.message}")
-            TmdbPageResult(emptyList(), 0)
+            TmdbPageResult(emptyList(), 0, failed = true)
         }
     }
 
@@ -434,25 +484,32 @@ object ProviderCatalogManager {
     ): List<CatalogManager.CatalogRow> {
         val from = session.cursor
         val to = minOf(from + PAGE_SIZE, session.items.size)
-        // Advance the cursor first: a failed/interrupted page is not retried
-        // within this session, which keeps concurrent callers from duplicating.
+        // Reserve this batch before matching; restore the cursor on failure
+        // so Retry never silently skips a partially processed batch.
         session.cursor = to
         val page = session.items.subList(from, to).toList()
 
-        TmdbCatalogMatcher.matchItemsStreaming(
-            context = context,
-            items = page,
-            onMatched = { pair ->
-                synchronized(session) {
-                    session.matched.putIfAbsent(pair.second.id, pair)
-                }
-                val rows = synchronized(session) { buildRows(provider, session) }
-                onRows(rows)
-            },
-            maxSearches = PAGE_SIZE + 10,
-            concurrency = 5,
-            delayMs = 60L
-        )
+        try {
+            TmdbCatalogMatcher.matchItemsStreaming(
+                context = context,
+                items = page,
+                onMatched = { pair ->
+                    synchronized(session) {
+                        session.matched.putIfAbsent(pair.second.id, pair)
+                    }
+                    val rows = synchronized(session) { buildRows(provider, session) }
+                    onRows(rows)
+                },
+                maxSearches = PAGE_SIZE + 10,
+                concurrency = 5,
+                delayMs = 60L
+            )
+        } catch (e: Exception) {
+            // A failed or cancelled match batch must be retryable. Any partial
+            // results were deduplicated in matched and are safe to see again.
+            session.cursor = from
+            throw e
+        }
 
         val rows = synchronized(session) { buildRows(provider, session) }
         onRows(rows)
@@ -641,6 +698,7 @@ object ProviderCatalogManager {
             }
         }
     }.getOrElse {
+        if (it is CancellationException) throw it
         Log.w(TAG, "Provider fetch failed ($url): ${it.message}")
         null
     }
