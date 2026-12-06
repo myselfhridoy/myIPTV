@@ -17,8 +17,27 @@ internal object DebugPlaybackTrace {
     private const val TAG = "StreamBDTrace"
     private val sniffCounter = AtomicInteger(0)
     private val verifyCounter = AtomicInteger(0)
+    private val navigationCounter = AtomicInteger(0)
+    private val vodScreenCounter = AtomicInteger(0)
+    private val vodWebBranchCounter = AtomicInteger(0)
+    private val vodStreamKeyCounter = AtomicInteger(0)
 
     enum class Event {
+        NAV_OBSERVER_ENTER,
+        NAV_OBSERVER_LEAVE,
+        NAV_DESTINATION,
+        VOD_SCREEN_ENTER,
+        VOD_SCREEN_LEAVE,
+        VOD_SELECTION,
+        VOD_CONFIGURATION,
+        VOD_WEB_BRANCH_ENTER,
+        VOD_WEB_BRANCH_LEAVE,
+        VOD_KEYS_ENTER,
+        VOD_KEYS_LEAVE,
+        VOD_RESOLVE_CONTEXT,
+        VOD_BACK_HANDLER,
+        VOD_EXIT_REQUESTED,
+        VOD_FINISH_EXIT,
         VOD_RESOLVE_BEGIN,
         VOD_TOKEN_RESULT,
         VOD_RESOLVE_NO_RESULT,
@@ -64,6 +83,12 @@ internal object DebugPlaybackTrace {
     }
 
     fun newVerificationId(): Int = if (BuildConfig.DEBUG) verifyCounter.incrementAndGet() else 0
+
+    // Process-local serials, not hashes of stream, route or user data.
+    fun newNavigationId(): Int = if (BuildConfig.DEBUG) navigationCounter.incrementAndGet() else 0
+    fun newVodScreenId(): Int = if (BuildConfig.DEBUG) vodScreenCounter.incrementAndGet() else 0
+    fun newVodWebBranchId(): Int = if (BuildConfig.DEBUG) vodWebBranchCounter.incrementAndGet() else 0
+    fun newVodStreamKeyId(): Int = if (BuildConfig.DEBUG) vodStreamKeyCounter.incrementAndGet() else 0
 
     fun beginSniffer(scopedWebSession: Boolean): Int {
         if (!BuildConfig.DEBUG || !scopedWebSession) return 0

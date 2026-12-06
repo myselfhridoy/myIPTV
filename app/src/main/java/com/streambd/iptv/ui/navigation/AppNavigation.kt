@@ -24,6 +24,8 @@ import com.streambd.iptv.ui.screens.vod.SourceSelectionScreen
 import com.streambd.iptv.ui.screens.vod.VodPlayerScreen
 import com.streambd.iptv.ui.screens.playlists.PlaylistsScreen
 import com.streambd.iptv.ui.screens.playlists.PlaylistChannelsScreen
+import com.streambd.iptv.BuildConfig
+import com.streambd.iptv.utils.DebugPlaybackTrace as Trace
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.ui.viewmodels.PlaylistViewModel
@@ -148,10 +150,21 @@ fun AppNavigation(
     }
 
     // ── Safety net: stop playback when leaving player route ──
+    val traceNavigationId = if (BuildConfig.DEBUG) remember(navController) { Trace.newNavigationId() } else 0
     DisposableEffect(navController) {
+        if (BuildConfig.DEBUG) Trace.emit(Trace.Event.NAV_OBSERVER_ENTER, traceNavigationId)
         val playerRoutes = setOf(Routes.LIVE_PLAYER, Routes.VOD_PLAYER)
         val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
             val arriving = destination.route
+            if (BuildConfig.DEBUG) {
+                // Only the coarse category is recorded; never a route or argument.
+                val category = when (arriving) {
+                    Routes.VOD_PLAYER -> 1
+                    null -> -1
+                    else -> 0
+                }
+                Trace.emit(Trace.Event.NAV_DESTINATION, traceNavigationId, a = category)
+            }
             if (arriving != null && arriving !in playerRoutes) {
                 if (globalExoPlayer.isPlaying || globalExoPlayer.playbackState != Player.STATE_IDLE) {
                     globalExoPlayer.stop()
@@ -160,7 +173,10 @@ fun AppNavigation(
             }
         }
         navController.addOnDestinationChangedListener(listener)
-        onDispose { navController.removeOnDestinationChangedListener(listener) }
+        onDispose {
+            navController.removeOnDestinationChangedListener(listener)
+            if (BuildConfig.DEBUG) Trace.emit(Trace.Event.NAV_OBSERVER_LEAVE, traceNavigationId)
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {

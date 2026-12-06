@@ -91,6 +91,32 @@ fun VodPlayerScreen(
     val selectedMedia by tmdbViewModel.selectedMedia.collectAsState()
     val availableStreams by mainViewModel.availableStreams.collectAsState()
 
+    // The root marker sits before the null-stream early return. This makes
+    // a missing stream distinguishable from leaving the entire screen.
+    val traceScreenId = if (BuildConfig.DEBUG) remember { Trace.newVodScreenId() } else 0
+    if (BuildConfig.DEBUG) {
+        DisposableEffect(Unit) {
+            Trace.emit(Trace.Event.VOD_SCREEN_ENTER, traceScreenId)
+            onDispose { Trace.emit(Trace.Event.VOD_SCREEN_LEAVE, traceScreenId) }
+        }
+        val selection = selectedStream
+        DisposableEffect(selection) {
+            // 0 = no selected stream, 1 = present. No stream content is logged.
+            Trace.emit(Trace.Event.VOD_SELECTION, traceScreenId, a = if (selection == null) 0 else 1)
+            onDispose { }
+        }
+        val observedConfig = LocalConfiguration.current
+        DisposableEffect(observedConfig) {
+            val orientation = when (observedConfig.orientation) {
+                Configuration.ORIENTATION_PORTRAIT -> 1
+                Configuration.ORIENTATION_LANDSCAPE -> 2
+                else -> 0
+            }
+            Trace.emit(Trace.Event.VOD_CONFIGURATION, traceScreenId, a = orientation)
+            onDispose { }
+        }
+    }
+
     if (selectedStream == null) {
         Box(
             modifier = Modifier.fillMaxSize().background(Color.Black),
@@ -162,6 +188,38 @@ fun VodPlayerScreen(
     var showVerification by remember(stream) { mutableStateOf(false) }
     var resolutionEnabled by remember(stream) { mutableStateOf(true) }
     var verificationPaused by remember(stream) { mutableStateOf(false) }
+
+    // Separate markers for the protected-web branch and LaunchedEffect
+    // keys. Serial IDs cannot be used to recover a URL or stream identity.
+    val traceWebBranchId = if (BuildConfig.DEBUG && verificationTarget != null) {
+        remember { Trace.newVodWebBranchId() }
+    } else 0
+    val traceStreamKeyId = if (BuildConfig.DEBUG && verificationTarget != null) {
+        remember(stream) { Trace.newVodStreamKeyId() }
+    } else 0
+    if (BuildConfig.DEBUG && verificationTarget != null) {
+        DisposableEffect(Unit) {
+            Trace.emit(Trace.Event.VOD_WEB_BRANCH_ENTER, traceWebBranchId, a = traceScreenId)
+            onDispose {
+                Trace.emit(Trace.Event.VOD_WEB_BRANCH_LEAVE, traceWebBranchId, a = traceScreenId)
+            }
+        }
+        val traceRetry = retryToken
+        val traceEnabled = resolutionEnabled
+        val traceStreamKey = traceStreamKeyId
+        DisposableEffect(stream, traceRetry, traceEnabled) {
+            Trace.emit(
+                Trace.Event.VOD_KEYS_ENTER, traceWebBranchId,
+                a = traceRetry, b = if (traceEnabled) 1 else 0, c = traceStreamKey
+            )
+            onDispose {
+                Trace.emit(
+                    Trace.Event.VOD_KEYS_LEAVE, traceWebBranchId,
+                    a = traceRetry, b = if (traceEnabled) 1 else 0, c = traceStreamKey
+                )
+            }
+        }
+    }
 
     val retryPlayback: () -> Unit = {
         if (verificationTarget != null) Trace.emit(Trace.Event.VOD_RETRY, retryToken)
@@ -271,7 +329,15 @@ fun VodPlayerScreen(
         val parsedSource = com.streambd.iptv.utils.M3UParser.parseUrlHeaders(stream.url)
         val currentTokenUrl = parsedSource.custom["tokenurl"] ?: stream.tokenUrl
         val usesWebSession = WebVerificationSupport.isWebViewToken(currentTokenUrl)
-        if (usesWebSession) Trace.emit(Trace.Event.VOD_RESOLVE_BEGIN, attemptToken)
+        if (usesWebSession) {
+            Trace.emit(Trace.Event.VOD_RESOLVE_BEGIN, attemptToken)
+            if (BuildConfig.DEBUG && traceWebBranchId != 0) {
+                Trace.emit(
+                    Trace.Event.VOD_RESOLVE_CONTEXT, traceWebBranchId,
+                    a = traceScreenId, b = attemptToken, c = traceStreamKeyId
+                )
+            }
+        }
         // 0=headers, 1=token resolver, 2=source setup, 3=create source, 4=prepare.
         var traceStage = 0
         isResolving = true
@@ -638,7 +704,14 @@ fun VodPlayerScreen(
             exoPlayer.playWhenReady = true
             if (usesWebSession) Trace.emit(Trace.Event.VOD_PREPARE_RETURNED, attemptToken)
         } catch (e: kotlinx.coroutines.CancellationException) {
-            if (usesWebSession) Trace.emit(Trace.Event.VOD_RESOLVE_CANCELLED, attemptToken, a = traceStage)
+            if (usesWebSession) {
+                // No exception text or stack: b only identifies the public
+                // timeout subclass, not the source of other cancellations.
+                Trace.emit(
+                    Trace.Event.VOD_RESOLVE_CANCELLED, attemptToken, a = traceStage,
+                    b = if (e is kotlinx.coroutines.TimeoutCancellationException) 1 else 0
+                )
+            }
             throw e
         } catch (e: Exception) {
             if (!resolutionEnabled || retryToken != attemptToken) {
@@ -793,6 +866,7 @@ fun VodPlayerScreen(
     }
 
     val finishExit: () -> Unit = {
+        if (BuildConfig.DEBUG && verificationTarget != null) Trace.emit(Trace.Event.VOD_FINISH_EXIT, traceScreenId)
         val teardown: () -> Unit = {
             try { exoPlayer.stop() } catch (_: Exception) {}
             try { exoPlayer.clearMediaItems() } catch (_: Exception) {}
@@ -807,9 +881,18 @@ fun VodPlayerScreen(
         }
     }
 
-    val requestExit: () -> Unit = { if (!exitRequested) exitRequested = true }
+    val requestExit: () -> Unit = {
+        if (!exitRequested) {
+            if (BuildConfig.DEBUG && verificationTarget != null) Trace.emit(Trace.Event.VOD_EXIT_REQUESTED, traceScreenId)
+            exitRequested = true
+        }
+    }
 
     BackHandler {
+        if (BuildConfig.DEBUG && verificationTarget != null) {
+            val handling = if (isLocked) 1 else if (flexible && isLandscapeNow) 2 else 3
+            Trace.emit(Trace.Event.VOD_BACK_HANDLER, traceScreenId, a = handling)
+        }
         if (isLocked) showOverlay = true
         else if (flexible && isLandscapeNow) orientationController.setFullscreen(false)
         else requestExit()
