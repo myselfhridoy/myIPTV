@@ -4,13 +4,19 @@ import com.streambd.iptv.data.api.RetrofitClient
 import com.streambd.iptv.data.models.Channel
 import com.streambd.iptv.data.models.LiveCategory
 import com.streambd.iptv.utils.M3UParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.net.URL
+import java.io.IOException
 
 class LiveRepository {
 
-    suspend fun getLiveCategories(context: android.content.Context? = null): List<LiveCategory> = withContext(Dispatchers.IO) {
+    /** Legacy callers still receive an empty list on failure. UI callers can
+     * opt in to exceptions so an error is not confused with a valid empty list. */
+    suspend fun getLiveCategories(
+        context: android.content.Context? = null,
+        failOnError: Boolean = false
+    ): List<LiveCategory> = withContext(Dispatchers.IO) {
         try {
             val url = com.streambd.iptv.utils.RemoteConfigManager.getIptvPlaylistUrl()
             val response = RetrofitClient.apiService.getLiveCategories(url)
@@ -25,16 +31,23 @@ class LiveRepository {
                 }
             }
             emptyList()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
             try {
                 com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(e)
             } catch (ce: Exception) {}
+            if (failOnError) throw e
             emptyList()
         }
     }
 
-    suspend fun getChannelsForCategory(context: android.content.Context, categoryUrl: String): List<Channel> = withContext(Dispatchers.IO) {
+    suspend fun getChannelsForCategory(
+        context: android.content.Context,
+        categoryUrl: String,
+        failOnError: Boolean = false
+    ): List<Channel> = withContext(Dispatchers.IO) {
         try {
             // Optional per-playlist headers / local file, stored as  url|Name=Value&…
             // (see PlaylistSpec). From here on `categoryUrl` is the PLAIN address.
@@ -43,7 +56,7 @@ class LiveRepository {
             val uri = android.net.Uri.parse(categoryUrl)
             val portalType = uri.getQueryParameter("portal") ?: uri.getQueryParameter("type")
             if (portalType?.equals("oxoo", ignoreCase = true) == true) {
-                return@withContext com.streambd.iptv.utils.OxooPortalHandler.fetchChannels(categoryUrl)
+                return@withContext com.streambd.iptv.utils.OxooPortalHandler.fetchChannels(categoryUrl, failOnError = failOnError)
             }
 
             if (com.streambd.iptv.utils.YouTubeExtractor.isYouTubePlaylistUrl(categoryUrl)) {
@@ -51,7 +64,7 @@ class LiveRepository {
             }
 
             if (categoryUrl.startsWith("myiptv://proxy")) {
-                val targetUrl = uri.getQueryParameter("url") ?: return@withContext emptyList()
+                val targetUrl = uri.getQueryParameter("url") ?: throw IOException("Missing playlist URL")
                 val arrayPath = uri.getQueryParameter("array_path") ?: ""
                 val streamField = uri.getQueryParameter("stream_field") ?: "stream_name"
                 val titleField = uri.getQueryParameter("title_field") ?: "title"
@@ -76,11 +89,10 @@ class LiveRepository {
                 }
                 
                 val request = requestBuilder.build()
-                val response = client.newCall(request).execute()
-                
-                if (!response.isSuccessful) return@withContext emptyList()
-                
-                val body = response.body?.string() ?: return@withContext emptyList()
+                val body = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("Playlist request failed (HTTP ${response.code})")
+                    response.body?.string() ?: throw IOException("Playlist response had no body")
+                }
                 
                 var rootElement: Any? = null
                 if (body.trim().startsWith("[")) {
@@ -94,7 +106,7 @@ class LiveRepository {
                     }
                 }
                 
-                if (rootElement == null) return@withContext emptyList()
+                if (rootElement == null) throw IOException("Invalid playlist response")
                 
                 val channelList = mutableListOf<Channel>()
                 extractChannelsRecursively(rootElement, "", streamField, titleField, logoField, categoryField, prefix, suffix, channelList)
@@ -109,24 +121,26 @@ class LiveRepository {
                 m3uContent = context.contentResolver
                     .openInputStream(android.net.Uri.parse(categoryUrl))
                     ?.bufferedReader()?.use { it.readText() }
-                    ?: return@withContext emptyList()
+                    ?: throw IOException("Cannot open playlist file")
             } else {
                 val client = com.streambd.iptv.utils.UnsafeOkHttpClient.getUnsafeOkHttpClient()
                 val reqBuilder = okhttp3.Request.Builder().url(categoryUrl)
                 // header() (not addHeader) so a custom User-Agent REPLACES the default one.
                 spec.headers.forEach { (name, value) -> reqBuilder.header(name, value) }
-                val response = client.newCall(reqBuilder.build()).execute()
-                if (!response.isSuccessful) return@withContext emptyList()
-                m3uContent = response.body?.string() ?: return@withContext emptyList()
+                m3uContent = client.newCall(reqBuilder.build()).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("Playlist request failed (HTTP ${response.code})")
+                    response.body?.string() ?: throw IOException("Playlist response had no body")
+                }
             }
             
             // If the URL ends with .js OR the content explicitly starts with '// JS PLAYLIST'
-            if (categoryUrl.endsWith(".js", ignoreCase = true) || m3uContent.trim().startsWith("// JS PLAYLIST", ignoreCase = true) || m3uContent.contains("generatePlaylist()", ignoreCase = true)) {
-                val jsResult = com.streambd.iptv.utils.QuickJsPlaylistParser.executeJsPlaylist(context, m3uContent)
-                if (jsResult !is com.streambd.iptv.utils.JsPlaylistResult.Success) {
-                    return@withContext emptyList()
+            if (categoryUrl.endsWith(".js", ignoreCase = true) || m3uContent.trim().startsWith("// JS PLAYLIST", ignoreCase = true) || m3uContent.contains("generatePlaylist", ignoreCase = true)) {
+                val jsResult = com.streambd.iptv.utils.QuickJsPlaylistParser.executeJsPlaylist(context, m3uContent, namespace = categoryUrl)
+                when (jsResult) {
+                    is com.streambd.iptv.utils.JsPlaylistResult.Success -> m3uContent = jsResult.m3u
+                    is com.streambd.iptv.utils.JsPlaylistResult.Error -> throw IOException("Playlist script failed", jsResult.exception)
+                    is com.streambd.iptv.utils.JsPlaylistResult.Empty -> return@withContext emptyList()
                 }
-                m3uContent = jsResult.m3u
             }
             
             // Decrypt manually since we are not using Retrofit here
@@ -146,11 +160,14 @@ class LiveRepository {
                 )
             }
             channels
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
             try {
                 com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(e)
             } catch (ce: Exception) {}
+            if (failOnError) throw e
             emptyList()
         }
     }

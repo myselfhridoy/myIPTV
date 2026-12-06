@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -100,9 +102,42 @@ fun ChannelCardSkeleton(modifier: Modifier = Modifier) {
 @Composable
 fun PosterCardSkeleton(modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f), RoundedCornerShape(20.dp))
+        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f), RoundedCornerShape(10.dp))
         Spacer(Modifier.height(8.dp))
         ShimmerBox(Modifier.fillMaxWidth(0.75f).height(12.dp), RoundedCornerShape(6.dp))
+    }
+}
+
+/** A non-blocking error for refreshes that preserve previously loaded content. */
+@Composable
+fun InlineRetryNotice(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(scheme.errorContainer)
+            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = message,
+            color = scheme.onErrorContainer,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        AppButton(
+            text = "Retry",
+            onClick = onRetry,
+            style = AppButtonStyle.Primary,
+            size = AppButtonSize.Compact
+        )
     }
 }
 

@@ -2,11 +2,13 @@ package com.streambd.iptv.utils
 
 import android.net.Uri
 import com.streambd.iptv.data.models.Channel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 object OxooPortalHandler {
@@ -22,7 +24,9 @@ object OxooPortalHandler {
      * Parses the portal URL with dual header strategy and fetches all channels grouped by category.
      * Example input URL: https://otapp.store/rest-api/v130?portal=oxoo&key=ottbangla@android&token=Basic YWRtaW46MTIzNA==
      */
-    suspend fun fetchChannels(portalUrl: String): List<Channel> = withContext(Dispatchers.IO) {
+    // Legacy callers retain the empty-list fallback. Browse screens can opt in
+    // to errors so a failed portal refresh does not replace a valid cache.
+    suspend fun fetchChannels(portalUrl: String, failOnError: Boolean = false): List<Channel> = withContext(Dispatchers.IO) {
         val channelsList = mutableListOf<Channel>()
         try {
             val uri = Uri.parse(portalUrl)
@@ -45,18 +49,10 @@ object OxooPortalHandler {
             headers.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
             val request = requestBuilder.build()
 
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                // Log WHY the portal refused — silent emptyList() made failures
-                // undiagnosable (wrong/expired key, IP block, bad auth, …).
-                android.util.Log.e(TAG, "Channel list request failed: HTTP ${response.code} — $targetUrl")
-                return@withContext emptyList()
-            }
-
-            val body = response.body?.string()
-            if (body.isNullOrBlank()) {
-                android.util.Log.e(TAG, "Empty response body from $targetUrl")
-                return@withContext emptyList()
+            val body = client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("Channel list request failed (HTTP ${response.code})")
+                response.body?.string()?.takeIf { it.isNotBlank() }
+                    ?: throw IOException("Channel list response was empty")
             }
 
             // Some portals prepend a BOM or PHP warnings/notices before the JSON.
@@ -66,18 +62,14 @@ object OxooPortalHandler {
                 trimmedBody
             } else {
                 val jsonStartIndex = body.indexOf('[')
-                if (jsonStartIndex == -1) {
-                    android.util.Log.e(TAG, "No JSON array in response: ${body.take(200)}")
-                    return@withContext emptyList()
-                }
+                if (jsonStartIndex == -1) throw IOException("Channel list is not a JSON array")
                 body.substring(jsonStartIndex).trim()
             }
 
             val categoriesArray = try {
                 JSONArray(jsonBody)
             } catch (je: Exception) {
-                android.util.Log.e(TAG, "Malformed JSON (${je.message}): ${jsonBody.take(200)}")
-                return@withContext emptyList()
+                throw IOException("Malformed channel list JSON", je)
             }
             for (i in 0 until categoriesArray.length()) {
                 val categoryObj = categoriesArray.optJSONObject(i) ?: continue
@@ -116,10 +108,12 @@ object OxooPortalHandler {
                 }
             }
             android.util.Log.i(TAG, "Parsed ${channelsList.size} channels from ${uri.authority}")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            // Visible in logcat (tag: OxooPortal) instead of a silent empty list
-            android.util.Log.e(TAG, "fetchChannels failed for $portalUrl", e)
-            e.printStackTrace()
+            // Do not include the raw portal URL: its query may contain credentials.
+            android.util.Log.e(TAG, "fetchChannels failed", e)
+            if (failOnError) throw e
         }
         return@withContext channelsList
     }

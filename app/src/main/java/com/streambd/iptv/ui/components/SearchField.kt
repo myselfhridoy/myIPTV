@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -212,7 +213,8 @@ fun SearchableTopBar(
     navigationDescription: String = "",
     onNavigationClick: (() -> Unit)? = null,
     keepNavigationWhileSearching: Boolean = false,
-    onSearchFieldFocusChanged: ((Boolean) -> Unit)? = null
+    onSearchFieldFocusChanged: ((Boolean) -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null
 ) {
     val d = AppTheme.dimens
     // Focus target after the search field closes, so the remote never ends up
@@ -288,6 +290,17 @@ fun SearchableTopBar(
                     .weight(1f)
                     .semantics { heading() }
             )
+            if (onRefresh != null) {
+                M3TonalIconButton(
+                    icon = Icons.Default.Refresh,
+                    contentDescription = "Refresh",
+                    onClick = onRefresh,
+                    size = 40.dp,
+                    iconSize = 22.dp,
+                    containerColor = Color.Transparent,
+                    contentColor = Color.White
+                )
+            }
             M3TonalIconButton(
                 icon = Icons.Default.Search,
                 contentDescription = "Search",

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
+import com.streambd.iptv.data.catalog.ProviderCatalogManager.ProviderDef
 import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.M3TonalIconButton
@@ -78,6 +81,8 @@ import com.streambd.iptv.ui.components.AppSearchField
 import com.streambd.iptv.ui.components.AppTopBar
 import com.streambd.iptv.ui.components.CategoryChip
 import com.streambd.iptv.ui.components.EmptyState
+import com.streambd.iptv.ui.components.ErrorState
+import com.streambd.iptv.ui.components.InlineRetryNotice
 import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.PosterCard
@@ -89,7 +94,6 @@ import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.screens.providers.ProviderHubSection
 import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
-import com.streambd.iptv.ui.theme.PlayzBgBottom
 import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzPrimary
@@ -135,7 +139,10 @@ fun VodScreen(
     val banglaTv by viewModel.banglaTv.collectAsState()
 
     val searchResults by viewModel.searchResults.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
+    val isHomeLoading by viewModel.isHomeLoading.collectAsState()
+    val homeLoadError by viewModel.homeLoadError.collectAsState()
+    val isSearchLoading by viewModel.isSearchLoading.collectAsState()
+    val searchError by viewModel.searchError.collectAsState()
 
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -182,6 +189,12 @@ fun VodScreen(
         if (groups.size > 1) listOf("All") + groups else emptyList()
     }
 
+    // A refresh can remove the selected group. Do not leave the user on a
+    // hidden, empty filter after the last chip for that group disappears.
+    LaunchedEffect(filterGroups, selectedFilter) {
+        if (selectedFilter != "All" && selectedFilter !in filterGroups) selectedFilter = "All"
+    }
+
     val visibleRows = remember(allMediaRows, selectedFilter) {
         if (selectedFilter == "All") allMediaRows
         else allMediaRows.filter { it.group == selectedFilter }
@@ -198,11 +211,16 @@ fun VodScreen(
         viewAllRowKey?.let { key -> allMediaRows.firstOrNull { it.key == key } }
     }
 
-    val showInitialSkeleton = isLoading && trendingMovies.isEmpty()
+    val showInitialSkeleton = isHomeLoading && allMediaRows.isEmpty()
 
     val handleItemClick: (TmdbMedia) -> Unit = { media ->
         viewModel.selectMedia(media)
         navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true }
+    }
+
+    val openProvider: (ProviderDef) -> Unit = { provider ->
+        viewModel.selectProvider(provider)
+        navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
     }
 
     val clearSearch: () -> Unit = {
@@ -301,7 +319,9 @@ fun VodScreen(
                         SearchResultsGrid(
                             query = searchQuery,
                             results = searchResults,
-                            isLoading = isLoading,
+                            isLoading = isSearchLoading,
+                            hasError = searchError,
+                            onRetry = { viewModel.search(searchQuery, context) },
                             isMobilePortrait = isMobilePortrait,
                             onClickItem = { media ->
                                 clearSearchAfterNav = true
@@ -359,58 +379,36 @@ fun VodScreen(
                 }
             }
 
-            showInitialSkeleton -> VodSkeleton(isMobilePortrait = isMobilePortrait, cardWidth = cardWidth)
+            showInitialSkeleton -> VodSkeleton(
+                isTv = isTV,
+                isMobilePortrait = isMobilePortrait,
+                cardWidth = cardWidth,
+                onMenuClick = onMenuClick,
+                onSearch = { searchOpen = true },
+                onProviderClick = openProvider
+            )
 
             !isTV -> {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // PlayZ `#1E2638` Flat Toolbar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(PlayzToolbar)
-                            .statusBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (onMenuClick != null) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onMenuClick),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Menu,
-                                    contentDescription = "Menu",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Text(
-                            text = "Movies & Shows",
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        M3TonalIconButton(
-                            icon = Icons.Filled.Search,
-                            contentDescription = "Search movies",
-                            onClick = { searchOpen = true },
-                            size = 38.dp,
-                            iconSize = 21.dp,
-                            containerColor = Color.Transparent,
-                            contentColor = Color.White
-                        )
+                    VodHomeToolbar(isTv = false, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
+                    if (isHomeLoading && allMediaRows.isNotEmpty()) {
+                        LinearProgressIndicator(color = PlayzPrimary, modifier = Modifier.fillMaxWidth().height(3.dp))
                     }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 10.dp, bottom = d.bottomBarClearance)
                     ) {
+                        if (homeLoadError && allMediaRows.isNotEmpty()) {
+                            item(key = "home_partial_error") {
+                                InlineRetryNotice("Some rows could not be loaded.", onRetry = { viewModel.refreshHome() })
+                            }
+                        }
+                        if (!isHomeLoading && allMediaRows.isEmpty()) {
+                            item(key = "home_empty") {
+                                VodHomeUnavailable(hasError = homeLoadError, onRetry = { viewModel.refreshHome() })
+                            }
+                        }
                         if (filterGroups.isNotEmpty()) {
                             item(key = "playz_vod_filters") {
                                 LazyRow(
@@ -442,12 +440,7 @@ fun VodScreen(
 
                         // Provider hub — circular brand tiles, below the hero slider
                         item(key = "provider_hub") {
-                            ProviderHubSection(
-                                onProviderClick = { prov ->
-                                    viewModel.selectProvider(prov)
-                                    navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
-                                }
-                            )
+                            ProviderHubSection(onProviderClick = openProvider)
                             Spacer(Modifier.height(8.dp))
                         }
 
@@ -474,45 +467,15 @@ fun VodScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = 36.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = d.screenPaddingH, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Movies & Shows",
-                            color = PlayzTextPrimary,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        FocusSurface(
-                            onClick = { searchOpen = true },
-                            shape = RoundedCornerShape(10.dp),
-                            containerColor = PlayzCardBg,
-                            focusedContainerColor = PlayzPrimary,
-                            restingBorderColor = PlayzCardStroke,
-                            ringColor = PlayzPrimary
-                        ) { _ ->
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Search,
-                                    contentDescription = "Search",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "Search",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                        }
+                    VodHomeToolbar(isTv = true, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
+                    if (isHomeLoading && allMediaRows.isNotEmpty()) {
+                        LinearProgressIndicator(color = PlayzPrimary, modifier = Modifier.fillMaxWidth().height(3.dp))
+                    }
+                    if (homeLoadError && allMediaRows.isNotEmpty()) {
+                        InlineRetryNotice("Some rows could not be loaded.", onRetry = { viewModel.refreshHome() })
+                    }
+                    if (!isHomeLoading && allMediaRows.isEmpty()) {
+                        VodHomeUnavailable(hasError = homeLoadError, onRetry = { viewModel.refreshHome() })
                     }
 
                     if (heroItems.isNotEmpty()) {
@@ -539,10 +502,7 @@ fun VodScreen(
 
                     // Provider hub — circular brand tiles, below the hero slider
                     ProviderHubSection(
-                        onProviderClick = { prov ->
-                            viewModel.selectProvider(prov)
-                            navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
-                        },
+                        onProviderClick = openProvider,
                         modifier = Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp)
                     )
                     Spacer(Modifier.height(10.dp))
@@ -865,6 +825,8 @@ private fun SearchResultsGrid(
     query: String,
     results: List<TmdbMedia>,
     isLoading: Boolean,
+    hasError: Boolean,
+    onRetry: () -> Unit,
     isMobilePortrait: Boolean,
     onClickItem: (TmdbMedia) -> Unit
 ) {
@@ -883,6 +845,14 @@ private fun SearchResultsGrid(
             ) {
                 items(9) { PosterCardSkeleton() }
             }
+        }
+
+        hasError -> {
+            ErrorState(
+                title = "Search unavailable",
+                message = "Could not search right now. Check your connection and try again.",
+                onRetry = onRetry
+            )
         }
 
         results.isEmpty() -> {
@@ -922,44 +892,173 @@ private fun SearchResultsGrid(
     }
 }
 
+/** The same real home header is visible during and after loading. */
 @Composable
-private fun VodSkeleton(isMobilePortrait: Boolean, cardWidth: Dp) {
+private fun VodHomeToolbar(isTv: Boolean, onMenuClick: (() -> Unit)?, onSearch: () -> Unit) {
     val d = AppTheme.dimens
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PlayzBgBottom)
-            .statusBarsPadding()
-            .padding(top = 56.dp)
-    ) {
-        ShimmerBox(
+    if (!isTv) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .height(if (isMobilePortrait) 216.dp else 250.dp),
-            shape = RoundedCornerShape(12.dp)
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .background(PlayzToolbar)
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            repeat(4) {
-                ShimmerBox(
-                    modifier = Modifier
-                        .width(74.dp)
-                        .height(32.dp),
-                    shape = RoundedCornerShape(18.dp)
-                )
+            if (onMenuClick != null) {
+                Box(
+                    modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onMenuClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = "Movies & Shows",
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            M3TonalIconButton(
+                icon = Icons.Filled.Search,
+                contentDescription = "Search movies",
+                onClick = onSearch,
+                size = 38.dp,
+                iconSize = 21.dp,
+                containerColor = Color.Transparent,
+                contentColor = Color.White
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = d.screenPaddingH, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Movies & Shows",
+                color = PlayzTextPrimary,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            FocusSurface(
+                onClick = onSearch,
+                shape = RoundedCornerShape(10.dp),
+                containerColor = PlayzCardBg,
+                focusedContainerColor = PlayzPrimary,
+                restingBorderColor = PlayzCardStroke,
+                ringColor = PlayzPrimary
+            ) { _ ->
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Search", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
-        Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier.padding(horizontal = d.screenPaddingH),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+    }
+}
+
+@Composable
+private fun VodHomeUnavailable(hasError: Boolean, onRetry: () -> Unit) {
+    val modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp)
+    if (hasError) {
+        ErrorState(
+            title = "Movies & shows unavailable",
+            message = "Could not load titles. Check your connection and try again.",
+            onRetry = onRetry,
+            modifier = modifier
+        )
+    } else {
+        EmptyState(
+            title = "No titles available",
+            message = "There are no movies or shows to display right now.",
+            actionLabel = "Refresh",
+            onAction = onRetry,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun VodSkeleton(
+    isTv: Boolean,
+    isMobilePortrait: Boolean,
+    cardWidth: Dp,
+    onMenuClick: (() -> Unit)?,
+    onSearch: () -> Unit,
+    onProviderClick: (ProviderDef) -> Unit
+) {
+    val d = AppTheme.dimens
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (!isTv) VodHomeToolbar(isTv = false, onMenuClick = onMenuClick, onSearch = onSearch)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = if (isTv) 0.dp else 10.dp, bottom = d.bottomBarClearance)
         ) {
-            repeat(4) {
-                PosterCardSkeleton(modifier = Modifier.width(cardWidth))
+            if (isTv) {
+                item(key = "loading_toolbar") { VodHomeToolbar(isTv = true, onMenuClick = onMenuClick, onSearch = onSearch) }
+            } else {
+                // In the loaded mobile layout, filters precede the hero.
+                item(key = "loading_filters") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        userScrollEnabled = false
+                    ) {
+                        items(4) {
+                            ShimmerBox(Modifier.width(74.dp).height(32.dp), RoundedCornerShape(18.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            item(key = "loading_hero") {
+                if (isTv) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        userScrollEnabled = false
+                    ) {
+                        items(3) { ShimmerBox(Modifier.width(400.dp).height(224.dp), RoundedCornerShape(12.dp)) }
+                    }
+                } else {
+                    ShimmerBox(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                            .height(if (isMobilePortrait) 216.dp else 250.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+            // The provider hub does not depend on TMDB; it remains usable.
+            item(key = "loading_provider_hub") {
+                ProviderHubSection(
+                    onProviderClick = onProviderClick,
+                    modifier = if (isTv) Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp) else Modifier
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+            item(key = "loading_posters") {
+                ShimmerBox(
+                    modifier = Modifier.padding(horizontal = d.screenPaddingH).width(180.dp).height(18.dp),
+                    shape = RoundedCornerShape(6.dp)
+                )
+                Spacer(Modifier.height(10.dp))
+                // LazyRow measures each poster at its intended size and clips
+                // the next one naturally instead of squeezing fixed children.
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (isMobilePortrait) 8.dp else 12.dp),
+                    userScrollEnabled = false
+                ) {
+                    items(6) { PosterCardSkeleton(modifier = Modifier.width(cardWidth)) }
+                }
             }
         }
     }

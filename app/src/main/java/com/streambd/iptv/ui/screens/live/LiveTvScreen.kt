@@ -59,6 +59,8 @@ import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppSearchField
 import com.streambd.iptv.ui.components.ChannelCard
 import com.streambd.iptv.ui.components.EmptyState
+import com.streambd.iptv.ui.components.ErrorState
+import com.streambd.iptv.ui.components.InlineRetryNotice
 import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.GroupChipsRow
 import com.streambd.iptv.ui.components.GroupPickerDialog
@@ -97,6 +99,9 @@ fun LiveTvScreen(
     val categories by viewModel.liveCategories.collectAsState()
     val allChannelsMap by viewModel.categoryChannels.collectAsState()
     val isLoading by viewModel.isLoadingLive.collectAsState()
+    val categoriesError by viewModel.liveCategoriesError.collectAsState()
+    val categoryLoading by viewModel.categoryLoading.collectAsState()
+    val categoryErrors by viewModel.categoryErrors.collectAsState()
     val searchLoadProgress by viewModel.searchLoadProgress.collectAsState()
 
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -118,11 +123,16 @@ fun LiveTvScreen(
     val channelColumns = if (isPhonePortrait) GridCells.Fixed(4) else GridCells.Adaptive(minSize = d.channelCardWidth)
 
     // Fetch channels immediately when user taps a category
-    LaunchedEffect(categories, selectedCategoryName) {
+    LaunchedEffect(categories, selectedCategoryName, isLoading) {
         val catName = selectedCategoryName ?: return@LaunchedEffect
-        selectedSubGroup = "All"
         val picked = categories.firstOrNull { it.name == catName }
-        if (picked != null && allChannelsMap[picked.name] == null) {
+        if (picked == null) {
+            // A restored/removed category must not leave a permanent skeleton.
+            if (!isLoading) selectedCategoryName = null
+            return@LaunchedEffect
+        }
+        selectedSubGroup = "All"
+        if (allChannelsMap[picked.name] == null) {
             viewModel.fetchChannelsForCategory(picked.name, picked.url)
         }
     }
@@ -198,6 +208,19 @@ fun LiveTvScreen(
                 it.group.contains(searchQuery, ignoreCase = true)
         }
     }
+
+    val activeCategory = categories.firstOrNull { it.name == selectedCategoryName }
+    val retryActive: () -> Unit = {
+        if (activeCategory == null) viewModel.fetchLiveCategories()
+        else viewModel.fetchChannelsForCategory(activeCategory.name, activeCategory.url, force = true)
+    }
+    val hasVisibleCache = if (selectedCategoryName == null) categories.isNotEmpty()
+        else !selectedCategoryChannels.isNullOrEmpty()
+    val activeLoading = if (selectedCategoryName == null) isLoading
+        else selectedCategoryName?.let { it in categoryLoading } == true
+    val activeError = if (selectedCategoryName == null) categoriesError
+        else selectedCategoryName?.let { it in categoryErrors } == true
+    val unresolvedSearchErrors = categories.any { it.name in categoryErrors && allChannelsMap[it.name] == null }
 
     Column(
         modifier = Modifier
@@ -282,14 +305,7 @@ fun LiveTvScreen(
                 )
 
                 FocusSurface(
-                    onClick = {
-                        val activeCat = categories.firstOrNull { it.name == selectedCategoryName }
-                        if (activeCat != null) {
-                            viewModel.fetchChannelsForCategory(activeCat.name, activeCat.url)
-                        } else {
-                            viewModel.loadAllCategoriesForSearch()
-                        }
-                    },
+                    onClick = retryActive,
                     modifier = Modifier.size(38.dp),
                     shape = CircleShape,
                     containerColor = Color.Transparent,
@@ -328,6 +344,28 @@ fun LiveTvScreen(
             }
         }
 
+        if (activeLoading && hasVisibleCache) {
+            LinearProgressIndicator(
+                color = PlayzPrimary,
+                trackColor = PlayzToolbar,
+                modifier = Modifier.fillMaxWidth().height(3.dp)
+            )
+        }
+        if (activeError && hasVisibleCache) {
+            InlineRetryNotice(
+                message = if (selectedCategoryName == null)
+                    "Could not refresh categories. Showing the previous list."
+                else "Could not refresh channels. Showing the previous list.",
+                onRetry = retryActive
+            )
+        }
+        if (searchOpen && selectedCategoryName == null && searchLoadProgress == null && unresolvedSearchErrors) {
+            InlineRetryNotice(
+                message = "Some categories could not be searched.",
+                onRetry = { viewModel.loadAllCategoriesForSearch() }
+            )
+        }
+
         // Background preload progress bar while searching globally
         AnimatedVisibility(visible = searchOpen && selectedCategoryName == null && searchLoadProgress != null) {
             val progress = searchLoadProgress
@@ -350,10 +388,16 @@ fun LiveTvScreen(
         when {
             // Global search results across all channels
             searchOpen && selectedCategoryName == null && searchQuery.isNotBlank() -> {
-                if (visibleChannels.isEmpty()) {
+                if (categories.isEmpty() && categoriesError) {
+                    ErrorState(
+                        title = "Categories unavailable",
+                        message = "Could not load categories. Check your connection and try again.",
+                        onRetry = { viewModel.fetchLiveCategories() }
+                    )
+                } else if (visibleChannels.isEmpty()) {
                     EmptyState(
-                        title = "Channels not available!",
-                        message = "Try another channel name.",
+                        title = if (searchLoadProgress != null || isLoading) "Loading channels…" else "Channels not available!",
+                        message = if (searchLoadProgress != null || isLoading) "Searching available categories." else "Try another channel name.",
                         icon = Icons.Filled.Tv
                     )
                 } else {
@@ -388,10 +432,18 @@ fun LiveTvScreen(
                 when {
                     isLoading && categories.isEmpty() -> PlayzCategoryGridSkeleton(columns = categoryColumns)
 
+                    categories.isEmpty() && categoriesError -> ErrorState(
+                        title = "Categories unavailable",
+                        message = "Could not load categories. Check your connection and try again.",
+                        onRetry = { viewModel.fetchLiveCategories() }
+                    )
+
                     categories.isEmpty() -> EmptyState(
-                        title = "Channels not available!",
-                        message = "Pull or tap refresh to load categories.",
-                        icon = Icons.Filled.Tv
+                        title = "No categories available",
+                        message = "The category list is empty.",
+                        icon = Icons.Filled.Tv,
+                        actionLabel = "Refresh",
+                        onAction = { viewModel.fetchLiveCategories() }
                     )
 
                     else -> {
@@ -443,12 +495,22 @@ fun LiveTvScreen(
                 }
 
                 when {
+                    activeLoading && selectedCategoryChannels.isNullOrEmpty() -> PlayzChannelGridSkeleton(columns = channelColumns)
+
+                    activeError && selectedCategoryChannels.isNullOrEmpty() -> ErrorState(
+                        title = "Channels unavailable",
+                        message = "Could not load this category. Check your connection and try again.",
+                        onRetry = retryActive
+                    )
+
                     selectedCategoryChannels == null -> PlayzChannelGridSkeleton(columns = channelColumns)
 
                     visibleChannels.isEmpty() -> EmptyState(
                         title = "Channels not available!",
                         message = if (searchQuery.isNotBlank()) "Try a different keyword." else null,
-                        icon = Icons.Filled.Tv
+                        icon = Icons.Filled.Tv,
+                        actionLabel = if (selectedCategoryChannels.isEmpty() && searchQuery.isBlank()) "Refresh" else null,
+                        onAction = if (selectedCategoryChannels.isEmpty() && searchQuery.isBlank()) retryActive else null
                     )
 
                     else -> {

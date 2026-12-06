@@ -50,8 +50,17 @@ class TmdbViewModel : ViewModel() {
     private val _searchResults = MutableStateFlow<List<TmdbMedia>>(emptyList())
     val searchResults: StateFlow<List<TmdbMedia>> = _searchResults.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    private val _isHomeLoading = MutableStateFlow(false)
+    val isHomeLoading: StateFlow<Boolean> = _isHomeLoading.asStateFlow()
+    // Source-compatible alias for callers that only need the home load.
+    val isLoading: StateFlow<Boolean> = isHomeLoading
+    private val _homeLoadError = MutableStateFlow(false)
+    val homeLoadError: StateFlow<Boolean> = _homeLoadError.asStateFlow()
+
+    private val _isSearchLoading = MutableStateFlow(false)
+    val isSearchLoading: StateFlow<Boolean> = _isSearchLoading.asStateFlow()
+    private val _searchError = MutableStateFlow(false)
+    val searchError: StateFlow<Boolean> = _searchError.asStateFlow()
 
     private val _selectedMedia = MutableStateFlow<TmdbMedia?>(null)
     val selectedMedia: StateFlow<TmdbMedia?> = _selectedMedia.asStateFlow()
@@ -237,130 +246,101 @@ class TmdbViewModel : ViewModel() {
     }
 
     private var searchJob: Job? = null
+    private var searchGeneration = 0L
 
     init {
-        fetchTrending()
+        refreshHome()
     }
 
     /**
-     * Fetch all home rows IN PARALLEL.
-     * Was: 8 sequential API calls (~3-5s cold start).
-     * Now: all 8 fire together, first paint within ~500-800ms.
+     * Each home row publishes independently as soon as it arrives. A failed
+     * row cannot cancel the other seven, and an explicit Retry can re-run the
+     * requests without blanking previously successful rows.
      */
-    private fun fetchTrending() {
+    fun refreshHome() {
+        if (_isHomeLoading.value) return
+        _isHomeLoading.value = true // prevent duplicate taps before launch
+        _homeLoadError.value = false
         viewModelScope.launch {
-            _isLoading.value = true
             try {
-                coroutineScope {
-                    val key = apiKey
+                val key = apiKey
+                val succeeded = coroutineScope {
+                    listOf(
+                        async { loadHomeRow(_trendingMovies) { tmdbApiService.getTrendingMovies(key).results } },
+                        async { loadHomeRow(_trendingTv) { tmdbApiService.getTrendingTv(key).results } },
+                        async { loadHomeRow(_hindiMovies, "movie") { tmdbApiService.discoverMovies(key, "hi").results } },
+                        async { loadHomeRow(_southMovies, "movie") { tmdbApiService.discoverMovies(key, "te|ta|ml|kn").results } },
+                        async { loadHomeRow(_banglaMovies, "movie") { tmdbApiService.discoverMovies(key, "bn").results } },
+                        async { loadHomeRow(_hindiTv, "tv") { tmdbApiService.discoverTv(key, "hi").results } },
+                        async { loadHomeRow(_southTv, "tv") { tmdbApiService.discoverTv(key, "te|ta|ml|kn").results } },
+                        async { loadHomeRow(_banglaTv, "tv") { tmdbApiService.discoverTv(key, "bn").results } }
+                    ).awaitAll()
+                }
+                _homeLoadError.value = succeeded.any { !it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _homeLoadError.value = true
+            } finally {
+                _isHomeLoading.value = false
+            }
+        }
+    }
 
-                    val trendingMoviesD = async { tmdbApiService.getTrendingMovies(key) }
-                    val trendingTvD = async { tmdbApiService.getTrendingTv(key) }
-                    val hindiMoviesD = async { tmdbApiService.discoverMovies(key, "hi") }
-                    val southMoviesD = async { tmdbApiService.discoverMovies(key, "te|ta|ml|kn") }
-                    val banglaMoviesD = async { tmdbApiService.discoverMovies(key, "bn") }
-                    val hindiTvD = async { tmdbApiService.discoverTv(key, "hi") }
-                    val southTvD = async { tmdbApiService.discoverTv(key, "te|ta|ml|kn") }
-                    val banglaTvD = async { tmdbApiService.discoverTv(key, "bn") }
+    private suspend fun loadHomeRow(
+        destination: MutableStateFlow<List<TmdbMedia>>,
+        mediaType: String? = null,
+        fetch: suspend () -> List<TmdbMedia>
+    ): Boolean = try {
+        val data = fetch().filter { it.poster_path != null && it.adult != true }
+        destination.value = if (mediaType == null) data else data.map { it.copy(media_type = mediaType) }
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Keep the previous row on an error; an actually empty success clears it.
+        false
+    }
 
-                    // Await all in parallel.
-                    awaitAll(
-                        trendingMoviesD, trendingTvD,
-                        hindiMoviesD, southMoviesD, banglaMoviesD,
-                        hindiTvD, southTvD, banglaTvD
+    /** Search has its own loading/error state and ignores stale, cancelled results. */
+    fun search(query: String, context: Context) {
+        val generation = ++searchGeneration
+        searchJob?.cancel()
+        _searchResults.value = emptyList()
+        _searchError.value = false
+        if (query.isBlank()) {
+            _isSearchLoading.value = false
+            return
+        }
+
+        // Set immediately, including debounce, so an old query or "No results"
+        // never flashes while the new query is being typed.
+        _isSearchLoading.value = true
+        val appContext = context.applicationContext
+        searchJob = viewModelScope.launch {
+            try {
+                delay(300)
+                val response = tmdbApiService.searchMulti(apiKey, query)
+                val filtered = response.results.filter {
+                    it.media_type != "person" && it.poster_path != null
+                }
+                if (generation == searchGeneration) {
+                    _searchResults.value = filtered
+                    AnalyticsLogger.logSearchPerformed(
+                        context = appContext,
+                        query = query,
+                        resultCount = filtered.size
                     )
-
-                    // Apply results individually so a single failure doesn't blank everything.
-                    runCatching {
-                        _trendingMovies.value = trendingMoviesD.await().results
-                            .filter { it.poster_path != null && it.adult != true }
-                    }
-                    runCatching {
-                        _trendingTv.value = trendingTvD.await().results
-                            .filter { it.poster_path != null && it.adult != true }
-                    }
-                    runCatching {
-                        _hindiMovies.value = hindiMoviesD.await().results
-                            .filter { it.poster_path != null && it.adult != true }
-                            .map { it.copy(media_type = "movie") }
-                    }
-                    runCatching {
-                        _southMovies.value = southMoviesD.await().results
-                            .filter { it.poster_path != null && it.adult != true }
-                            .map { it.copy(media_type = "movie") }
-                    }
-                    runCatching {
-                        _banglaMovies.value = banglaMoviesD.await().results
-                            .filter { it.poster_path != null && it.adult != true }
-                            .map { it.copy(media_type = "movie") }
-                    }
-                    runCatching {
-                        _hindiTv.value = hindiTvD.await().results
-                            .filter { it.poster_path != null && it.adult != true }
-                            .map { it.copy(media_type = "tv") }
-                    }
-                    runCatching {
-                        _southTv.value = southTvD.await().results
-                            .filter { it.poster_path != null && it.adult != true }
-                            .map { it.copy(media_type = "tv") }
-                    }
-                    runCatching {
-                        _banglaTv.value = banglaTvD.await().results
-                            .filter { it.poster_path != null && it.adult != true }
-                            .map { it.copy(media_type = "tv") }
-                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                if (generation == searchGeneration) _searchError.value = true
             } finally {
-                _isLoading.value = false
+                if (generation == searchGeneration) _isSearchLoading.value = false
             }
         }
     }
-
-/**
- * Search TMDB with built-in debounce.
- * Was: fired on EVERY keystroke → 8-10 API calls while typing one word.
- * Now: 300ms after the user stops typing, one request fires.
- *
- * Also fires a single `search_performed` analytics event per debounce
- * cycle, so we get real search stats without keystroke spam.
- */
-fun search(query: String, context: Context) {
-    searchJob?.cancel()
-
-    if (query.isBlank()) {
-        _searchResults.value = emptyList()
-        return
-    }
-
-    searchJob = viewModelScope.launch {
-        delay(300) // debounce
-        _isLoading.value = true
-        try {
-            val searchResponse = tmdbApiService.searchMulti(apiKey, query)
-            val filtered = searchResponse.results.filter {
-                it.media_type != "person" && it.poster_path != null
-            }
-            _searchResults.value = filtered
-
-            // ── Analytics: one event per real search ──
-            AnalyticsLogger.logSearchPerformed(
-                context = context,
-                query = query,
-                resultCount = filtered.size
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            e.printStackTrace()
-        } finally {
-            _isLoading.value = false
-        }
-    }
-}
 
     fun selectMedia(media: TmdbMedia) {
         _selectedMedia.value = media

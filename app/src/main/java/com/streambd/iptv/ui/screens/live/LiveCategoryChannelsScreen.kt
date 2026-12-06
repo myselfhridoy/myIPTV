@@ -4,9 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,26 +20,40 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.Channel
 import com.streambd.iptv.ui.components.ChannelBrowser
 import com.streambd.iptv.ui.components.ChannelGridSkeleton
 import com.streambd.iptv.ui.components.EmptyState
+import com.streambd.iptv.ui.components.ErrorState
+import com.streambd.iptv.ui.components.InlineRetryNotice
 import com.streambd.iptv.ui.components.GroupChipsRow
 import com.streambd.iptv.ui.components.GroupPickerDialog
 import com.streambd.iptv.ui.components.SearchableTopBar
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 
 @Composable
 fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavController) {
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val allChannelsMap by viewModel.categoryChannels.collectAsState()
+    val categoryLoading by viewModel.categoryLoading.collectAsState()
+    val categoryErrors by viewModel.categoryErrors.collectAsState()
 
     val categoryName = selectedCategory?.name ?: ""
     val allChannels = allChannelsMap[categoryName]
+    val loading = categoryName in categoryLoading
+    val hasError = categoryName in categoryErrors
+    val retry: () -> Unit = {
+        selectedCategory?.let { viewModel.fetchChannelsForCategory(it.name, it.url, force = true) }
+    }
+    LaunchedEffect(selectedCategory?.name, selectedCategory?.url) {
+        selectedCategory?.let { viewModel.fetchChannelsForCategory(it.name, it.url) }
+    }
 
     var selectedGroup by rememberSaveable { mutableStateOf("All") }
     var isGroupsModalExpanded by rememberSaveable { mutableStateOf(false) }
@@ -101,8 +119,16 @@ fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavContr
                 }
             },
             keepNavigationWhileSearching = true,
-            onSearchFieldFocusChanged = { isSearchFocused = it }
+            onSearchFieldFocusChanged = { isSearchFocused = it },
+            onRefresh = if (selectedCategory != null) retry else null
         )
+
+        if (loading && !allChannels.isNullOrEmpty()) {
+            LinearProgressIndicator(color = PlayzPrimary, modifier = Modifier.fillMaxWidth().height(3.dp))
+        }
+        if (hasError && !allChannels.isNullOrEmpty()) {
+            InlineRetryNotice("Could not refresh channels. Showing the previous list.", onRetry = retry)
+        }
 
         GroupChipsRow(
             groups = groups,
@@ -112,11 +138,28 @@ fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavContr
         )
 
         when {
+            selectedCategory == null -> EmptyState(
+                title = "No category selected",
+                message = "Return to Categories and choose one.",
+                actionLabel = "Back",
+                onAction = { navController.popBackStack() }
+            )
+
+            loading && allChannels.isNullOrEmpty() -> ChannelGridSkeleton(minCellWidth = d.channelCardWidth)
+
+            hasError && allChannels.isNullOrEmpty() -> ErrorState(
+                title = "Channels unavailable",
+                message = "Could not load this category. Check your connection and try again.",
+                onRetry = retry
+            )
+
             allChannels == null -> ChannelGridSkeleton(minCellWidth = d.channelCardWidth)
 
             filteredChannels.isNullOrEmpty() -> EmptyState(
                 title = "No channels available",
-                message = if (searchQuery.isNotBlank()) "Try a different search." else null
+                message = if (searchQuery.isNotBlank()) "Try a different search." else null,
+                actionLabel = if (allChannels.isEmpty() && searchQuery.isBlank()) "Refresh" else null,
+                onAction = if (allChannels.isEmpty() && searchQuery.isBlank()) retry else null
             )
 
             else -> ChannelBrowser(

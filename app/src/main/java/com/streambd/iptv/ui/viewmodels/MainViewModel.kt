@@ -12,6 +12,7 @@ import com.streambd.iptv.utils.AddonSyncException
 import com.streambd.iptv.utils.AnalyticsLogger
 import com.streambd.iptv.utils.QuickJsAddonManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -48,6 +48,10 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     private val _isLoadingLive = MutableStateFlow(false)
     val isLoadingLive: StateFlow<Boolean> = _isLoadingLive.asStateFlow()
 
+    // Errors are distinct from a successful, genuinely empty playlist.
+    private val _liveCategoriesError = MutableStateFlow(false)
+    val liveCategoriesError: StateFlow<Boolean> = _liveCategoriesError.asStateFlow()
+
     private val _addons = MutableStateFlow<List<Addon>>(emptyList())
     val addons: StateFlow<List<Addon>> = _addons.asStateFlow()
 
@@ -63,6 +67,11 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
 
     private val _categoryChannels = MutableStateFlow<Map<String, List<Channel>>>(emptyMap())
     val categoryChannels: StateFlow<Map<String, List<Channel>>> = _categoryChannels.asStateFlow()
+
+    private val _categoryLoading = MutableStateFlow<Set<String>>(emptySet())
+    val categoryLoading: StateFlow<Set<String>> = _categoryLoading.asStateFlow()
+    private val _categoryErrors = MutableStateFlow<Set<String>>(emptySet())
+    val categoryErrors: StateFlow<Set<String>> = _categoryErrors.asStateFlow()
 
     private val _selectedCategory = MutableStateFlow<LiveCategory?>(null)
     val selectedCategory: StateFlow<LiveCategory?> = _selectedCategory.asStateFlow()
@@ -109,14 +118,20 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     private var vodJob: Job? = null
     private var addonLoadJob: Job? = null
     private var addonLoadGeneration = 0L
-    private val categoryFetchInFlight: MutableSet<String> =
-    java.util.concurrent.ConcurrentHashMap.newKeySet()
+    // These maps are touched on the ViewModel's UI dispatcher. Each request is
+    // shared by search preload and the category screen; a generation guards
+    // against a cancelled old URL publishing after a catalog refresh.
+    private data class CategoryRequest(val url: String, val id: Long, val job: Job)
+    private val categoryRequests = mutableMapOf<String, CategoryRequest>()
+    private val categoryCacheUrls = mutableMapOf<String, String>()
+    private var categoryRequestId = 0L
 
     // ==== Search-time background loader state (only used while search is active) ====
     private val _searchLoadProgress = MutableStateFlow<Pair<Int, Int>?>(null)
     val searchLoadProgress: StateFlow<Pair<Int, Int>?> = _searchLoadProgress.asStateFlow()
 
     private var searchLoadJob: Job? = null
+    private var searchLoadGeneration = 0L
     // ================================================================================
 
     fun initTvMode(context: Context) {
@@ -552,15 +567,41 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         // Addons are fetched when the context is available
     }
 
+    /** Refresh the actual category list; repeated taps share the in-flight load. */
     fun fetchLiveCategories() {
+        if (_isLoadingLive.value) return
+        _isLoadingLive.value = true // reserve synchronously before launch
+        _liveCategoriesError.value = false
         viewModelScope.launch {
-            _isLoadingLive.value = true
             try {
-                _liveCategories.value = liveRepository.getLiveCategories()
+                val fresh = liveRepository.getLiveCategories(failOnError = true)
+                if (_liveCategories.value != fresh) {
+                    // Pending search work must not enqueue URLs from an old list.
+                    cancelSearchLoad()
+                    val freshUrls = fresh.associate { it.name to it.url }
+                    val staleCaches = categoryCacheUrls.filter { (name, url) -> freshUrls[name] != url }.keys.toSet()
+                    val staleRequests = categoryRequests.filter { (name, request) -> freshUrls[name] != request.url }.keys.toSet()
+                    staleRequests.forEach { name ->
+                        // Remove first so an old cancellation/finally cannot
+                        // clear the state for a replacement request.
+                        categoryRequests.remove(name)?.job?.cancel()
+                    }
+                    staleCaches.forEach { categoryCacheUrls.remove(it) }
+                    if (staleCaches.isNotEmpty()) _categoryChannels.update { it - staleCaches }
+                    if (staleRequests.isNotEmpty()) _categoryLoading.update { it - staleRequests }
+                    _categoryErrors.update { errors -> errors.filterTo(mutableSetOf()) { it in freshUrls } - staleCaches - staleRequests }
+                }
+                // Keep the older category route in sync if a name is removed
+                // or its URL changes while that screen is open.
+                _selectedCategory.value?.let { selected ->
+                    _selectedCategory.value = fresh.firstOrNull { it.name == selected.name }
+                }
+                _liveCategories.value = fresh
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                // Keep any previously displayed categories on refresh failure.
+                _liveCategoriesError.value = true
             } finally {
                 _isLoadingLive.value = false
             }
@@ -620,88 +661,96 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         }
     }
 
-    fun fetchChannelsForCategory(categoryName: String, url: String) {
-        if (_categoryChannels.value.containsKey(categoryName)) return
-        // Skip if the same category is already being fetched
-        if (!categoryFetchInFlight.add(categoryName)) return
+    /**
+     * Load a category once, or genuinely refetch it when the user chooses
+     * Refresh/Retry. Existing channels remain visible if a refresh fails.
+     */
+    fun fetchChannelsForCategory(categoryName: String, url: String, force: Boolean = false) {
+        startCategoryFetch(categoryName, url, force)
+    }
 
-        viewModelScope.launch {
+    private fun startCategoryFetch(categoryName: String, url: String, force: Boolean): Job? {
+        val existing = categoryRequests[categoryName]
+        if (existing != null) {
+            if (existing.url == url && existing.job.isActive) return existing.job
+            categoryRequests.remove(categoryName)
+            existing.job.cancel()
+            _categoryLoading.update { it - categoryName }
+        }
+        // A name can be reused with a different URL after the catalog changes.
+        if (_categoryChannels.value.containsKey(categoryName) && categoryCacheUrls[categoryName] != url) {
+            categoryCacheUrls.remove(categoryName)
+            _categoryChannels.update { it - categoryName }
+        }
+        if (!force && _categoryChannels.value.containsKey(categoryName)) return null
+
+        val id = ++categoryRequestId
+        _categoryLoading.update { it + categoryName }
+        _categoryErrors.update { it - categoryName }
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
-                val channels = liveRepository.getChannelsForCategory(appContext, url)
-                _categoryChannels.update { current ->
-                    current + (categoryName to channels)
+                val channels = liveRepository.getChannelsForCategory(appContext, url, failOnError = true)
+                if (categoryRequests[categoryName]?.id == id) {
+                    categoryCacheUrls[categoryName] = url
+                    _categoryChannels.update { it + (categoryName to channels) }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Not cached on failure, so it can be retried next time
-                e.printStackTrace()
+                if (categoryRequests[categoryName]?.id == id) {
+                    _categoryErrors.update { it + categoryName }
+                }
             } finally {
-                categoryFetchInFlight.remove(categoryName)
+                if (categoryRequests[categoryName]?.id == id) {
+                    categoryRequests.remove(categoryName)
+                    _categoryLoading.update { it - categoryName }
+                }
             }
         }
+        categoryRequests[categoryName] = CategoryRequest(url, id, job)
+        job.start()
+        return job
     }
 
-    /**
-     * সার্চের জন্য এখনো লোড না হওয়া ক্যাটেগরিগুলো সর্বোচ্চ ৩টা করে একসাথে লোড করে।
-     * ব্যর্থ ক্যাটেগরি ক্যাশ হয় না, পরে আবার চেষ্টা হবে।
-     * সার্চ না করলে এটি কখনো কল হয় না, তাই সাধারণ ব্রাউজিং-এ কোনো বাড়তি লোড নেই।
-     */
+    /** Preload uncached categories for search, at most three at a time. */
     fun loadAllCategoriesForSearch() {
         if (searchLoadJob?.isActive == true) return
-
         val pending = _liveCategories.value.filter {
-            !_categoryChannels.value.containsKey(it.name)
+            !_categoryChannels.value.containsKey(it.name) || categoryCacheUrls[it.name] != it.url
         }
         if (pending.isEmpty()) return
-
+        val generation = ++searchLoadGeneration
+        _searchLoadProgress.value = 0 to pending.size
         searchLoadJob = viewModelScope.launch {
-            val total = pending.size
             var done = 0
-            _searchLoadProgress.value = 0 to total
             val semaphore = Semaphore(3)
-
             try {
                 coroutineScope {
                     pending.map { category ->
                         async {
                             semaphore.withPermit {
-                                // অন্য কেউ (ক্যাটেগরি খোলা) ইতিমধ্যে লোড করছে বা করে ফেলেছে
-                                if (_categoryChannels.value.containsKey(category.name) ||
-                                    !categoryFetchInFlight.add(category.name)
-                                ) {
-                                    return@withPermit
-                                }
-                                try {
-                                    val channels = withTimeoutOrNull(15_000L) {
-                                        liveRepository.getChannelsForCategory(appContext, category.url)
-                                    }
-                                    if (channels != null) {
-                                        _categoryChannels.update { it + (category.name to channels) }
-                                    }
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                } finally {
-                                    categoryFetchInFlight.remove(category.name)
-                                }
+                                // Loads live in viewModelScope so closing search
+                                // cannot strand an already opened category.
+                                startCategoryFetch(category.name, category.url, force = false)?.join()
                             }
                             done++
-                            _searchLoadProgress.value = done to total
+                            if (generation == searchLoadGeneration) _searchLoadProgress.value = done to pending.size
                         }
                     }.awaitAll()
                 }
             } finally {
-                _searchLoadProgress.value = null
+                if (generation == searchLoadGeneration) _searchLoadProgress.value = null
             }
         }
     }
 
-    /** সার্চ বন্ধ হলে ব্যাকগ্রাউন্ড লোড থামাতে চাইলে */
+    /** Cancel queued search work; up to three already-shared loads may finish. */
     fun cancelSearchLoad() {
+        searchLoadGeneration++
         searchLoadJob?.cancel()
         searchLoadJob = null
+        _searchLoadProgress.value = null
     }
+
 }
 
