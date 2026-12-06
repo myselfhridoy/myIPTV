@@ -703,7 +703,8 @@ fun PlaybackErrorPanel(
     title: String = "Playback Error",
     hint: String? = null,
     cause: String? = null,
-    compact: Boolean = false
+    compact: Boolean = false,
+    onVerify: (() -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val cardShape = RoundedCornerShape(24.dp)
@@ -743,12 +744,21 @@ fun PlaybackErrorPanel(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(10.dp))
-            AppButton(
-                text = "Retry",
-                onClick = onRetry,
-                icon = Icons.Default.Refresh,
-                size = AppButtonSize.Compact
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppButton(
+                    text = "Retry",
+                    onClick = onRetry,
+                    icon = Icons.Default.Refresh,
+                    size = AppButtonSize.Compact,
+                    modifier = Modifier.initialFocus()
+                )
+                if (onVerify != null) {
+                    AppButton(
+                        text = "Verify site", onClick = onVerify,
+                        style = AppButtonStyle.Secondary, size = AppButtonSize.Compact
+                    )
+                }
+            }
         }
         return
     }
@@ -802,12 +812,17 @@ fun PlaybackErrorPanel(
             )
         }
         Spacer(Modifier.height(18.dp))
-        AppButton(
-            text = "Retry Stream",
-            onClick = onRetry,
-            icon = Icons.Default.Refresh,
-            modifier = Modifier.initialFocus()
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton(
+                text = "Retry Stream",
+                onClick = onRetry,
+                icon = Icons.Default.Refresh,
+                modifier = Modifier.initialFocus()
+            )
+            if (onVerify != null) {
+                AppButton(text = "Verify site", onClick = onVerify, style = AppButtonStyle.Secondary)
+            }
+        }
     }
 }
 
@@ -1220,7 +1235,8 @@ fun PlayerLoadingIndicator(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     onRetry: (() -> Unit)? = null,
-    forceHide: Boolean = false
+    forceHide: Boolean = false,
+    onVerify: (() -> Unit)? = null
 ) {
     val tv = LocalDeviceProfile.current.isTv
     var shown by remember { mutableStateOf(visible && !forceHide) }
@@ -1280,14 +1296,23 @@ fun PlayerLoadingIndicator(
                     )
                 }
             }
-            if (onRetry != null) {
+            if (onRetry != null || onVerify != null) {
                 Spacer(Modifier.height(14.dp))
-                AppButton(
-                    text = "Retry",
-                    onClick = onRetry,
-                    icon = Icons.Default.Refresh,
-                    size = AppButtonSize.Compact
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onRetry != null) {
+                        AppButton(
+                            text = "Retry", onClick = onRetry,
+                            icon = Icons.Default.Refresh, size = AppButtonSize.Compact
+                        )
+                    }
+                    if (onVerify != null) {
+                        AppButton(
+                            text = "Verify site", onClick = onVerify,
+                            style = AppButtonStyle.Secondary, size = AppButtonSize.Compact,
+                            modifier = Modifier.initialFocus()
+                        )
+                    }
+                }
             }
         }
     }

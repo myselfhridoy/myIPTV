@@ -64,6 +64,7 @@ import com.streambd.iptv.ui.components.ChannelInfoCard
 import com.streambd.iptv.ui.components.ChannelNumberBadge
 import com.streambd.iptv.ui.components.PlaybackErrorPanel
 import com.streambd.iptv.ui.components.PlayerLoadingIndicator
+import com.streambd.iptv.ui.components.SiteVerificationDialog
 import com.streambd.iptv.ui.components.rememberLoadingElapsed
 import com.streambd.iptv.ui.components.rememberPlayerProgress
 import com.streambd.iptv.ui.components.SourceSelectionDialog
@@ -73,6 +74,7 @@ import com.streambd.iptv.ui.viewmodels.primarySourceUrl
 import com.streambd.iptv.utils.MediaResolver
 import com.streambd.iptv.utils.PlayerSurfacePolicy
 import com.streambd.iptv.utils.PlaybackLogger
+import com.streambd.iptv.utils.WebVerificationSupport
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -202,6 +204,35 @@ fun LivePlayerScreen(
     val currentMediaSource by playerViewModel.currentMediaSource.collectAsState()
     val isResolving by playerViewModel.isLoading.collectAsState()
     val isResolutionFailed by playerViewModel.resolutionFailed.collectAsState()
+    val verificationTarget = remember(channel, currentSourceUrl) {
+        WebVerificationSupport.forLive(channel, currentSourceUrl)
+    }
+    var showVerification by remember(channelKey, currentSourceUrl) { mutableStateOf(false) }
+    var verificationPaused by remember(channelKey, currentSourceUrl) { mutableStateOf(false) }
+    val retrySource: (String) -> Unit = { url ->
+        verificationPaused = false
+        playerViewModel.retryResolution(channel, url, activity ?: context)
+    }
+    val openVerification: (() -> Unit)? = if (verificationTarget != null) {
+        {
+            // Interactive verification must not run inside the hidden
+            // resolver's timeout or race an already-running sniff.
+            playerViewModel.pauseResolutionForVerification()
+            verificationPaused = true
+            // Clear the old MediaSource so Retry cannot resume a stale session
+            // merely because the URL happens to be unchanged.
+            try { exoPlayer.stop() } catch (_: Exception) { }
+            try { exoPlayer.clearMediaItems() } catch (_: Exception) { }
+            showOverlay = false
+            showChannelDrawer = false
+            showSourceSelector = false
+            playerError = null
+            lastHlsError = false
+            isSwitchingSource = false
+            isBuffering = false
+            showVerification = true
+        }
+    } else null
 
     LaunchedEffect(isResolutionFailed) {
         if (isResolutionFailed) {
@@ -274,7 +305,10 @@ fun LivePlayerScreen(
     }
 
     DisposableEffect(playerViewModel) {
-        onDispose { playerViewModel.stopPrefetch() }
+        onDispose {
+            playerViewModel.stopPrefetch()
+            playerViewModel.cancelForegroundResolution()
+        }
     }
 
     val finishExit: () -> Unit = {
@@ -341,7 +375,7 @@ fun LivePlayerScreen(
         if (exoPlayer.playbackState != Player.STATE_IDLE) {
             exoPlayer.pause()
         }
-        playerViewModel.resolveChannel(channel, currentSourceUrl)
+        playerViewModel.resolveChannel(channel, currentSourceUrl, activity ?: context)
     }
 
     LaunchedEffect(currentMediaSource) {
@@ -396,7 +430,7 @@ fun LivePlayerScreen(
         }
     }
 
-    DisposableEffect(exoPlayer, channelKey) {
+    DisposableEffect(exoPlayer, channelKey, currentSourceUrl) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 isBuffering = playbackState == Player.STATE_BUFFERING
@@ -432,6 +466,9 @@ fun LivePlayerScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                // Ignore late callbacks from the source we intentionally
+                // stopped to open the verification dialog.
+                if (verificationPaused) return
                 var cause: Throwable? = error
                 var isBehindLive = false
                 while (cause != null) {
@@ -449,16 +486,21 @@ fun LivePlayerScreen(
                 }
 
                 val hls = isHlsFormatError(error)
-                PlaybackLogger.logLivePlaybackError(
-                    context = context,
-                    channelName = channel.name,
-                    channelGroup = channel.group,
-                    channelUrl = channel.url,
-                    sourceUrl = currentSourceUrl,
-                    sourcesCount = channel.sources.size,
-                    error = error,
-                    isHlsFormatError = hls
-                )
+                if (verificationTarget == null) {
+                    PlaybackLogger.logLivePlaybackError(
+                        context = context,
+                        channelName = channel.name,
+                        channelGroup = channel.group,
+                        channelUrl = channel.url,
+                        sourceUrl = currentSourceUrl,
+                        sourcesCount = channel.sources.size,
+                        error = error,
+                        isHlsFormatError = hls
+                    )
+                } else {
+                    // PlaybackException causes may contain signed URLs.
+                    PlaybackLogger.logResolutionFailed(context, channel.name, currentSourceUrl, "web_playback_error")
+                }
                 val allUrls = (listOf(channel.url) + channel.sources.values.toList())
                     .filter { it.isNotBlank() }
                     .distinct()
@@ -483,8 +525,9 @@ fun LivePlayerScreen(
                     lastHlsError = hls
                 } else {
                     playerError = UiPlaybackError(
-                        message = error.message ?: "Unknown playback error",
-                        causeMessage = error.cause?.message,
+                        message = if (verificationTarget != null) "Protected stream playback failed."
+                            else error.message ?: "Unknown playback error",
+                        causeMessage = if (verificationTarget != null) null else error.cause?.message,
                         isHlsFormat = hls
                     )
                     isSwitchingSource = false
@@ -769,7 +812,7 @@ fun LivePlayerScreen(
                     )
                 }
 
-                val showError = playerError != null || isResolutionFailed
+                val showError = playerError != null || isResolutionFailed || verificationPaused
                 val showSpinner = !showError && (isSwitchingSource || isResolving || isBuffering) && !isLocked && !isInPiP
                 val loadingSeconds = rememberLoadingElapsed(showSpinner)
                 val loadingSubtitle = when {
@@ -783,7 +826,7 @@ fun LivePlayerScreen(
                         lastHlsError = false
                         isBuffering = true
                         failedSourceUrls = emptySet()
-                        playerViewModel.retryResolution(channel, currentSourceUrl)
+                        retrySource(currentSourceUrl)
                     }
                 } else null
 
@@ -792,11 +835,13 @@ fun LivePlayerScreen(
                     modifier = Modifier.align(Alignment.Center),
                     subtitle = loadingSubtitle,
                     onRetry = loadingRetry,
-                    forceHide = isPlayerReady && isPlaying && !isSwitchingSource
+                    forceHide = isPlayerReady && isPlaying && !isSwitchingSource,
+                    onVerify = if (loadingSeconds >= 5) openVerification else null
                 )
 
                 if (showError && !isInPiP) {
                     val primaryText = when {
+                        verificationPaused -> "Playback paused. Verify the site or retry."
                         playerError != null -> playerError?.message ?: "Unknown error"
                         isResolutionFailed ->
                             "Stream resolver could not extract a playable URL."
@@ -814,9 +859,10 @@ fun LivePlayerScreen(
                             lastHlsError = false
                             isBuffering = true
                             failedSourceUrls = emptySet()
-                            playerViewModel.retryResolution(channel, currentSourceUrl)
+                            retrySource(currentSourceUrl)
                         },
-                        compact = portraitLayout
+                        compact = portraitLayout,
+                        onVerify = openVerification
                     )
                 }
 
@@ -880,6 +926,22 @@ fun LivePlayerScreen(
                     )
                 }
 
+                if (showVerification && verificationTarget != null && !isInPiP) {
+                    SiteVerificationDialog(
+                        target = verificationTarget,
+                        onCancel = { showVerification = false },
+                        onRetry = {
+                            showVerification = false
+                            playerError = null
+                            lastHlsError = false
+                            failedSourceUrls = emptySet()
+                            isSwitchingSource = true
+                            isBuffering = true
+                            retrySource(currentSourceUrl)
+                        }
+                    )
+                }
+
                 if (showTrackSelector) {
                     TrackSelectionDialog(player = exoPlayer, onDismiss = { showTrackSelector = false })
                 }
@@ -894,7 +956,7 @@ fun LivePlayerScreen(
                             isBuffering = true
                             showOverlay = false
                             if (currentSourceUrl == url) {
-                                playerViewModel.retryResolution(channel, url)
+                                retrySource(url)
                             } else {
                                 currentSourceUrl = url
                             }
@@ -936,7 +998,7 @@ fun LivePlayerScreen(
                         isBuffering = true
                         showOverlay = false
                         if (currentSourceUrl == url) {
-                            playerViewModel.retryResolution(channel, url)
+                            retrySource(url)
                         } else {
                             currentSourceUrl = url
                         }
@@ -946,7 +1008,7 @@ fun LivePlayerScreen(
                         isSwitchingSource = true
                         isBuffering = true
                         showOverlay = false
-                        playerViewModel.retryResolution(channel, currentSourceUrl)
+                        retrySource(currentSourceUrl)
                     },
                     modifier = Modifier
                         .weight(1f)

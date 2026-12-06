@@ -37,7 +37,8 @@ data class ResolvedMediaParams(
     val url: String,
     val headers: Map<String, String>,
     val mimeType: String?,
-    val drm: DrmConfig?
+    val drm: DrmConfig?,
+    val webViewScope: WebSessionScope? = null
 )
 
 @UnstableApi
@@ -130,11 +131,13 @@ object MediaResolver {
             val initialHeaders = linkedMapOf<String, String>()
             deduped.values.forEach { (k, v) -> initialHeaders[k] = v }
 
-            if (initialHeaders.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+            val currentTokenUrl = parsedSource.custom["tokenurl"] ?: channel.tokenUrl
+            if (!WebVerificationSupport.isWebViewToken(currentTokenUrl) &&
+                initialHeaders.keys.none { it.equals("User-Agent", ignoreCase = true) }
+            ) {
                 initialHeaders["User-Agent"] = UnsafeOkHttpClient.defaultUserAgent(context)
             }
 
-            val currentTokenUrl = parsedSource.custom["tokenurl"] ?: channel.tokenUrl
             val currentTokenMatch = parsedSource.custom["tokenmatch"] ?: channel.tokenMatch
             val currentTokenReplace = parsedSource.custom["tokenreplace"] ?: channel.tokenReplace
             val currentTokenId = parsedSource.custom["tokenid"]?.toIntOrNull() ?: channel.tokenId
@@ -160,7 +163,11 @@ object MediaResolver {
 
             var resolved: ResolvedToken? = null
             if (!currentTokenUrl.isNullOrEmpty() || isStalkerOrPortal || YouTubeExtractor.isYouTubeUrl(rawSourceUrl)) {
-                resolved = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                // Human verification is a separate, cancellable UI flow. A
+                // foreground WebView retry may need its own full 60s; ordinary
+                // token resolution and background prefetch keep the 15s limit.
+                val timeoutMs = if (WebVerificationSupport.isWebViewToken(currentTokenUrl)) 65_000L else 15_000L
+                resolved = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
                     TokenParser.resolveTokenForUrl(
                         context = context, baseUrl = rawSourceUrl, tokenUrl = currentTokenUrl,
                         tokenId = currentTokenId?.toString(), headers = initialHeaders,
@@ -168,7 +175,11 @@ object MediaResolver {
                     )
                 }
                 if (resolved == null) {
-                    android.util.Log.w("MediaResolver", "TokenParser resolve timed out or failed for $rawSourceUrl")
+                    if (WebVerificationSupport.isWebViewToken(currentTokenUrl)) {
+                        android.util.Log.w("MediaResolver", "WebView token resolution timed out or failed")
+                    } else {
+                        android.util.Log.w("MediaResolver", "TokenParser resolve timed out or failed for $rawSourceUrl")
+                    }
                 }
             }
 
@@ -235,12 +246,14 @@ object MediaResolver {
                 url = finalUrl,
                 headers = finalHeaders,
                 drm = finalDrm,
-                mimeType = mimeType
+                mimeType = mimeType,
+                webViewScope = resolved?.webViewScope
             )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.printStackTrace()
+            // Exception messages from a source can contain signed URLs.
+            android.util.Log.w("MediaResolver", "Media resolution failed: ${e.javaClass.simpleName}")
             return@withContext null
         }
     }
@@ -319,24 +332,32 @@ object MediaResolver {
     }
 
     /**
-     * Builds a [DefaultDataSource.Factory] for the given request headers and
-     * caches it, keyed by the header set.
-     *
-     * The previous implementation called `sharedOkHttpClient.newBuilder()...build()`
-     * for every single media source, i.e. on every channel zap. A fresh
-     * OkHttpClient means a fresh Dispatcher, a fresh connection pool and a
-     * fresh TLS state — so every channel change paid a new TCP + TLS handshake
-     * (and HTTP/2 setup) even when the neighbour channel lives on the same CDN
-     * host. Keeping a small LRU of clients preserves keep-alive connections
-     * across zapping, which is worth a few hundred milliseconds on a cold
-     * channel and avoids the per-zap thread-pool churn.
-     *
-     * Behaviour is otherwise identical: the same headers are applied both as
-     * default request properties and via the network interceptor (so they
-     * survive redirects that strip request properties).
+     * Cache ordinary player factories as before. WebView-derived sources use a
+     * separate, normally validated TLS client and a redirect-aware interceptor:
+     * browser cookies are looked up for each exact first-party request URL,
+     * never installed as default headers for every stream/redirect.
      */
-    fun createDataSourceFactory(context: Context, headers: Map<String, String>): DefaultDataSource.Factory {
+    fun createDataSourceFactory(
+        context: Context,
+        headers: Map<String, String>,
+        webViewScope: WebSessionScope? = null
+    ): DefaultDataSource.Factory {
         val safeHeaders = filterHopByHopHeaders(headers)
+        if (webViewScope != null) {
+            // Each resolve gets a new cookie store. A retry after verification
+            // must not reuse a native cookie/tombstone from an older session.
+            // newBuilder() still shares the safe client's connection pool.
+            val client = UnsafeOkHttpClient.safe.newBuilder()
+                .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+                .addNetworkInterceptor(
+                    WebSessionMediaInterceptor(webViewScope, safeHeaders) { requestUrl ->
+                        android.webkit.CookieManager.getInstance().getCookie(requestUrl)
+                    }
+                )
+                .build()
+            return DefaultDataSource.Factory(context.applicationContext, OkHttpDataSource.Factory(client))
+        }
+
         val key = buildString {
             safeHeaders.entries
                 .sortedBy { it.key.lowercase() }
@@ -344,7 +365,7 @@ object MediaResolver {
         }
         synchronized(dataSourceCache) {
             dataSourceCache[key]?.let { return it }
-            val okHttpClient = sharedOkHttpClient.newBuilder().apply {
+            val client = sharedOkHttpClient.newBuilder().apply {
                 addNetworkInterceptor { chain ->
                     val originalReq = chain.request()
                     val builder = originalReq.newBuilder()
@@ -352,10 +373,8 @@ object MediaResolver {
                     chain.proceed(builder.build())
                 }
             }.build()
-
-            val httpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
-                .setDefaultRequestProperties(safeHeaders)
-            val factory = DefaultDataSource.Factory(context.applicationContext, httpDataSourceFactory)
+            val httpFactory = OkHttpDataSource.Factory(client).setDefaultRequestProperties(safeHeaders)
+            val factory = DefaultDataSource.Factory(context.applicationContext, httpFactory)
             dataSourceCache[key] = factory
             return factory
         }
@@ -377,7 +396,7 @@ object MediaResolver {
         val finalDrm = params.drm
         val safeHeaders = filterHopByHopHeaders(finalHeaders)
 
-        val dataSourceFactory = createDataSourceFactory(context, finalHeaders)
+        val dataSourceFactory = createDataSourceFactory(context, finalHeaders, params.webViewScope)
 
         val mediaItemBuilder = MediaItem.Builder().setUri(finalUrl)
         mimeType?.let { mediaItemBuilder.setMimeType(it) }
@@ -423,7 +442,11 @@ object MediaResolver {
                 drmBuilder.setMultiSession(true)
             } else if (finalDrm.licenseServer != null) {
                 drmBuilder.setLicenseUri(finalDrm.licenseServer)
-                drmBuilder.setLicenseRequestHeaders(safeHeaders.filterKeys { it.lowercase() != "user-agent" })
+                val licenseHeaders = if (params.webViewScope != null) {
+                    // DRM has a separate callback which can follow redirects.
+                    WebVerificationSupport.licensePageHeaders(safeHeaders)
+                } else safeHeaders.filterKeys { it.lowercase() != "user-agent" }
+                drmBuilder.setLicenseRequestHeaders(licenseHeaders)
                 drmBuilder.setMultiSession(true)
             }
 

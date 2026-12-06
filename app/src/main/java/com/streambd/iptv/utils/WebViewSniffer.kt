@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 object WebViewSniffer {
 
@@ -181,7 +182,8 @@ object WebViewSniffer {
         private val bypassUA: String,
         private val onVideoDetected: (ResolvedToken) -> Unit,
         private val onKeyFound: (String) -> Unit,
-        private val currentPageUrlGetter: () -> String
+        private val currentPageUrlGetter: () -> String,
+        private val scopedWebSession: Boolean
     ) {
         @JavascriptInterface
         fun onClearKey(token: String, keyJson: String) {
@@ -199,21 +201,26 @@ object WebViewSniffer {
                 val headers = parseSimpleJson(headersJson)
                 val referer = headers["referer"] ?: headers["Referer"] ?: currentInputUrl
                 val origin = headers["origin"] ?: headers["Origin"] ?: extractOrigin(currentInputUrl)
-                val ua = headers["user-agent"] ?: headers["User-Agent"] ?: bypassUA
-                val jsCookie = headers["cookie"] ?: headers["Cookie"] ?: ""
-
-                val cm = CookieManager.getInstance()
-                cm.flush()
-
-                val rootDomain = getRootDomain(Uri.parse(referer).host)
-                val finalCookie = mergeCookies(
-                    jsCookie,
-                    cm.getCookie(videoUrl),
-                    cm.getCookie(referer),
-                    cm.getCookie("https://$rootDomain"),
-                    cm.getCookie(currentPageUrlGetter()),
-                    cm.getCookie(currentInputUrl)
-                )
+                // Never accept a page-supplied UA in the scoped flow: both
+                // verification and sniffing must use the WebView's real UA.
+                val ua = if (scopedWebSession) bypassUA else
+                    headers["user-agent"] ?: headers["User-Agent"] ?: bypassUA
+                val webScope = if (scopedWebSession) {
+                    WebSessionScope.from(currentPageUrlGetter(), videoUrl) ?: return
+                } else null
+                // The legacy path is left intact for other token types. Scoped
+                // sessions never flatten page, iframe and media cookies together.
+                val finalCookie = if (scopedWebSession) "" else {
+                    val jsCookie = headers["cookie"] ?: headers["Cookie"] ?: ""
+                    val cm = CookieManager.getInstance()
+                    cm.flush()
+                    val rootDomain = getRootDomain(Uri.parse(referer).host)
+                    mergeCookies(
+                        jsCookie, cm.getCookie(videoUrl), cm.getCookie(referer),
+                        cm.getCookie("https://$rootDomain"),
+                        cm.getCookie(currentPageUrlGetter()), cm.getCookie(currentInputUrl)
+                    )
+                }
 
                 val extraHeaders = headers.filterKeys { key ->
                     key.lowercase() !in listOf(
@@ -226,15 +233,15 @@ object WebViewSniffer {
                 extraHeaders["User-Agent"] = ua
                 if (finalCookie.isNotEmpty()) extraHeaders["Cookie"] = finalCookie
 
-                onVideoDetected(ResolvedToken(url = videoUrl, headers = extraHeaders))
+                onVideoDetected(ResolvedToken(url = videoUrl, headers = extraHeaders, webViewScope = webScope))
             } catch (e: Exception) {
-                Log.e(TAG, "Header parse error: ${e.message}")
+                if (!scopedWebSession) Log.e(TAG, "Header parse error: ${e.message}")
             }
         }
 
         @JavascriptInterface
         fun log(msg: String) {
-            if (com.streambd.iptv.BuildConfig.DEBUG) {
+            if (!scopedWebSession && com.streambd.iptv.BuildConfig.DEBUG) {
                 Log.d("WebViewSniffer_JS", msg)
             }
         }
@@ -245,27 +252,42 @@ object WebViewSniffer {
         context: Context,
         url: String,
         headers: Map<String, String>? = null,
-        userAgent: String? = null
+        userAgent: String? = null,
+        scopedWebSession: Boolean = false
     ): ResolvedToken? = withContext(Dispatchers.Main) {
         withTimeoutOrNull(60000L) { // TX3 Mini-র জন্য ৬০ সেকেন্ড টাইমআউট
             suspendCancellableCoroutine { continuation ->
                 var isResumed = false
                 var foundMpdUrl: String? = null
                 var foundMpdHeaders: Map<String, String>? = null
+                var foundMpdScope: WebSessionScope? = null
                 var foundKeyJson: String? = null
                 var mpdTimeoutRunnable: Runnable? = null
                 val handler = Handler(Looper.getMainLooper())
-                var currentPageUrl = url
-
-                // মোবাইল/সব ডিভাইসের জন্য Mobile User Agent
-                val bypassUA = userAgent
-                    ?: "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36"
+                val currentPageUrl = java.util.concurrent.atomic.AtomicReference(url)
 
                 CookieManager.getInstance().apply { setAcceptCookie(true) }
 
-                val webView = WebView(context).apply {
+                val webView = object : WebView(context) {
+                    // The scoped sniffer can use the real viewport without
+                    // stealing touch, D-pad or pointer events from the player.
+                    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+                        if (scopedWebSession) false else super.dispatchTouchEvent(event)
+                    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean =
+                        if (scopedWebSession) false else super.dispatchGenericMotionEvent(event)
+                    override fun dispatchHoverEvent(event: android.view.MotionEvent): Boolean =
+                        if (scopedWebSession) false else super.dispatchHoverEvent(event)
+                    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+                        if (scopedWebSession) false else super.dispatchKeyEvent(event)
+                }.apply {
                     alpha = 0f
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    if (scopedWebSession) {
+                        isFocusableInTouchMode = false
+                        isFocusable = false
+                        isClickable = false
+                        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    }
                     // TX3 Mini-র জন্য Software Rendering (ভালো ডিভাইসেও কোনো সমস্যা হবে না)
                     try {
                         setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
@@ -273,29 +295,6 @@ object WebViewSniffer {
                         Log.e(TAG, "Layer type error: ${e.message}")
                     }
                 }
-                CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
-
-                var addedToWindow = false
-                try {
-                    if (context is android.app.Activity && !context.isFinishing && !context.isDestroyed) {
-                        val rootView = context.findViewById<android.view.ViewGroup>(android.R.id.content)
-                        if (rootView != null) {
-                            rootView.addView(webView, android.view.ViewGroup.LayoutParams(20, 20))
-                            addedToWindow = true
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error attaching WebView to Activity", e)
-                }
-
-                if (!addedToWindow) {
-                    webView.measure(
-                        android.view.View.MeasureSpec.makeMeasureSpec(1280, android.view.View.MeasureSpec.EXACTLY),
-                        android.view.View.MeasureSpec.makeMeasureSpec(720, android.view.View.MeasureSpec.EXACTLY)
-                    )
-                    webView.layout(0, 0, 1280, 720)
-                }
-
                 var isCleanedUp = false
                 fun cleanup() {
                     if (isCleanedUp) return
@@ -314,6 +313,34 @@ object WebViewSniffer {
                 }
 
                 continuation.invokeOnCancellation { handler.post { cleanup() } }
+
+                try {
+                CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+                val bypassUA = userAgent?.takeIf { it.isNotBlank() }
+                    ?: if (scopedWebSession) webView.settings.userAgentString else
+                        "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36"
+
+                var addedToWindow = false
+                try {
+                    if (context is android.app.Activity && !context.isFinishing && !context.isDestroyed) {
+                        val rootView = context.findViewById<android.view.ViewGroup>(android.R.id.content)
+                        if (rootView != null) {
+                            val size = if (scopedWebSession) android.view.ViewGroup.LayoutParams.MATCH_PARENT else 20
+                            rootView.addView(webView, android.view.ViewGroup.LayoutParams(size, size))
+                            addedToWindow = true
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error attaching WebView to Activity", e)
+                }
+
+                if (!addedToWindow) {
+                    webView.measure(
+                        android.view.View.MeasureSpec.makeMeasureSpec(1280, android.view.View.MeasureSpec.EXACTLY),
+                        android.view.View.MeasureSpec.makeMeasureSpec(720, android.view.View.MeasureSpec.EXACTLY)
+                    )
+                    webView.layout(0, 0, 1280, 720)
+                }
 
                 val secretToken = java.util.UUID.randomUUID().toString()
 
@@ -335,18 +362,19 @@ object WebViewSniffer {
                                         licenseServer = foundKeyJson!!
                                     )
                                     continuation.resume(
-                                        ResolvedToken(url = resolved.url, headers = resolved.headers, drm = drmConfig)
+                                        ResolvedToken(url = resolved.url, headers = resolved.headers, drm = drmConfig, webViewScope = resolved.webViewScope)
                                     )
                                 } else {
                                     foundMpdUrl = resolved.url
                                     foundMpdHeaders = resolved.headers
+                                    foundMpdScope = resolved.webViewScope
                                     if (mpdTimeoutRunnable == null) {
                                         mpdTimeoutRunnable = Runnable {
                                             if (!isResumed) {
                                                 isResumed = true
                                                 cleanup()
                                                 continuation.resume(
-                                                    ResolvedToken(url = resolved.url, headers = resolved.headers)
+                                                    ResolvedToken(url = resolved.url, headers = resolved.headers, webViewScope = resolved.webViewScope)
                                                 )
                                             }
                                         }
@@ -372,12 +400,13 @@ object WebViewSniffer {
                                     licenseServer = keyJson
                                 )
                                 continuation.resume(
-                                    ResolvedToken(url = foundMpdUrl!!, headers = foundMpdHeaders, drm = drmConfig)
+                                    ResolvedToken(url = foundMpdUrl!!, headers = foundMpdHeaders, drm = drmConfig, webViewScope = foundMpdScope)
                                 )
                             }
                         }
                     },
-                    currentPageUrlGetter = { currentPageUrl }
+                    currentPageUrlGetter = { currentPageUrl.get() },
+                    scopedWebSession = scopedWebSession
                 )
 
                 webView.addJavascriptInterface(jsInterface, "AndroidBridge")
@@ -386,25 +415,26 @@ object WebViewSniffer {
                     javaScriptEnabled = true
                     domStorageEnabled = true
                     databaseEnabled = true
-                    allowFileAccess = true
-                    allowContentAccess = true
+                    allowFileAccess = !scopedWebSession
+                    allowContentAccess = !scopedWebSession
                     mediaPlaybackRequiresUserGesture = false
                     loadWithOverviewMode = true
                     useWideViewPort = true
-                    mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                    mixedContentMode = if (scopedWebSession) WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        else WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                     cacheMode = WebSettings.LOAD_DEFAULT
                     userAgentString = bypassUA
-                    setSupportMultipleWindows(true)
-                    javaScriptCanOpenWindowsAutomatically = true
+                    setSupportMultipleWindows(!scopedWebSession)
+                    javaScriptCanOpenWindowsAutomatically = !scopedWebSession
                     
                     // ⬇️ মেমরি সাশ্রয়ের জন্য ইমেজ লোড বন্ধ ⬇️
-                    blockNetworkImage = true 
-                    loadsImagesAutomatically = false 
+                    blockNetworkImage = !scopedWebSession
+                    loadsImagesAutomatically = scopedWebSession
                 }
 
                 webView.webChromeClient = object : WebChromeClient() {
                     override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage?): Boolean {
-                        Log.d("WebViewSniffer_Console", "${consoleMessage?.message()} -- From line ${consoleMessage?.lineNumber()} of ${consoleMessage?.sourceId()}")
+                        if (!scopedWebSession) Log.d("WebViewSniffer_Console", "${consoleMessage?.message()} -- From line ${consoleMessage?.lineNumber()} of ${consoleMessage?.sourceId()}")
                         return true
                     }
                 }
@@ -417,6 +447,7 @@ object WebViewSniffer {
                         var _b = window.AndroidBridge;
                         var _token = '$secretToken';
                         var _pageUrl = window.location.href;
+                        var _scopedWebSession = $scopedWebSession;
 
                         window.onerror = function(msg, url, line, col, error) {
                             if (_b) _b.log('[JS Error] ' + msg + ' at ' + url + ':' + line);
@@ -428,7 +459,7 @@ object WebViewSniffer {
                             h['Referer']    = _pageUrl;
                             h['Origin']     = window.location.origin || '';
                             h['User-Agent'] = navigator.userAgent || '';
-                            try { h['Cookie'] = document.cookie || ''; } catch(e) {}
+                            if (!_scopedWebSession) { try { h['Cookie'] = document.cookie || ''; } catch(e) {} }
                             if (extraObj) {
                                 for (var k in extraObj) {
                                     if (extraObj.hasOwnProperty(k)) h[k] = extraObj[k];
@@ -486,19 +517,23 @@ object WebViewSniffer {
                                 });
                             });
 
-                            var elements = document.querySelectorAll('button, div, span, a');
-                            for (var i = 0; i < elements.length; i++) {
-                                var el = elements[i];
-                                var txt = (el.innerText || '').toLowerCase().trim();
-                                if (txt === 'continue' || txt === 'start') {
-                                    try { el.click(); } catch(e){}
+                            // Do not click generic Continue/Start controls in a
+                            // session that may contain a human challenge.
+                            if (!_scopedWebSession) {
+                                var elements = document.querySelectorAll('button, div, span, a');
+                                for (var i = 0; i < elements.length; i++) {
+                                    var el = elements[i];
+                                    var txt = (el.innerText || '').toLowerCase().trim();
+                                    if (txt === 'continue' || txt === 'start') {
+                                        try { el.click(); } catch(e){}
+                                    }
                                 }
                             }
 
                             var videos = document.getElementsByTagName('video');
                             if (videos.length > 0) { try { videos[0].play(); } catch(e) {} }
 
-                            try {
+                            if (!_scopedWebSession) try {
                                 var clickEvent = document.createEvent('MouseEvents');
                                 clickEvent.initMouseEvent('click', true, true, window, 0, 0, 0,
                                     window.innerWidth/2, window.innerHeight/2,
@@ -512,8 +547,10 @@ object WebViewSniffer {
                             var origSrc = f.getAttribute('src') || f.getAttribute('data-src');
                             if (!origSrc) return;
                             report(origSrc);
-                            f.setAttribute('src', '');
-                            setTimeout(function() { f.setAttribute('src', origSrc); }, 100);
+                            if (!_scopedWebSession) {
+                                f.setAttribute('src', '');
+                                setTimeout(function() { f.setAttribute('src', origSrc); }, 100);
+                            }
                         });
 
                         var _observer = new MutationObserver(function(mutations) {
@@ -643,13 +680,14 @@ object WebViewSniffer {
                         var _b = window.AndroidBridge;
                         var _token = '$secretToken';
                         var _pageUrl = window.location.href;
+                        var _scopedWebSession = $scopedWebSession;
 
                         function buildHeadersJson(extra) {
                             var h = {};
                             h['Referer']    = _pageUrl;
                             h['Origin']     = window.location.origin || '';
                             h['User-Agent'] = navigator.userAgent || '';
-                            try { h['Cookie'] = document.cookie || ''; } catch(e) {}
+                            if (!_scopedWebSession) { try { h['Cookie'] = document.cookie || ''; } catch(e) {} }
                             if (extra) {
                                 for (var k in extra) {
                                     if (extra.hasOwnProperty(k)) h[k] = extra[k];
@@ -797,7 +835,9 @@ object WebViewSniffer {
                         error: android.net.http.SslError?
                     ) {
                         val requestUrl = error?.url ?: ""
-                        if (!requestUrl.contains("github.io", ignoreCase = true) &&
+                        if (scopedWebSession) {
+                            handler?.cancel()
+                        } else if (!requestUrl.contains("github.io", ignoreCase = true) &&
                             !requestUrl.contains("tmdb.org", ignoreCase = true)
                         ) {
                             handler?.proceed()
@@ -812,20 +852,25 @@ object WebViewSniffer {
                         error: android.webkit.WebResourceError?
                     ) {
                         super.onReceivedError(view, request, error)
-                        Log.e("WebViewSniffer_Debug", "Page Load Error: ${error?.description} for URL: ${request?.url}")
+                        if (!scopedWebSession) Log.e("WebViewSniffer_Debug", "Page Load Error: ${error?.description} for URL: ${request?.url}")
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         super.onPageStarted(view, url, favicon)
-                        if (!url.isNullOrBlank()) currentPageUrl = url
+                        if (!url.isNullOrBlank()) currentPageUrl.set(url)
                         view?.let { injectEarlyHooks(it) }
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
-                        if (!url.isNullOrBlank()) currentPageUrl = url
-                        Log.d("WebViewSniffer_Debug", "Page Finished Loading: $url")
-                        CookieManager.getInstance().flush()
+                        // A late finish callback from the previous navigation
+                        // must not overwrite the top-level origin of a newer
+                        // onPageStarted callback in the scoped flow.
+                        if (!scopedWebSession && !url.isNullOrBlank()) currentPageUrl.set(url)
+                        if (!scopedWebSession) {
+                            Log.d("WebViewSniffer_Debug", "Page Finished Loading: $url")
+                            CookieManager.getInstance().flush()
+                        }
 
                         view?.let { wv ->
                             injectDeepSniffer(wv)
@@ -842,12 +887,19 @@ object WebViewSniffer {
                         request: WebResourceRequest?
                     ): Boolean {
                         val reqUrl = request?.url?.toString() ?: return true
-                        if (!reqUrl.startsWith("http://") && !reqUrl.startsWith("https://")) return true
+                        if (scopedWebSession) {
+                            val lower = reqUrl.lowercase()
+                            if (lower == "about:blank" || lower == "about:srcdoc") return false
+                            if (WebOrigin.from(reqUrl) == null) return true
+                        } else if (!reqUrl.startsWith("http://") && !reqUrl.startsWith("https://")) {
+                            return true
+                        }
 
                         if (isVideoUrl(reqUrl) && !isAdUrl(reqUrl)) return false
 
                         if (request.isForMainFrame) {
-                            val curHost = Uri.parse(currentPageUrl).host ?: ""
+                            if (scopedWebSession) return isAdUrl(reqUrl)
+                            val curHost = Uri.parse(currentPageUrl.get()).host ?: ""
                             val newHost = Uri.parse(reqUrl).host ?: ""
 
                             if (!isSameDomain(curHost, newHost)) {
@@ -888,22 +940,25 @@ object WebViewSniffer {
                             } else {
                                 if (isAdVideoUrl(reqUrl)) return blockedResponse()
 
-                                val cm = CookieManager.getInstance()
-                                cm.flush()
-
                                 val referer = reqHeaders["Referer"] ?: reqHeaders["referer"]
-                                    ?: currentPageUrl.ifEmpty { url }
+                                    ?: currentPageUrl.get().ifEmpty { url }
                                 val origin = reqHeaders["Origin"] ?: reqHeaders["origin"]
                                     ?: extractOrigin(referer)
-                                val ua = reqHeaders["User-Agent"] ?: bypassUA
-                                val rootDomain = getRootDomain(Uri.parse(referer).host)
-
-                                val finalCookie = mergeCookies(
-                                    reqHeaders["Cookie"], reqHeaders["cookie"],
-                                    cm.getCookie(reqUrl), cm.getCookie(referer),
-                                    cm.getCookie("https://$rootDomain"),
-                                    cm.getCookie(currentPageUrl), cm.getCookie(url)
-                                )
+                                val ua = if (scopedWebSession) bypassUA else reqHeaders["User-Agent"] ?: bypassUA
+                                val webScope = if (scopedWebSession) {
+                                    WebSessionScope.from(currentPageUrl.get(), reqUrl) ?: return null
+                                } else null
+                                val finalCookie = if (scopedWebSession) "" else {
+                                    val cm = CookieManager.getInstance()
+                                    cm.flush()
+                                    val rootDomain = getRootDomain(Uri.parse(referer).host)
+                                    mergeCookies(
+                                        reqHeaders["Cookie"], reqHeaders["cookie"],
+                                        cm.getCookie(reqUrl), cm.getCookie(referer),
+                                        cm.getCookie("https://$rootDomain"),
+                                        cm.getCookie(currentPageUrl.get()), cm.getCookie(url)
+                                    )
+                                }
 
                                 val outHeaders = reqHeaders.filterKeys { k ->
                                     k.lowercase() !in listOf("referer", "origin", "cookie", "user-agent", "host")
@@ -926,18 +981,19 @@ object WebViewSniffer {
                                                 licenseServer = foundKeyJson!!
                                             )
                                             continuation.resume(
-                                                ResolvedToken(url = reqUrl, headers = outHeaders, drm = drmConfig)
+                                                ResolvedToken(url = reqUrl, headers = outHeaders, drm = drmConfig, webViewScope = webScope)
                                             )
                                         } else {
                                             foundMpdUrl = reqUrl
                                             foundMpdHeaders = outHeaders
+                                            foundMpdScope = webScope
                                             if (mpdTimeoutRunnable == null) {
                                                 mpdTimeoutRunnable = Runnable {
                                                     if (!isResumed) {
                                                         isResumed = true
                                                         cleanup()
                                                         continuation.resume(
-                                                            ResolvedToken(url = reqUrl, headers = outHeaders)
+                                                            ResolvedToken(url = reqUrl, headers = outHeaders, webViewScope = webScope)
                                                         )
                                                     }
                                                 }
@@ -947,7 +1003,7 @@ object WebViewSniffer {
                                     } else {
                                         isResumed = true
                                         cleanup()
-                                        continuation.resume(ResolvedToken(url = reqUrl, headers = outHeaders))
+                                        continuation.resume(ResolvedToken(url = reqUrl, headers = outHeaders, webViewScope = webScope))
                                     }
                                 }
                                 return null
@@ -962,18 +1018,27 @@ object WebViewSniffer {
                     }
                 }
 
-                val additionalHeaders = headers?.toMutableMap() ?: mutableMapOf()
-                if (userAgent != null) additionalHeaders["User-Agent"] = userAgent
+                val additionalHeaders = if (scopedWebSession) {
+                    WebVerificationSupport.pageHeaders(headers).toMutableMap()
+                } else {
+                    (headers?.toMutableMap() ?: mutableMapOf()).also {
+                        if (userAgent != null) it["User-Agent"] = userAgent
+                    }
+                }
 
-                try {
+                if (!scopedWebSession) try {
                     com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
                         .log("WebViewSniffer: Loading URL: $url")
                 } catch (e: Exception) {}
 
                 webView.loadUrl(url, additionalHeaders)
+                } catch (e: Exception) {
+                    cleanup()
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
             }
         } ?: run {
-            try {
+            if (!scopedWebSession) try {
                 com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
                     .recordException(Exception("WebViewSniffer Timeout after 60s for URL: $url"))
             } catch (e: Exception) {}

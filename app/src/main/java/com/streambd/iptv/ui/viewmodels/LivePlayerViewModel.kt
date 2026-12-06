@@ -74,6 +74,8 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
      * [_currentMediaSource] (or to [_resolutionFailed]).
      */
     private val resolveGeneration = AtomicInteger(0)
+    // Check-and-publish must be atomic with verification cancellation.
+    private val resolvePublishLock = Any()
 
     private companion object {
         const val TAG = "LivePlayerViewModel"
@@ -128,42 +130,55 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun resolveChannel(channel: Channel, sourceUrl: String) {
+    fun resolveChannel(channel: Channel, sourceUrl: String, foregroundContext: android.content.Context? = null) {
+        val sourceToken = com.streambd.iptv.utils.M3UParser.parseUrlHeaders(sourceUrl)
+            .custom["tokenurl"] ?: channel.tokenUrl
+        val usesWebSession = com.streambd.iptv.utils.WebVerificationSupport.isWebViewToken(sourceToken)
+        // Only the cancellable foreground WebView path retains an Activity, so
+        // it can attach to the window. Legacy work keeps application context.
+        val resolveContext = if (usesWebSession) foregroundContext ?: appContext else appContext
         // Bump the generation first so any in-flight older resolve is
         // invalidated even before its coroutine has finished unwinding.
-        val myGeneration = resolveGeneration.incrementAndGet()
-
-        resolveJob?.cancel()
-        _isLoading.value = true
-        _resolutionFailed.value = false
-        _currentMediaSource.value = null
+        val myGeneration = synchronized(resolvePublishLock) {
+            val generation = resolveGeneration.incrementAndGet()
+            resolveJob?.cancel()
+            resolveJob = null
+            _isLoading.value = true
+            _resolutionFailed.value = false
+            _currentMediaSource.value = null
+            generation
+        }
 
         val cacheKey = "${channel.name}|$sourceUrl"
-        val cachedParams = getCached(cacheKey)
+        // A web session can change or expire after interactive verification.
+        // Never reuse or publish cached token URLs for these sources.
+        val cachedParams = if (usesWebSession) null else getCached(cacheKey)
         val hasDrmInfo = channel.drm != null || sourceUrl.contains("drm", ignoreCase = true) || sourceUrl.contains("clearkey", ignoreCase = true)
         val isStaleCache = cachedParams != null && hasDrmInfo && cachedParams.drm == null
         if (cachedParams != null && !isStaleCache) {
-            // Cache hit — synchronous on the caller's (main) dispatcher, so no
-            // interleaving is possible. Still verify generation for
-            // consistency.
-            if (myGeneration == resolveGeneration.get()) {
-                try {
-                    _currentMediaSource.value =
-                        MediaResolver.buildMediaSource(appContext, cachedParams)
-                    _resolutionFailed.value = false
-                } catch (e: Exception) {
-                    Log.e(TAG, "buildMediaSource failed for cached ${channel.name}", e)
-                    _resolutionFailed.value = true
-                } finally {
+            // Build outside the lock, but check and publish atomically so a
+            // concurrent cancellation cannot restore an old cached source.
+            val built = try {
+                MediaResolver.buildMediaSource(appContext, cachedParams)
+            } catch (e: Exception) {
+                Log.e(TAG, "buildMediaSource failed for cached ${channel.name}", e)
+                null
+            }
+            synchronized(resolvePublishLock) {
+                if (myGeneration == resolveGeneration.get()) {
+                    _currentMediaSource.value = built
+                    _resolutionFailed.value = built == null
                     _isLoading.value = false
                 }
             }
             return
         }
 
-        resolveJob = viewModelScope.launch(Dispatchers.IO) {
+        // Install the job atomically with cancellation; a stale job must not
+        // be installed after a screen exit or a verification pause.
+        val newJob = viewModelScope.launch(Dispatchers.IO, start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
-                val params = MediaResolver.resolveMediaParams(appContext, channel, sourceUrl)
+                val params = MediaResolver.resolveMediaParams(resolveContext, channel, sourceUrl)
 
                 // ---- Generation check #1: bail out before expensive work. ----
                 if (myGeneration != resolveGeneration.get()) {
@@ -180,11 +195,11 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
                     // Resolver could not produce a usable URL. Mark failure so
                     // the UI can show an error card instead of a
                     // forever-spinner.
-                    _resolutionFailed.value = true
+                    synchronized(resolvePublishLock) {
+                        if (myGeneration == resolveGeneration.get()) _resolutionFailed.value = true
+                    }
                     return@launch
                 }
-
-                putCached(cacheKey, params)
 
                 val source = withContext(Dispatchers.Main) {
                     MediaResolver.buildMediaSource(appContext, params)
@@ -202,22 +217,37 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
                 }
                 ensureActive()
 
-                _currentMediaSource.value = source
-                _resolutionFailed.value = false
+                synchronized(resolvePublishLock) {
+                    if (myGeneration == resolveGeneration.get()) {
+                        if (!usesWebSession) putCached(cacheKey, params)
+                        _currentMediaSource.value = source
+                        _resolutionFailed.value = false
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to resolve ${channel.name}", e)
-                if (myGeneration == resolveGeneration.get()) {
-                    _resolutionFailed.value = true
+                if (usesWebSession) {
+                    Log.w(TAG, "WebView resolution failed: ${e.javaClass.simpleName}")
+                } else Log.e(TAG, "Failed to resolve ${channel.name}", e)
+                synchronized(resolvePublishLock) {
+                    if (myGeneration == resolveGeneration.get()) _resolutionFailed.value = true
                 }
             } finally {
                 // Only the latest generation may clear the loading flag; a
                 // stale job must not hide the spinner belonging to a newer
                 // job.
-                if (myGeneration == resolveGeneration.get()) {
-                    _isLoading.value = false
+                synchronized(resolvePublishLock) {
+                    if (myGeneration == resolveGeneration.get()) _isLoading.value = false
                 }
+            }
+        }
+        synchronized(resolvePublishLock) {
+            if (myGeneration == resolveGeneration.get()) {
+                resolveJob = newJob
+                newJob.start()
+            } else {
+                newJob.cancel()
             }
         }
     }
@@ -269,7 +299,10 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
     private fun needsWebView(channel: Channel, sourceUrl: String): Boolean {
         val u = channel.url.lowercase()
         val s = sourceUrl.lowercase()
-        val token = channel.tokenUrl?.lowercase().orEmpty()
+        val token = channel.tokenUrl?.trim()?.lowercase().orEmpty()
+        val parsedToken = com.streambd.iptv.utils.M3UParser.parseUrlHeaders(sourceUrl)
+            .custom["tokenurl"]
+        if (com.streambd.iptv.utils.WebVerificationSupport.isWebViewToken(parsedToken)) return true
 
         // Case 1: tokenurl= appears on the channel URL or the source URL.
         if (u.contains("tokenurl=") &&
@@ -311,9 +344,24 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun retryResolution(channel: Channel, sourceUrl: String) {
+    /** Stop and release a foreground resolver when the player screen exits. */
+    fun cancelForegroundResolution() {
+        synchronized(resolvePublishLock) {
+            resolveGeneration.incrementAndGet()
+            resolveJob?.cancel()
+            resolveJob = null
+            _currentMediaSource.value = null
+            _isLoading.value = false
+            _resolutionFailed.value = false
+        }
+    }
+
+    /** Stop the hidden resolver before the user opens verification. */
+    fun pauseResolutionForVerification() = cancelForegroundResolution()
+
+    fun retryResolution(channel: Channel, sourceUrl: String, foregroundContext: android.content.Context? = null) {
         val cacheKey = "${channel.name}|$sourceUrl"
         prefetchCache.remove(cacheKey)
-        resolveChannel(channel, sourceUrl)
+        resolveChannel(channel, sourceUrl, foregroundContext)
     }
 }

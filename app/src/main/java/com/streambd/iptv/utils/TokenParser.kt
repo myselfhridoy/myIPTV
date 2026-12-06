@@ -3,9 +3,14 @@ package com.streambd.iptv.utils
 import android.content.Context
 import com.streambd.iptv.data.models.DrmConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URL
@@ -13,6 +18,9 @@ import java.net.URLDecoder
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 import android.net.Uri
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class ResolvedToken(
     val url: String,
@@ -20,7 +28,8 @@ data class ResolvedToken(
     val drm: DrmConfig? = null,
     val mimeType: String? = null,
     val isMasterPlaylist: Boolean = false,
-    val needsPlaylistWrap: Boolean = false
+    val needsPlaylistWrap: Boolean = false,
+    val webViewScope: WebSessionScope? = null
 )
 
 object TokenParser {
@@ -29,6 +38,30 @@ object TokenParser {
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
+
+    // The optional streamBD provider shortcut must not use the legacy
+    // trust-all client or its shared cookie jar.
+    private val webShortcutClient: OkHttpClient by lazy {
+        UnsafeOkHttpClient.safe.newBuilder()
+            .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .build()
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private suspend fun Call.awaitWebShortcut(): Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+            override fun onResponse(call: Call, response: Response) {
+                if (cont.isActive) cont.resume(response) { response.close() } else response.close()
+            }
+        })
+    }
 
     internal const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -155,14 +188,15 @@ object TokenParser {
             return@withContext null
         }
 
-        val lowerTokenUrl = tokenUrl?.lowercase() ?: ""
+        val lowerTokenUrl = tokenUrl?.trim()?.lowercase() ?: ""
+        val isExplicitWebToken = WebVerificationSupport.isWebViewToken(lowerTokenUrl)
         if (lowerTokenUrl.contains("single_details") || lowerTokenUrl.contains("all_tv_channel")) {
             return@withContext null
         }
 
         // ─── Stalker / portal ─────────────────────────────────────────────────
         if (lowerTokenUrl == "create_link" || lowerTokenUrl == "stalker" ||
-            lowerTokenUrl == "portal" || isStalkerOrPortal
+            lowerTokenUrl == "portal" || (isStalkerOrPortal && !isExplicitWebToken)
         ) {
             val resolvedFromJson = resolveStalkerPortalOrJson(baseUrl, headers)
             if (resolvedFromJson != null) {
@@ -179,7 +213,7 @@ object TokenParser {
 
         // ─── YouTube ──────────────────────────────────────────────────────────
         if (lowerTokenUrl == "youtube" || lowerTokenUrl == "yt" ||
-            YouTubeExtractor.isYouTubeUrl(baseUrl)
+            (!isExplicitWebToken && YouTubeExtractor.isYouTubeUrl(baseUrl))
         ) {
             val ytToken = YouTubeExtractor.extractStreamUrl(baseUrl)
             if (ytToken != null) return@withContext ytToken
@@ -187,7 +221,14 @@ object TokenParser {
 
         // ─── streamBD / streamPlay (WebView sniffer) ──────────────────────────
         if (lowerTokenUrl == "streambd" || lowerTokenUrl == "streamplay") {
-            if (baseUrl.contains("sportsupa.sbs") || baseUrl.contains("streamed.pk")) {
+            val pageOrigin = WebOrigin.from(baseUrl) ?: return@withContext null
+            // An explicit playlist/addon UA wins; otherwise both interactive
+            // and hidden WebViews use the device's actual default WebView UA.
+            val webAgent = WebVerificationSupport.explicitUserAgent(headers)
+            val host = pageOrigin.host
+            if (host == "sportsupa.sbs" || host.endsWith(".sportsupa.sbs") ||
+                host == "streamed.pk" || host.endsWith(".streamed.pk")
+            ) {
                 try {
                     val uri = Uri.parse(baseUrl)
                     val matchId = uri.getQueryParameter("id")
@@ -204,7 +245,7 @@ object TokenParser {
                                 header("User-Agent", USER_AGENT)
                                 header("Referer", "https://sportsupa.sbs/")
                             }.build()
-                            httpClient.newCall(req).execute().use { res ->
+                            webShortcutClient.newCall(req).awaitWebShortcut().use { res ->
                                 if (res.isSuccessful) {
                                     val jsonArray = JSONArray(res.body?.string() ?: "[]")
                                     for (i in 0 until jsonArray.length()) {
@@ -227,13 +268,16 @@ object TokenParser {
                             }
                             if (sourceId != null) break
                         }
-                        if (sourceId != null) {
+                        val resolvedSourceId = sourceId
+                        if (resolvedSourceId != null) {
+                            val streamApiUrl = "https://streamed.pk/api/stream/".toHttpUrl().newBuilder()
+                                .addPathSegment(src).addPathSegment(resolvedSourceId).build()
                             val streamReq = Request.Builder()
-                                .url("https://streamed.pk/api/stream/${src}/${sourceId}").apply {
+                                .url(streamApiUrl).apply {
                                     header("User-Agent", USER_AGENT)
                                     header("Referer", "https://sportsupa.sbs/")
                                 }.build()
-                            httpClient.newCall(streamReq).execute().use { streamRes ->
+                            webShortcutClient.newCall(streamReq).awaitWebShortcut().use { streamRes ->
                                 if (streamRes.isSuccessful) {
                                     val streamArray = JSONArray(streamRes.body?.string() ?: "[]")
                                     var embedUrl: String? = null
@@ -242,33 +286,34 @@ object TokenParser {
                                         if (stObj.optInt("streamNo") == sno || (sno == 1 && i == 0)) {
                                             embedUrl = stObj.optString("embedUrl")
                                             if (embedUrl.isNullOrBlank()) {
-                                                embedUrl = "https://embedstreams.top/embed/${src}/${sourceId}/${sno}"
+                                                embedUrl = "https://embedstreams.top/embed/".toHttpUrl().newBuilder()
+                                                    .addPathSegment(src).addPathSegment(resolvedSourceId)
+                                                    .addPathSegment(sno.toString()).build().toString()
                                             }
                                             break
                                         }
                                     }
-                                    if (!embedUrl.isNullOrBlank()) {
+                                    if (!embedUrl.isNullOrBlank() && WebOrigin.from(embedUrl)?.scheme == "https") {
                                         val sniffed = WebViewSniffer.sniff(
-                                            context, embedUrl, headers, USER_AGENT
+                                            context, embedUrl, headers, webAgent, scopedWebSession = true
                                         )
-                                        if (sniffed != null &&
-                                            validateStreamUrl(sniffed.url, sniffed.headers ?: headers)
-                                        ) {
-                                            return@withContext sniffed
-                                        }
+                                        // Do not consume one-shot URLs or validate with a
+                                        // mismatched desktop UA/unsafe native client.
+                                        if (sniffed != null) return@withContext sniffed
                                     }
                                 }
                             }
                         }
                     }
-                } catch (e: Exception) { e.printStackTrace() }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A provider shortcut is optional; fall back to the page.
+                }
             }
-            val sniffed = WebViewSniffer.sniff(context, baseUrl, headers, USER_AGENT)
-            android.util.Log.d("TokenParser", "sniff result for $baseUrl = ${sniffed?.url}")
-            if (sniffed == null) return@withContext null
-            val ok = hasManifestExt(sniffed.url) ||
-                validateStreamUrl(sniffed.url, sniffed.headers ?: headers)
-            return@withContext if (ok) sniffed else null
+            return@withContext WebViewSniffer.sniff(
+                context, baseUrl, headers, webAgent, scopedWebSession = true
+            )
         }
 
         // ─── InfinityFree ─────────────────────────────────────────────────────
