@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StayCurrentPortrait
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -51,6 +52,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -74,6 +80,7 @@ import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzToolbar
+import com.streambd.iptv.ui.viewmodels.AddonSyncState
 
 private const val ADMIN_PIN = "1624"
 
@@ -92,6 +99,8 @@ fun SettingsScreen(
     isTvModeEnabled: Boolean,
     isPortraitPlayerEnabled: Boolean,
     hasUpdateAvailable: Boolean = false,
+    addonSyncState: AddonSyncState,
+    onSyncAddons: () -> Unit,
     onOpenNetworkStream: () -> Unit,
     onMenuItem: (AppMenuItem) -> Unit,
     onOpenAdmin: () -> Unit
@@ -155,6 +164,10 @@ fun SettingsScreen(
                     title = "Playlists",
                     onClick = { onMenuItem(AppMenuItem.Playlists) }
                 )
+            }
+
+            item(key = "set_sync_addons") {
+                SyncAddonsCard(state = addonSyncState, onClick = onSyncAddons)
             }
 
             item(key = "set_portrait") {
@@ -454,6 +467,69 @@ private fun SettingsSectionHeader(title: String) {
         letterSpacing = 0.6.sp,
         modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp)
     )
+}
+
+@Composable
+private fun SyncAddonsCard(state: AddonSyncState, onClick: () -> Unit) {
+    val syncing = state is AddonSyncState.Syncing
+    val subtitle = when (state) {
+        AddonSyncState.Idle -> "Refresh the VOD addon list and scripts"
+        AddonSyncState.Syncing -> "Refreshing the VOD addon registry…"
+        is AddonSyncState.Success ->
+            "Registry synced: ${state.total} addons (${state.enabled} enabled). Scripts reload with the next source search."
+        is AddonSyncState.Failure -> "Sync failed: ${state.message}"
+    }
+    FocusSurface(
+        onClick = onClick,
+        enabled = !syncing,
+        role = Role.Button,
+        modifier = Modifier.fillMaxWidth(),
+        shape = SettingCardShape,
+        containerColor = PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = SettingCardBorder,
+        ringColor = PlayzPrimary,
+        focusScale = 1f,
+        contentAlignment = Alignment.CenterStart,
+        propagateMinConstraints = true
+    ) { _ ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Refresh,
+                contentDescription = null,
+                tint = PlayzPrimary,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Sync Addons",
+                    color = PlayzTextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = subtitle,
+                    color = if (state is AddonSyncState.Failure) PlayzLiveRed else PlayzTextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
+            if (syncing) {
+                Spacer(Modifier.width(10.dp))
+                CircularProgressIndicator(
+                    color = PlayzPrimary,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(20.dp).semantics { contentDescription = "Syncing addons" }
+                )
+            }
+        }
+    }
 }
 
 @Composable

@@ -82,6 +82,7 @@ fun SourceSelectionScreen(
     val streamsRaw by mainViewModel.availableStreams.collectAsState()
     val selectedSeason by mainViewModel.selectedSeason.collectAsState()
     val selectedEpisode by mainViewModel.selectedEpisode.collectAsState()
+    val vodSourcesRevision by mainViewModel.vodSourcesRevision.collectAsState()
     val scheme = MaterialTheme.colorScheme
 
     var everHadMedia by remember { mutableStateOf(false) }
@@ -97,7 +98,7 @@ fun SourceSelectionScreen(
 
     val m = media!!
 
-    LaunchedEffect(m.id, selectedSeason, selectedEpisode) {
+    LaunchedEffect(m.id, selectedSeason, selectedEpisode, vodSourcesRevision) {
         val type = if (m.isMovie) "movie" else "tv"
         mainViewModel.fetchVodStreams(
             context = context,

@@ -8,6 +8,7 @@ import com.streambd.iptv.data.models.Channel
 import com.streambd.iptv.data.models.LiveCategory
 import com.streambd.iptv.data.models.StreamSource
 import com.streambd.iptv.data.repository.LiveRepository
+import com.streambd.iptv.utils.AddonSyncException
 import com.streambd.iptv.utils.AnalyticsLogger
 import com.streambd.iptv.utils.QuickJsAddonManager
 import kotlinx.coroutines.CancellationException
@@ -28,6 +29,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/** UI state for the explicit VOD-addon registry sync in Settings. */
+sealed interface AddonSyncState {
+    object Idle : AddonSyncState
+    object Syncing : AddonSyncState
+    data class Success(val total: Int, val enabled: Int) : AddonSyncState
+    data class Failure(val message: String) : AddonSyncState
+}
+
 class MainViewModel(application: android.app.Application) : androidx.lifecycle.AndroidViewModel(application) {
     private val liveRepository = LiveRepository()
 
@@ -44,6 +53,13 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
 
     private val _isLoadingAddons = MutableStateFlow(false)
     val isLoadingAddons: StateFlow<Boolean> = _isLoadingAddons.asStateFlow()
+
+    private val _addonSyncState = MutableStateFlow<AddonSyncState>(AddonSyncState.Idle)
+    val addonSyncState: StateFlow<AddonSyncState> = _addonSyncState.asStateFlow()
+
+    // Lets an already-composed source screen start a fresh lookup after sync.
+    private val _vodSourcesRevision = MutableStateFlow(0L)
+    val vodSourcesRevision: StateFlow<Long> = _vodSourcesRevision.asStateFlow()
 
     private val _categoryChannels = MutableStateFlow<Map<String, List<Channel>>>(emptyMap())
     val categoryChannels: StateFlow<Map<String, List<Channel>>> = _categoryChannels.asStateFlow()
@@ -91,6 +107,8 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     private var saveChannelJob: Job? = null
     private var enrichJob: Job? = null
     private var vodJob: Job? = null
+    private var addonLoadJob: Job? = null
+    private var addonLoadGeneration = 0L
     private val categoryFetchInFlight: MutableSet<String> =
     java.util.concurrent.ConcurrentHashMap.newKeySet()
 
@@ -550,17 +568,54 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     }
 
     fun fetchAddons(context: Context? = null) {
-        if (context == null) return
-        viewModelScope.launch {
-            _isLoadingAddons.value = true
+        if (context == null || _addonSyncState.value is AddonSyncState.Syncing) return
+        val generation = ++addonLoadGeneration
+        addonLoadJob?.cancel()
+        _isLoadingAddons.value = true
+        addonLoadJob = viewModelScope.launch {
             try {
-                _addons.value = QuickJsAddonManager.getAddons(context)
+                val addons = QuickJsAddonManager.getAddons(context)
+                if (generation == addonLoadGeneration) _addons.value = addons
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.w("MainViewModel", "Could not load saved addons", e)
+            } finally {
+                if (generation == addonLoadGeneration) _isLoadingAddons.value = false
+            }
+        }
+    }
+
+    /** Refresh registry and invalidate VOD scripts/results without clearing app data. */
+    fun syncAddons() {
+        if (_addonSyncState.value is AddonSyncState.Syncing) return
+        // A startup fetch must not overwrite the newer manual sync result.
+        addonLoadGeneration++
+        addonLoadJob?.cancel()
+        _isLoadingAddons.value = true
+        _addonSyncState.value = AddonSyncState.Syncing
+        viewModelScope.launch {
+            try {
+                val addons = QuickJsAddonManager.syncAddons(appContext)
+                _addons.value = addons
+                resetVodStreams()
+                _vodSourcesRevision.update { it + 1L }
+                _addonSyncState.value = AddonSyncState.Success(
+                    total = addons.size,
+                    enabled = addons.count { it.enabled }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: AddonSyncException) {
+                _addonSyncState.value = AddonSyncState.Failure(e.message ?: "Please try again.")
+            } catch (e: Exception) {
+                android.util.Log.w("MainViewModel", "Addon sync failed", e)
+                _addonSyncState.value = AddonSyncState.Failure("Could not sync addons. Please try again.")
             } finally {
                 _isLoadingAddons.value = false
+                if (_addonSyncState.value is AddonSyncState.Syncing) {
+                    _addonSyncState.value = AddonSyncState.Idle
+                }
             }
         }
     }

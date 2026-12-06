@@ -255,13 +255,18 @@ private fun MainTabContent(
             navController = navController,
             onMenuClick = null
         )
-        MainTab.Settings -> SettingsScreen(
-            isTvModeEnabled = isTvModeEnabled,
-            isPortraitPlayerEnabled = isPortraitPlayerEnabled,
-            hasUpdateAvailable = hasUpdateAvailable,
-            onOpenNetworkStream = { onSelectTab(MainTab.Stream) },
-            onMenuItem = onMenuItem,
-            onOpenAdmin = onOpenAdmin
-        )
+        MainTab.Settings -> {
+            val addonSyncState by mainViewModel.addonSyncState.collectAsState()
+            SettingsScreen(
+                isTvModeEnabled = isTvModeEnabled,
+                isPortraitPlayerEnabled = isPortraitPlayerEnabled,
+                hasUpdateAvailable = hasUpdateAvailable,
+                addonSyncState = addonSyncState,
+                onSyncAddons = mainViewModel::syncAddons,
+                onOpenNetworkStream = { onSelectTab(MainTab.Stream) },
+                onMenuItem = onMenuItem,
+                onOpenAdmin = onOpenAdmin
+            )
+        }
     }
 }

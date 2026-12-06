@@ -6,12 +6,11 @@ import android.util.Log
 import com.dokar.quickjs.quickJs
 import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.function
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import com.streambd.iptv.data.models.Addon
 import com.streambd.iptv.data.models.DrmConfig
 import com.streambd.iptv.data.models.StreamSource
 import com.streambd.iptv.data.models.Subtitle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
@@ -49,8 +48,8 @@ object QuickJsAddonManager {
     // holding a semaphore permit (and the user's waiting spinner) for 3 minutes.
     private const val JS_EXECUTION_TIMEOUT_MS = 45_000L
 
-    private var cachedAddons: List<Addon>? = null
-    private val addonScriptsCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val addonStoreLock = Any()
+    @Volatile private var addonStoreInstance: VodAddonStore? = null
     private val cookieCache = mutableListOf<okhttp3.Cookie>()
 
     // v2: used to push incremental emit() results to the Main thread
@@ -144,67 +143,41 @@ object QuickJsAddonManager {
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        // Bound the entire registry/script call, even if a server drips bytes.
+        .callTimeout(45, TimeUnit.SECONDS)
         .dns(safeDns)
         .build()
 
-    private val gson = Gson()
+    private fun addonStore(context: Context): VodAddonStore =
+        addonStoreInstance ?: synchronized(addonStoreLock) {
+            addonStoreInstance ?: run {
+                val prefs = context.applicationContext.getSharedPreferences(ADDONS_PREF_NAME, Context.MODE_PRIVATE)
+                val http = VodAddonHttp(client) { DEFAULT_REGISTRY_URL }
+                VodAddonStore(
+                    readSavedJson = { prefs.getString(ADDONS_KEY, null) },
+                    writeSavedJson = { json -> prefs.edit().putString(ADDONS_KEY, json).commit() },
+                    fetchRegistry = { http.fetchRegistry() },
+                    fetchScript = { addon -> http.fetchScript(addon) },
+                    onAutomaticLoadError = { error ->
+                        Log.w("QuickJsAddonManager", "Automatic addon registry load failed: ${error.message}")
+                    }
+                ).also { addonStoreInstance = it }
+            }
+        }
 
+    /**
+     * Normal startup reads the saved list. forceSync is kept for callers that
+     * already use it, but now performs the same real sync as Settings and
+     * throws on failure instead of silently reporting stale data as success.
+     */
     suspend fun getAddons(context: Context, forceSync: Boolean = false): List<Addon> =
         withContext(Dispatchers.IO) {
-            if (!forceSync && cachedAddons != null) {
-                return@withContext cachedAddons!!
-            }
-
-            val prefs = context.getSharedPreferences(ADDONS_PREF_NAME, Context.MODE_PRIVATE)
-            val savedAddonsJson = prefs.getString(ADDONS_KEY, null)
-
-            var addons = mutableListOf<Addon>()
-            if (savedAddonsJson != null) {
-                val type = object : TypeToken<List<Addon>>() {}.type
-                addons = gson.fromJson(savedAddonsJson, type)
-            }
-
-            if (forceSync || addons.isEmpty()) {
-                try {
-                    val req = Request.Builder().url(DEFAULT_REGISTRY_URL).build()
-                    val res = client.newCall(req).await()
-                    if (res.isSuccessful) {
-                        val body = res.body?.string()
-                        if (body != null) {
-                            val type = object : TypeToken<List<Addon>>() {}.type
-                            val registryAddons: List<Addon> = gson.fromJson(body, type)
-                            var changed = false
-                            for (rAddon in registryAddons) {
-                                val existingIndex = addons.indexOfFirst { it.id == rAddon.id }
-                                if (existingIndex >= 0) {
-                                    if (addons[existingIndex].url != rAddon.url ||
-                                        addons[existingIndex].name != rAddon.name
-                                    ) {
-                                        addons[existingIndex] = rAddon
-                                        changed = true
-                                    }
-                                } else {
-                                    addons.add(rAddon)
-                                    changed = true
-                                }
-                            }
-                            if (changed) {
-                                prefs.edit().putString(ADDONS_KEY, gson.toJson(addons)).apply()
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    try {
-                        com.google.firebase.crashlytics.FirebaseCrashlytics
-                            .getInstance().recordException(e)
-                    } catch (ce: Exception) {}
-                }
-            }
-
-            cachedAddons = addons
-            return@withContext addons
+            val store = addonStore(context)
+            (if (forceSync) store.sync() else store.snapshot()).addons
         }
+
+    /** Registry is fetched now; scripts are re-downloaded at the next VOD lookup. */
+    suspend fun syncAddons(context: Context): List<Addon> = getAddons(context, forceSync = true)
 
     suspend fun resolveFromAddons(
         context: Context,
@@ -214,8 +187,9 @@ object QuickJsAddonManager {
         episode: Int? = null,
         onSourceFound: (List<StreamSource>) -> Unit
     ) = withContext(Dispatchers.IO) {
-        val addons = getAddons(context)
-        val activeAddons = addons.filter { it.enabled }
+        val store = addonStore(context)
+        val snapshot = store.snapshot()
+        val activeAddons = snapshot.addons.filter { it.enabled }
 
         val cryptoJsCode = AddonV2Runtime.cryptoJsCode(context)
         val sdkCode = AddonV2Runtime.sdkCode(context)
@@ -223,19 +197,8 @@ object QuickJsAddonManager {
         val deferredResults = activeAddons.map { addon ->
             async {
                 try {
-                    var jsCode = addonScriptsCache[addon.id]
-                    if (jsCode == null) {
-                        val req = Request.Builder().url(addon.url).build()
-                        val res = client.newCall(req).await()
-                        if (res.isSuccessful) {
-                            jsCode = res.body?.use { it.string() }
-                            if (jsCode != null) {
-                                addonScriptsCache[addon.id] = jsCode
-                            }
-                        }
-                    }
-
-                    if (jsCode != null) {
+                    val jsCode = store.scriptFor(snapshot, addon)
+                    if (jsCode != null && store.isCurrent(snapshot)) {
                         // v2: incremental emission — every sb.emit() chunk is
                         // parsed and pushed to the UI immediately, deduplicated
                         // by url|quality|provider.
@@ -243,6 +206,8 @@ object QuickJsAddonManager {
                         val emittedAny = java.util.concurrent.atomic.AtomicBoolean(false)
 
                         val sourcesJson = jsExecutionSemaphore.withPermit {
+                            // The lookup may have waited for a permit while sync completed.
+                            if (!store.isCurrent(snapshot)) return@withPermit null
                             executeAddonInQuickJs(
                                 context, cryptoJsCode, sdkCode, jsCode, addon.name, addon.url,
                                 null, type, tmdbId, season, episode, null,
@@ -256,7 +221,9 @@ object QuickJsAddonManager {
                                                 emittedKeys.add("${s.url}|${s.quality}|${s.provider}")
                                             }
                                             if (fresh.isNotEmpty()) {
-                                                mainScope.launch { onSourceFound(fresh) }
+                                                mainScope.launch {
+                                                    if (store.isCurrent(snapshot)) onSourceFound(fresh)
+                                                }
                                             }
                                         }
                                     } catch (e: Exception) {
@@ -278,15 +245,19 @@ object QuickJsAddonManager {
                                 val mapped = parseStreamSourcesLoose(sourcesJson, addon.name)
                                 if (mapped.isNotEmpty()) {
                                     withContext(Dispatchers.Main) {
-                                        onSourceFound(mapped)
+                                        if (store.isCurrent(snapshot)) onSourceFound(mapped)
                                     }
                                 }
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.e("QuickJsAddonManager",
                                     "Failed to parse sources for ${addon.name}: ${e.message}")
                             }
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e("QuickJsAddonManager", "Addon ${addon.name} failed: ${e.message}", e)
                 }
@@ -477,6 +448,8 @@ object QuickJsAddonManager {
                                 }
                                 result.toString()
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             JSONObject().apply {
                                 put("internal_error", e.message ?: "Network error")
@@ -731,6 +704,8 @@ object QuickJsAddonManager {
 
                     evaluate<Any?>(scriptWrapper)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("QuickJsAddonManager", "[$addonName] Native exception: ${e.message}", e)
                 logBuilder?.append("NATIVE EXCEPTION: ")?.append(e.message)?.append("\n")
