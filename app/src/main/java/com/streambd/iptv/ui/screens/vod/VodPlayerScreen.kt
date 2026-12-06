@@ -42,6 +42,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.navigation.NavController
 import com.streambd.iptv.R
+import com.streambd.iptv.BuildConfig
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.awaitFocus
 import com.streambd.iptv.ui.components.PlaybackErrorPanel
@@ -63,6 +64,7 @@ import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 import com.streambd.iptv.utils.AnalyticsLogger
 import com.streambd.iptv.utils.ClearKeyHelper
+import com.streambd.iptv.utils.DebugPlaybackTrace as Trace
 import com.streambd.iptv.utils.MediaResolver
 import com.streambd.iptv.utils.PlayerSurfacePolicy
 import com.streambd.iptv.utils.PlaybackLogger
@@ -162,6 +164,7 @@ fun VodPlayerScreen(
     var verificationPaused by remember(stream) { mutableStateOf(false) }
 
     val retryPlayback: () -> Unit = {
+        if (verificationTarget != null) Trace.emit(Trace.Event.VOD_RETRY, retryToken)
         verificationPaused = false
         playerError = null
         resolveFailed = false
@@ -174,6 +177,7 @@ fun VodPlayerScreen(
     }
     val openVerification: (() -> Unit)? = if (verificationTarget != null) {
         {
+            Trace.emit(Trace.Event.VOD_VERIFY_REQUESTED, retryToken)
             // Cancels the LaunchedEffect and its hidden WebView. The dialog
             // has no resolver timeout and is entirely user-operated.
             resolutionEnabled = false
@@ -267,6 +271,9 @@ fun VodPlayerScreen(
         val parsedSource = com.streambd.iptv.utils.M3UParser.parseUrlHeaders(stream.url)
         val currentTokenUrl = parsedSource.custom["tokenurl"] ?: stream.tokenUrl
         val usesWebSession = WebVerificationSupport.isWebViewToken(currentTokenUrl)
+        if (usesWebSession) Trace.emit(Trace.Event.VOD_RESOLVE_BEGIN, attemptToken)
+        // 0=headers, 1=token resolver, 2=source setup, 3=create source, 4=prepare.
+        var traceStage = 0
         isResolving = true
         isLoading = true
         resolveFailed = false
@@ -299,6 +306,7 @@ fun VodPlayerScreen(
                 resolverUrl.contains("action=create_link", ignoreCase = true)
 
             var resolved: com.streambd.iptv.utils.ResolvedToken? = null
+            traceStage = 1
             if (!currentTokenUrl.isNullOrEmpty() || isStalkerOrPortal ||
                 com.streambd.iptv.utils.YouTubeExtractor.isYouTubeUrl(resolverUrl)
             ) {
@@ -314,10 +322,18 @@ fun VodPlayerScreen(
                 )
             }
 
+            if (usesWebSession) {
+                Trace.emit(Trace.Event.VOD_TOKEN_RESULT, attemptToken, a = if (resolved != null) 1 else 0)
+            }
+            traceStage = 2
+
             // The user can open verification before Compose has disposed this
             // effect. Check the shared state immediately after suspension so a
             // late result cannot start the old player in the meantime.
-            if (!resolutionEnabled || retryToken != attemptToken) return@LaunchedEffect
+            if (!resolutionEnabled || retryToken != attemptToken) {
+                if (usesWebSession) Trace.emit(Trace.Event.VOD_RESOLVE_STALE, attemptToken, a = traceStage)
+                return@LaunchedEffect
+            }
 
             if (resolved == null) {
                 val tokenLower = currentTokenUrl?.trim()?.lowercase().orEmpty()
@@ -325,6 +341,7 @@ fun VodPlayerScreen(
                     tokenLower == "crichd" || tokenLower == "dlhd" ||
                     Regex("""^[\\/]?\d+$""").matches(tokenLower)
                 if (mustUseResolver) {
+                    if (usesWebSession) Trace.emit(Trace.Event.VOD_RESOLVE_NO_RESULT, attemptToken)
                     throw IllegalStateException("Resolver failed for tokenUrl=$tokenLower")
                 }
             }
@@ -464,7 +481,10 @@ fun VodPlayerScreen(
                 }
             }
 
-            if (!resolutionEnabled || retryToken != attemptToken) return@LaunchedEffect
+            if (!resolutionEnabled || retryToken != attemptToken) {
+                if (usesWebSession) Trace.emit(Trace.Event.VOD_RESOLVE_STALE, attemptToken, a = traceStage)
+                return@LaunchedEffect
+            }
             var finalUrl = resolved?.url ?: stream.url
             val rawFinalHeaders = resolved?.headers ?: initialHeaders
             val finalHeaders = com.streambd.iptv.utils.TokenParser
@@ -503,6 +523,7 @@ fun VodPlayerScreen(
                 exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString() == finalUrl &&
                     exoPlayer.playbackState != Player.STATE_IDLE
             if (alreadyPlaying) {
+                if (usesWebSession) Trace.emit(Trace.Event.VOD_ALREADY_PLAYING, attemptToken)
                 isLoading = false
                 return@LaunchedEffect
             }
@@ -604,18 +625,34 @@ fun VodPlayerScreen(
                 mediaItemBuilder.setDrmConfiguration(drmBuilder.build())
             }
 
+            traceStage = 3
             val mediaSource = mediaSourceFactory.createMediaSource(mediaItemBuilder.build())
 
-            if (!resolutionEnabled || retryToken != attemptToken) return@LaunchedEffect
+            if (!resolutionEnabled || retryToken != attemptToken) {
+                if (usesWebSession) Trace.emit(Trace.Event.VOD_RESOLVE_STALE, attemptToken, a = traceStage)
+                return@LaunchedEffect
+            }
+            traceStage = 4
             exoPlayer.setMediaSource(mediaSource)
             exoPlayer.prepare()
             exoPlayer.playWhenReady = true
+            if (usesWebSession) Trace.emit(Trace.Event.VOD_PREPARE_RETURNED, attemptToken)
         } catch (e: kotlinx.coroutines.CancellationException) {
+            if (usesWebSession) Trace.emit(Trace.Event.VOD_RESOLVE_CANCELLED, attemptToken, a = traceStage)
             throw e
         } catch (e: Exception) {
-            if (!resolutionEnabled || retryToken != attemptToken) return@LaunchedEffect
+            if (!resolutionEnabled || retryToken != attemptToken) {
+                if (usesWebSession) Trace.emit(Trace.Event.VOD_RESOLVE_STALE, attemptToken, a = traceStage)
+                return@LaunchedEffect
+            }
             if (!usesWebSession) e.printStackTrace()
-            else android.util.Log.w("VodPlayer", "WebView resolution failed: ${e.javaClass.simpleName}")
+            else {
+                Trace.emit(
+                    Trace.Event.VOD_RESOLVE_FAILED, attemptToken,
+                    a = traceStage, b = if (e is IllegalStateException) 1 else 0
+                )
+                android.util.Log.w("VodPlayer", "WebView resolution failed: ${e.javaClass.simpleName}")
+            }
             isLoading = false
             isAwaitingFirstFrame = false
             resolveFailed = true
@@ -636,6 +673,7 @@ fun VodPlayerScreen(
     DisposableEffect(exoPlayer, stream) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (verificationTarget != null) Trace.emit(Trace.Event.VOD_STATE, retryToken, a = playbackState)
                 if (verificationPaused || !resolutionEnabled) {
                     isLoading = false
                     isPlayerReady = false
@@ -665,13 +703,52 @@ fun VodPlayerScreen(
                 }
             }
 
-            override fun onIsPlayingChanged(isPlayingState: Boolean) { isPlaying = isPlayingState }
+            override fun onIsPlayingChanged(isPlayingState: Boolean) {
+                if (verificationTarget != null) {
+                    Trace.emit(Trace.Event.VOD_IS_PLAYING, retryToken, a = if (isPlayingState) 1 else 0)
+                }
+                isPlaying = isPlayingState
+            }
+
+            override fun onVolumeChanged(volume: Float) {
+                if (verificationTarget != null) {
+                    Trace.emit(Trace.Event.VOD_VOLUME, retryToken, a = if (volume == 0f) 1 else 0)
+                }
+            }
+
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                if (BuildConfig.DEBUG && verificationTarget != null) {
+                    var videoGroups = 0
+                    var selectedVideoGroups = 0
+                    var audioGroups = 0
+                    var selectedAudioGroups = 0
+                    tracks.groups.forEach { group ->
+                        when (group.type) {
+                            C.TRACK_TYPE_VIDEO -> {
+                                videoGroups++
+                                if (group.isSelected) selectedVideoGroups++
+                            }
+                            C.TRACK_TYPE_AUDIO -> {
+                                audioGroups++
+                                if (group.isSelected) selectedAudioGroups++
+                            }
+                        }
+                    }
+                    Trace.emit(
+                        Trace.Event.VOD_TRACK_GROUPS, retryToken,
+                        a = videoGroups, b = selectedVideoGroups,
+                        c = audioGroups, d = selectedAudioGroups
+                    )
+                }
+            }
 
             override fun onRenderedFirstFrame() {
+                if (verificationTarget != null) Trace.emit(Trace.Event.VOD_FIRST_FRAME, retryToken)
                 isAwaitingFirstFrame = false
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (verificationTarget != null) Trace.emit(Trace.Event.VOD_PLAYER_ERROR, retryToken, a = error.errorCode)
                 if (verificationPaused || !resolutionEnabled) return
                 playerError = error
                 isLoading = false
@@ -929,6 +1006,9 @@ fun VodPlayerScreen(
                         onSeekTo = { positionMs -> exoPlayer.seekTo(positionMs) },
                         onToggleMute = {
                             isMuted = !isMuted
+                            if (verificationTarget != null) {
+                                Trace.emit(Trace.Event.VOD_MUTE_BUTTON, retryToken, a = if (isMuted) 1 else 0)
+                            }
                             exoPlayer.volume = if (isMuted) 0f else 1f
                         },
                         compact = portraitLayout,

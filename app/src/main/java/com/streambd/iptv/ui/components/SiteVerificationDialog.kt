@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.streambd.iptv.utils.DebugPlaybackTrace as Trace
 import com.streambd.iptv.utils.WebOrigin
 import com.streambd.iptv.utils.WebVerificationTarget
 import kotlinx.coroutines.CancellationException
@@ -60,19 +61,32 @@ fun SiteVerificationDialog(
     var currentHost by remember(target) { mutableStateOf(WebOrigin.from(target.url)?.host.orEmpty()) }
     var loadIssue by remember(target) { mutableStateOf<String?>(null) }
     var finishing by remember(target) { mutableStateOf(false) }
+    val traceId = remember(target) { Trace.newVerificationId() }
 
     DisposableEffect(target) {
+        Trace.emit(Trace.Event.VERIFY_OPEN, traceId)
         onDispose {
+            Trace.emit(Trace.Event.VERIFY_DISPOSE, traceId, a = if (webView != null) 1 else 0)
             webView?.let { view ->
                 try { view.stopLoading() } catch (_: Exception) { }
                 try { (view.parent as? ViewGroup)?.removeView(view) } catch (_: Exception) { }
-                try { view.destroy() } catch (_: Exception) { }
+                try {
+                    view.destroy()
+                    Trace.emit(Trace.Event.VERIFY_DESTROY_RETURNED, traceId)
+                } catch (_: Exception) {
+                    Trace.emit(Trace.Event.VERIFY_DESTROY_FAILED, traceId)
+                }
             }
         }
     }
 
     Dialog(
-        onDismissRequest = { if (!finishing) onCancel() },
+        onDismissRequest = {
+            if (!finishing) {
+                Trace.emit(Trace.Event.VERIFY_DISMISS, traceId)
+                onCancel()
+            }
+        },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             dismissOnBackPress = true,
@@ -125,8 +139,14 @@ fun SiteVerificationDialog(
                             view.webViewClient = object : WebViewClient() {
                                 override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) {
                                     super.onPageStarted(v, url, favicon)
+                                    Trace.emit(Trace.Event.VERIFY_PAGE_STARTED, traceId)
                                     url?.let { WebOrigin.from(it)?.host }?.let { currentHost = it }
                                     loadIssue = null
+                                }
+
+                                override fun onPageFinished(v: WebView?, url: String?) {
+                                    super.onPageFinished(v, url)
+                                    Trace.emit(Trace.Event.VERIFY_PAGE_FINISHED, traceId)
                                 }
 
                                 override fun shouldOverrideUrlLoading(v: WebView?, request: WebResourceRequest?): Boolean {
@@ -145,6 +165,7 @@ fun SiteVerificationDialog(
                                     handler: android.webkit.SslErrorHandler?,
                                     error: android.net.http.SslError?
                                 ) {
+                                    Trace.emit(Trace.Event.VERIFY_SSL_ERROR, traceId, a = error?.primaryError ?: -1)
                                     handler?.cancel()
                                     loadIssue = "Secure connection failed. Verification was stopped."
                                 }
@@ -155,6 +176,7 @@ fun SiteVerificationDialog(
                                     error: WebResourceError?
                                 ) {
                                     if (request?.isForMainFrame == true) {
+                                        Trace.emit(Trace.Event.VERIFY_MAIN_LOAD_ERROR, traceId, a = error?.errorCode ?: 0)
                                         loadIssue = "The site could not be loaded. Check your connection and WebView."
                                     }
                                 }
@@ -180,13 +202,17 @@ fun SiteVerificationDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    TextButton(onClick = onCancel, enabled = !finishing) { Text("Cancel") }
+                    TextButton(onClick = {
+                        Trace.emit(Trace.Event.VERIFY_CANCEL, traceId)
+                        onCancel()
+                    }, enabled = !finishing) { Text("Cancel") }
                     TextButton(onClick = { webView?.requestFocus(View.FOCUS_DOWN) }, enabled = !finishing && webView != null) {
                         Text("Focus page")
                     }
                     Button(
                         enabled = !finishing && webView != null,
                         onClick = {
+                            Trace.emit(Trace.Event.VERIFY_RETRY, traceId)
                             finishing = true
                             scope.launch {
                                 try {

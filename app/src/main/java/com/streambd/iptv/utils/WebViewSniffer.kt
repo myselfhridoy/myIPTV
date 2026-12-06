@@ -255,6 +255,7 @@ object WebViewSniffer {
         userAgent: String? = null,
         scopedWebSession: Boolean = false
     ): ResolvedToken? = withContext(Dispatchers.Main) {
+        val traceId = DebugPlaybackTrace.beginSniffer(scopedWebSession)
         withTimeoutOrNull(60000L) { // TX3 Mini-র জন্য ৬০ সেকেন্ড টাইমআউট
             suspendCancellableCoroutine { continuation ->
                 var isResumed = false
@@ -265,6 +266,7 @@ object WebViewSniffer {
                 var mpdTimeoutRunnable: Runnable? = null
                 val handler = Handler(Looper.getMainLooper())
                 val currentPageUrl = java.util.concurrent.atomic.AtomicReference(url)
+                val tracedNetworkCandidate = java.util.concurrent.atomic.AtomicBoolean(false)
 
                 CookieManager.getInstance().apply { setAcceptCookie(true) }
 
@@ -299,6 +301,7 @@ object WebViewSniffer {
                 fun cleanup() {
                     if (isCleanedUp) return
                     isCleanedUp = true
+                    DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_CLEANUP, traceId)
                     handler.removeCallbacksAndMessages(null)
                     try {
                         webView.stopLoading()
@@ -309,10 +312,16 @@ object WebViewSniffer {
                             }
                         } catch (e: Exception) {}
                         webView.destroy()
-                    } catch (e: Exception) {}
+                        DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_DESTROY_RETURNED, traceId)
+                    } catch (e: Exception) {
+                        DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_DESTROY_FAILED, traceId)
+                    }
                 }
 
-                continuation.invokeOnCancellation { handler.post { cleanup() } }
+                continuation.invokeOnCancellation {
+                    DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_CANCEL_REQUESTED, traceId)
+                    handler.post { cleanup() }
+                }
 
                 try {
                 CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
@@ -334,6 +343,10 @@ object WebViewSniffer {
                     Log.e(TAG, "Error attaching WebView to Activity", e)
                 }
 
+                DebugPlaybackTrace.emit(
+                    DebugPlaybackTrace.Event.SNIFF_ATTACHED, traceId,
+                    a = if (addedToWindow) 1 else 0
+                )
                 if (!addedToWindow) {
                     webView.measure(
                         android.view.View.MeasureSpec.makeMeasureSpec(1280, android.view.View.MeasureSpec.EXACTLY),
@@ -349,6 +362,7 @@ object WebViewSniffer {
                     currentInputUrl = url,
                     bypassUA = bypassUA,
                     onVideoDetected = { resolved ->
+                        DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_JS_CANDIDATE, traceId)
                         handler.post {
                             if (isResumed) return@post
                             val lowerUrl = resolved.url.lowercase()
@@ -836,6 +850,9 @@ object WebViewSniffer {
                     ) {
                         val requestUrl = error?.url ?: ""
                         if (scopedWebSession) {
+                            DebugPlaybackTrace.emit(
+                                DebugPlaybackTrace.Event.SNIFF_SSL_ERROR, traceId, a = error?.primaryError ?: -1
+                            )
                             handler?.cancel()
                         } else if (!requestUrl.contains("github.io", ignoreCase = true) &&
                             !requestUrl.contains("tmdb.org", ignoreCase = true)
@@ -852,17 +869,35 @@ object WebViewSniffer {
                         error: android.webkit.WebResourceError?
                     ) {
                         super.onReceivedError(view, request, error)
+                        if (scopedWebSession && request?.isForMainFrame == true) {
+                            DebugPlaybackTrace.emit(
+                                DebugPlaybackTrace.Event.SNIFF_MAIN_LOAD_ERROR, traceId, a = error?.errorCode ?: 0
+                            )
+                        }
                         if (!scopedWebSession) Log.e("WebViewSniffer_Debug", "Page Load Error: ${error?.description} for URL: ${request?.url}")
+                    }
+
+                    override fun onReceivedHttpError(
+                        view: WebView?, request: WebResourceRequest?, response: WebResourceResponse?
+                    ) {
+                        super.onReceivedHttpError(view, request, response)
+                        if (scopedWebSession && request?.isForMainFrame == true) {
+                            DebugPlaybackTrace.emit(
+                                DebugPlaybackTrace.Event.SNIFF_MAIN_HTTP_ERROR, traceId, a = response?.statusCode ?: 0
+                            )
+                        }
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         super.onPageStarted(view, url, favicon)
+                        DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_PAGE_STARTED, traceId)
                         if (!url.isNullOrBlank()) currentPageUrl.set(url)
                         view?.let { injectEarlyHooks(it) }
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
+                        DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_PAGE_FINISHED, traceId)
                         // A late finish callback from the previous navigation
                         // must not overwrite the top-level origin of a newer
                         // onPageStarted callback in the scoped flow.
@@ -933,6 +968,9 @@ object WebViewSniffer {
                         val lowerUrl = reqUrl.lowercase()
 
                         if (isVideoUrl(reqUrl)) {
+                            if (traceId != 0 && tracedNetworkCandidate.compareAndSet(false, true)) {
+                                DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_REQUEST_CANDIDATE, traceId)
+                            }
                             if ((url.contains("crichd") || url.contains("daddylive")) &&
                                 (lowerUrl.contains(".mp4") || lowerUrl.contains(".webm"))
                             ) {
@@ -1038,6 +1076,7 @@ object WebViewSniffer {
                 }
             }
         } ?: run {
+            DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_TIMEOUT, traceId)
             if (!scopedWebSession) try {
                 com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
                     .recordException(Exception("WebViewSniffer Timeout after 60s for URL: $url"))
