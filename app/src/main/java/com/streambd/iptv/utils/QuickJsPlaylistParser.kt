@@ -23,6 +23,7 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.InetAddress
@@ -100,7 +101,14 @@ object QuickJsPlaylistParser {
             .build()
     }
 
-    suspend fun executeJsPlaylist(context: Context, jsCode: String): JsPlaylistResult = withContext(Dispatchers.IO) {
+    // v2: for fetch calls with credentials: "omit" — keeps addon sessions isolated
+    private val safeFetchNoCookiesClient by lazy {
+        safeFetchClient.newBuilder()
+            .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+            .build()
+    }
+
+    suspend fun executeJsPlaylist(context: Context, jsCode: String, namespace: String = "live"): JsPlaylistResult = withContext(Dispatchers.IO) {
         jsExecutionSemaphore.withPermit {
             // Overall timeout for execution (5 minutes). Because quickJs block is suspendable, this natively interrupts JS!
             val result = withTimeoutOrNull(300000L) {
@@ -149,21 +157,27 @@ object QuickJsPlaylistParser {
                             null
                         }
 
-                        // Register async fetch
+                        // Register async fetch (v2: + final url, base64, timeoutMs, credentials omit)
                         asyncFunction("nativeFetchStr") { args ->
                             val url = args.getOrNull(0)?.toString() ?: return@asyncFunction "{}"
                             val optionsJson = args.getOrNull(1)?.toString()
-                            
+
                             try {
                                 val reqBuilder = Request.Builder().url(url)
                                 var method = "GET"
                                 var bodyString: String? = null
                                 var contentType = "application/x-www-form-urlencoded"
+                                var omitCookies = false
+                                var wantBase64 = false
+                                var timeoutMs = 0L
 
-                                if (!optionsJson.isNullOrBlank()) {
+                                if (!optionsJson.isNullOrBlank() && optionsJson != "null" && optionsJson != "undefined") {
                                     val obj = JSONObject(optionsJson)
+                                    omitCookies = obj.optString("credentials", "") == "omit"
+                                    wantBase64 = obj.optBoolean("base64", false)
+                                    timeoutMs = obj.optLong("timeoutMs", 0L)
                                     if (obj.has("method")) method = obj.getString("method").uppercase()
-                                    if (obj.has("body")) bodyString = obj.getString("body")
+                                    if (obj.has("body") && !obj.isNull("body")) bodyString = obj.getString("body")
                                     if (obj.has("headers")) {
                                         val headersObj = obj.getJSONObject("headers")
                                         headersObj.keys().forEach { k ->
@@ -184,28 +198,106 @@ object QuickJsPlaylistParser {
                                     reqBuilder.method(method, null)
                                 }
 
+                                // v2: per-request timeout override (1s..120s)
+                                val baseClient = if (omitCookies) safeFetchNoCookiesClient else safeFetchClient
+                                val clientToUse = if (timeoutMs in 1000L..120000L) {
+                                    baseClient.newBuilder()
+                                        .connectTimeout(minOf(timeoutMs, 30_000L), TimeUnit.MILLISECONDS)
+                                        .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                                        .build()
+                                } else baseClient
+
                                 // We wrap OkHttp execution in IO context. Suspension point inside JS!
-                                val response = safeFetchClient.newCall(reqBuilder.build()).await()
-                                
-                                val resHeaders = JSONObject()
-                                response.headers.names().forEach { name ->
-                                    resHeaders.put(name, response.headers[name])
+                                clientToUse.newCall(reqBuilder.build()).await().use { response ->
+                                    val resHeaders = JSONObject()
+                                    response.headers.names().forEach { name ->
+                                        resHeaders.put(name, response.headers[name])
+                                    }
+
+                                    val resultObj = JSONObject().apply {
+                                        put("ok", response.isSuccessful)
+                                        put("status", response.code)
+                                        put("url", response.request.url.toString())
+                                        put("headers", resHeaders)
+                                        if (wantBase64) {
+                                            val bytes = response.body?.bytes() ?: ByteArray(0)
+                                            put("base64", Base64.encodeToString(bytes, Base64.NO_WRAP))
+                                            put("body", "")
+                                        } else {
+                                            put("body", response.body?.string() ?: "")
+                                        }
+                                    }
+                                    resultObj.toString()
                                 }
-                                
-                                val responseBody = response.body?.string() ?: ""
-                                
-                                val resultObj = JSONObject().apply {
-                                    put("ok", response.isSuccessful)
-                                    put("status", response.code)
-                                    put("headers", resHeaders)
-                                    put("body", responseBody)
-                                }
-                                resultObj.toString()
                             } catch (e: Exception) {
                                 JSONObject().apply {
                                     put("internal_error", e.message ?: "Network error")
+                                    put("error", e.message ?: "Network error")
                                 }.toString()
                             }
+                        }
+
+                        // ---- Addon SDK v2 natives (sb.* backing functions) ----
+                        val sbStorage = AddonV2Runtime.storage(context, "live:$namespace")
+
+                        function("__sbStorageGet") { args ->
+                            sbStorage.get(args.getOrNull(0)?.toString() ?: "") ?: ""
+                        }
+                        function("__sbStorageSet") { args ->
+                            val k = args.getOrNull(0)?.toString() ?: ""
+                            val v = args.getOrNull(1)?.toString() ?: ""
+                            if (k.isNotEmpty()) sbStorage.set(k, v)
+                            true
+                        }
+                        function("__sbStorageRemove") { args ->
+                            sbStorage.remove(args.getOrNull(0)?.toString() ?: "")
+                            true
+                        }
+                        function("__sbStorageKeys") { args ->
+                            JSONArray(sbStorage.keys()).toString()
+                        }
+                        function("__sbSleep") { args ->
+                            val ms = (args.getOrNull(0) as? Number)?.toLong() ?: 0L
+                            if (ms in 1L..30_000L) {
+                                try { Thread.sleep(ms) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+                            }
+                            null
+                        }
+                        function("__sbLog") { args ->
+                            Log.d(TAG, "JS: ${args.joinToString(" ")}")
+                            null
+                        }
+                        function("__sbError") { args ->
+                            Log.e(TAG, "JS: ${args.joinToString(" ")}")
+                            null
+                        }
+                        function("__sbProgress") { args ->
+                            val pct = (args.getOrNull(0) as? Number)?.toInt() ?: 0
+                            val msg = args.getOrNull(1)?.toString() ?: ""
+                            Log.d(TAG, "JS PROGRESS $pct% — $msg")
+                            null
+                        }
+                        function("__sbGetCookies") { args ->
+                            val str = args.getOrNull(0)?.toString() ?: return@function ""
+                            val httpUrl = str.toHttpUrlOrNull() ?: return@function ""
+                            memoryCookieJar.loadForRequest(httpUrl).joinToString("; ") { "${it.name}=${it.value}" }
+                        }
+                        function("__sbSetCookies") { args ->
+                            val u = args.getOrNull(0)?.toString() ?: return@function false
+                            val c = args.getOrNull(1)?.toString() ?: return@function false
+                            val httpUrl = u.toHttpUrlOrNull() ?: return@function false
+                            val cookie = AddonV2Runtime.parseSingleCookie(c, httpUrl) ?: return@function false
+                            memoryCookieJar.saveFromResponse(httpUrl, listOf(cookie))
+                            true
+                        }
+                        function("__sbBtoa") { args ->
+                            val str = args.getOrNull(0)?.toString() ?: ""
+                            Base64.encodeToString(str.toByteArray(Charsets.ISO_8859_1), Base64.NO_WRAP)
+                        }
+                        function("__sbAtob") { args ->
+                            try {
+                                String(Base64.decode(args.getOrNull(0)?.toString() ?: "", Base64.DEFAULT), Charsets.ISO_8859_1)
+                            } catch (_: Exception) { "" }
                         }
                         
                         val polyfill = """
@@ -254,7 +346,13 @@ object QuickJsPlaylistParser {
                         """.trimIndent()
                         
                         evaluate<String>("$polyfill\n; 'ok';")
-                        
+
+                        // v2: Addon SDK (sb.*) + CryptoJS available to every live addon
+                        val sdkCode = AddonV2Runtime.sdkCode(context)
+                        if (sdkCode.isNotBlank()) evaluate<String>("$sdkCode\n; 'ok';")
+                        val cryptoCode = AddonV2Runtime.cryptoJsCode(context)
+                        if (cryptoCode.isNotBlank()) evaluate<String>("$cryptoCode\n; 'ok';")
+
                         val scriptWrapper = """
                             // Define wrapper logic in async IIFE
                             (async function() {
@@ -262,25 +360,27 @@ object QuickJsPlaylistParser {
                                     // Evaluate user's code inside this async scope
                                     // Because evaluate is called directly, we just inject their code
                                     $jsCode
-                                    
+
                                     if (typeof generatePlaylist === 'function') {
-                                        var res = generatePlaylist();
+                                        var res = generatePlaylist({ sdk: 2 });
                                         if (res instanceof Promise) {
                                             res = await res;
                                         }
                                         if (res !== undefined && res !== null) {
-                                            nativeSend(String(res));
+                                            // v2: objects are auto-serialized — return
+                                            // sb.live(channels) JSON or a plain object
+                                            nativeSend(typeof res === 'string' ? res : JSON.stringify(res));
                                         } else {
-                                            nativeSend(""); 
+                                            nativeSend("");
                                         }
                                     }
                                 } catch (e) {
                                     nativeError(e.toString());
-                                    nativeSend(""); 
+                                    nativeSend("");
                                 }
                             })();
                         """.trimIndent()
-                        
+
                         evaluate<String>("$scriptWrapper\n; 'ok';")
                     }
                 } catch (e: Exception) {
