@@ -26,6 +26,7 @@ import kotlin.coroutines.resumeWithException
 object WebViewSniffer {
 
     private const val TAG = "WebViewSniffer"
+    private const val HLS_MIME_TYPE = "application/x-mpegURL"
 
     private val knownStreamDomains = listOf(
         "dlhd", "daddylive", "streamserver", "hdstreams",
@@ -58,10 +59,28 @@ object WebViewSniffer {
     private val pageUrlExts = listOf(".php", ".html", ".htm", ".asp", ".aspx", ".jsp")
 
     private val videoExtRegex = Regex("""\.(m3u8|mpd|mp4|webm|flv|mkv)(?=$|[/;])""", RegexOption.IGNORE_CASE)
+    private val hlsPathRegex = Regex("""\.m3u8(?=$|[/;])""", RegexOption.IGNORE_CASE)
     private val bareVideoNames = setOf("manifest", "chunklist")
 
-    private fun isVideoUrl(url: String): Boolean {
+    // Only explicit HTTP(S) HLS paths take precedence over page-hint strings.
+    // WebSessionScope still applies its credential and transport checks later.
+    private fun isExplicitHlsUrl(url: String): Boolean = try {
+        val parsed = Uri.parse(url)
+        val scheme = parsed.scheme?.lowercase()
+        val path = parsed.path.orEmpty()
+        val looksLikePage = pageUrlExts.any { path.endsWith(it, ignoreCase = true) }
+        (scheme == "http" || scheme == "https") && !parsed.host.isNullOrBlank() &&
+            !looksLikePage && hlsPathRegex.containsMatchIn(path)
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun isVideoUrl(url: String, scopedWebSession: Boolean): Boolean {
         if (url.isBlank()) return false
+        // `streambd`, `streamplay` and `tokenurl` may occur in a host, path or
+        // signed query of the actual manifest. Page-hint filtering must not
+        // reject a genuine, explicit HLS path in the scoped WebView flow.
+        if (scopedWebSession && isExplicitHlsUrl(url)) return true
         val lower = url.lowercase()
         if (pageUrlHints.any { lower.contains(it) }) return false
         if (pageUrlExts.any { lower.substringBefore("?").endsWith(it) }) return false
@@ -77,7 +96,21 @@ object WebViewSniffer {
         return !last.contains('.') && last in bareVideoNames
     }
 
-    private fun isAdVideoUrl(url: String) = adVideoKeywords.any { url.lowercase().contains(it) }
+    private fun isAdVideoUrl(url: String, scopedWebSession: Boolean): Boolean {
+        // Signed query values can coincidentally contain ad words. Retain ad
+        // checks on host, path and query keys for explicit scoped HLS; keep
+        // legacy whole-URL behavior for all other candidates.
+        val inspected = if (scopedWebSession && isExplicitHlsUrl(url)) {
+            try {
+                val parsed = Uri.parse(url)
+                val queryKeys = parsed.encodedQuery.orEmpty().split('&')
+                    .joinToString("&") { it.substringBefore('=') }
+                parsed.host.orEmpty() + parsed.path.orEmpty() + "?" + queryKeys
+            } catch (_: Exception) { url }
+        } else url
+        val lower = inspected.lowercase()
+        return adVideoKeywords.any { lower.contains(it) }
+    }
 
     // ফিক্সড: Query Parameter-এ ad থাকলেও যেন আসল ভিডিও ব্লক না হয়
     private fun isAdUrl(url: String): Boolean {
@@ -183,8 +216,10 @@ object WebViewSniffer {
         private val onVideoDetected: (ResolvedToken) -> Unit,
         private val onKeyFound: (String) -> Unit,
         private val currentPageUrlGetter: () -> String,
-        private val scopedWebSession: Boolean
+        private val scopedWebSession: Boolean,
+        private val traceId: Int
     ) {
+        private val tracedHlsScopeRejection = if (traceId != 0) java.util.concurrent.atomic.AtomicBoolean(false) else null
         @JavascriptInterface
         fun onClearKey(token: String, keyJson: String) {
             if (token != secretToken) return
@@ -195,7 +230,7 @@ object WebViewSniffer {
         fun onVideoFoundWithHeaders(token: String, videoUrl: String, headersJson: String) {
             if (token != secretToken) return
             if (videoUrl.isBlank()) return
-            if (!isVideoUrl(videoUrl) || isAdVideoUrl(videoUrl) || isAdUrl(videoUrl)) return
+            if (!isVideoUrl(videoUrl, scopedWebSession) || isAdVideoUrl(videoUrl, scopedWebSession) || isAdUrl(videoUrl)) return
 
             try {
                 val headers = parseSimpleJson(headersJson)
@@ -206,7 +241,12 @@ object WebViewSniffer {
                 val ua = if (scopedWebSession) bypassUA else
                     headers["user-agent"] ?: headers["User-Agent"] ?: bypassUA
                 val webScope = if (scopedWebSession) {
-                    WebSessionScope.from(currentPageUrlGetter(), videoUrl) ?: return
+                    WebSessionScope.from(currentPageUrlGetter(), videoUrl) ?: run {
+                        if (isExplicitHlsUrl(videoUrl) && tracedHlsScopeRejection?.compareAndSet(false, true) == true) {
+                            DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_HLS_SCOPE_REJECTED, traceId, a = 1)
+                        }
+                        return
+                    }
                 } else null
                 // The legacy path is left intact for other token types. Scoped
                 // sessions never flatten page, iframe and media cookies together.
@@ -233,7 +273,11 @@ object WebViewSniffer {
                 extraHeaders["User-Agent"] = ua
                 if (finalCookie.isNotEmpty()) extraHeaders["Cookie"] = finalCookie
 
-                onVideoDetected(ResolvedToken(url = videoUrl, headers = extraHeaders, webViewScope = webScope))
+                onVideoDetected(ResolvedToken(
+                    url = videoUrl, headers = extraHeaders,
+                    mimeType = if (scopedWebSession && isExplicitHlsUrl(videoUrl)) HLS_MIME_TYPE else null,
+                    webViewScope = webScope
+                ))
             } catch (e: Exception) {
                 if (!scopedWebSession) Log.e(TAG, "Header parse error: ${e.message}")
             }
@@ -267,6 +311,10 @@ object WebViewSniffer {
                 val handler = Handler(Looper.getMainLooper())
                 val currentPageUrl = java.util.concurrent.atomic.AtomicReference(url)
                 val tracedNetworkCandidate = java.util.concurrent.atomic.AtomicBoolean(false)
+                // Only coarse, bounded request-shape flags are emitted; never a
+                // URL, query, domain, header value or hash. No allocation in release.
+                val tracedHlsShapes = if (traceId != 0) java.util.concurrent.ConcurrentHashMap.newKeySet<Int>() else null
+                val tracedHlsScopeRejection = if (traceId != 0) java.util.concurrent.atomic.AtomicBoolean(false) else null
 
                 CookieManager.getInstance().apply { setAcceptCookie(true) }
 
@@ -362,12 +410,15 @@ object WebViewSniffer {
                     currentInputUrl = url,
                     bypassUA = bypassUA,
                     onVideoDetected = { resolved ->
-                        DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_JS_CANDIDATE, traceId)
+                        DebugPlaybackTrace.emit(
+                            DebugPlaybackTrace.Event.SNIFF_JS_CANDIDATE, traceId,
+                            a = if (isExplicitHlsUrl(resolved.url)) 1 else 0
+                        )
                         handler.post {
                             if (isResumed) return@post
                             val lowerUrl = resolved.url.lowercase()
 
-                            if (lowerUrl.contains(".mpd")) {
+                            if (!(scopedWebSession && isExplicitHlsUrl(resolved.url)) && lowerUrl.contains(".mpd")) {
                                 if (foundKeyJson != null) {
                                     isResumed = true
                                     cleanup()
@@ -398,6 +449,9 @@ object WebViewSniffer {
                             } else {
                                 isResumed = true
                                 cleanup()
+                                if (scopedWebSession && isExplicitHlsUrl(resolved.url)) {
+                                    DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_HLS_HANDOFF, traceId, a = 1)
+                                }
                                 continuation.resume(resolved)
                             }
                         }
@@ -420,7 +474,8 @@ object WebViewSniffer {
                         }
                     },
                     currentPageUrlGetter = { currentPageUrl.get() },
-                    scopedWebSession = scopedWebSession
+                    scopedWebSession = scopedWebSession,
+                    traceId = traceId
                 )
 
                 webView.addJavascriptInterface(jsInterface, "AndroidBridge")
@@ -485,6 +540,15 @@ object WebViewSniffer {
                         function isVideoUrl(url) {
                             if (!url || typeof url !== 'string') return false;
                             var l = url.toLowerCase();
+                            if (_scopedWebSession) {
+                                try {
+                                    var hlsUrl = new URL(url, _pageUrl);
+                                    var hlsPath = hlsUrl.pathname || '';
+                                    if ((hlsUrl.protocol === 'http:' || hlsUrl.protocol === 'https:') &&
+                                        !/\.(php|html|htm|asp|aspx|jsp)$/i.test(hlsPath) &&
+                                        /\.m3u8(?=$|[\/;])/i.test(hlsPath)) return true;
+                                } catch(e) {}
+                            }
                             if (l.indexOf('tokenurl=') !== -1) return false;
                             if (l.indexOf('streamplay') !== -1) return false;
                             if (l.indexOf('streambd') !== -1) return false;
@@ -504,6 +568,49 @@ object WebViewSniffer {
                                 if (isVideoUrl(full) && _b) {
                                     _b.onVideoFoundWithHeaders(_token, full, buildHeadersJson(extraHeaders));
                                 }
+                            } catch(e) {}
+                        }
+
+                        // Scope headers extracted from a request to its own
+                        // origin, whether a URL came from a redirect or body.
+                        function scopedHeadersForTarget(requestUrl, targetUrl, extraHeaders) {
+                            var forwarded = {};
+                            try {
+                                var from = requestUrl ? new URL(requestUrl, _pageUrl) : null;
+                                var to = new URL(targetUrl, _pageUrl);
+                                if (from && from.origin === to.origin && extraHeaders) {
+                                    for (var k in extraHeaders) {
+                                        if (!Object.prototype.hasOwnProperty.call(extraHeaders, k)) continue;
+                                        var name = k.toLowerCase();
+                                        if (name !== 'referer' && name !== 'origin' && name !== 'cookie' &&
+                                            name !== 'cookie2' && name !== 'host' && name !== 'proxy-authorization') {
+                                            forwarded[k] = extraHeaders[k];
+                                        }
+                                    }
+                                }
+                                // Avoid leaking a page path/query to a new
+                                // origin merely because it returned a URL.
+                                var page = new URL(_pageUrl);
+                                if (page.origin !== 'null' && page.origin !== to.origin) {
+                                    forwarded['Referer'] = page.origin + '/';
+                                }
+                            } catch(e) {}
+                            return forwarded;
+                        }
+
+                        // A WebViewClient sees only the initial URL of some
+                        // redirects. A successful, visible fetch/XHR response
+                        // can expose its final URL without an extra request.
+                        function reportRedirect(responseUrl, requestUrl, extraHeaders) {
+                            if (!_scopedWebSession || !responseUrl || !requestUrl) return;
+                            try {
+                                var from = new URL(requestUrl, _pageUrl);
+                                var to = new URL(responseUrl, _pageUrl);
+                                if (from.href === to.href ||
+                                    (to.protocol !== 'http:' && to.protocol !== 'https:') ||
+                                    /\.(php|html|htm|asp|aspx|jsp)$/i.test(to.pathname || '') ||
+                                    !/\.m3u8(?=$|[\/;])/i.test(to.pathname || '')) return;
+                                report(to.href, scopedHeadersForTarget(from.href, to.href, extraHeaders));
                             } catch(e) {}
                         }
 
@@ -590,7 +697,7 @@ object WebViewSniffer {
                             };
                         }
 
-                        function scanTextForStream(text, extraHeaders) {
+                        function scanTextForStream(text, extraHeaders, sourceUrl) {
                             if (!text || typeof text !== 'string') return;
                             var patterns = [
                                 /https?:\/\/[^\s"'\\<>]+\.m3u8[^\s"'\\<>]*/gi,
@@ -600,7 +707,11 @@ object WebViewSniffer {
                             patterns.forEach(function(pat) {
                                 var m;
                                 while ((m = pat.exec(text)) !== null) {
-                                    if (_b) _b.onVideoFoundWithHeaders(_token, m[0], buildHeadersJson(extraHeaders));
+                                    if (_b) {
+                                        var scopedExtra = _scopedWebSession
+                                            ? scopedHeadersForTarget(sourceUrl, m[0], extraHeaders) : extraHeaders;
+                                        _b.onVideoFoundWithHeaders(_token, m[0], buildHeadersJson(scopedExtra));
+                                    }
                                 }
                             });
                         }
@@ -612,7 +723,9 @@ object WebViewSniffer {
                         XMLHttpRequest.prototype.open = function(method, url) {
                             this.__url     = url;
                             this.__headers = {};
-                            report(url || '');
+                            // In scoped sessions wait for send(), when the page
+                            // has finished setting XHR request headers.
+                            if (!_scopedWebSession) report(url || '');
                             return _origOpen.apply(this, arguments);
                         };
 
@@ -627,7 +740,12 @@ object WebViewSniffer {
                                 report(self.__url, self.__headers);
                             }
                             this.addEventListener('load', function() {
-                                try { scanTextForStream(this.responseText, self.__headers); } catch(e){}
+                                try {
+                                    if (_scopedWebSession && this.status >= 200 && this.status < 300) {
+                                        reportRedirect(this.responseURL, self.__url, self.__headers);
+                                    }
+                                } catch(e) {}
+                                try { scanTextForStream(this.responseText, self.__headers, self.__url); } catch(e){}
                             });
                             return _origSend.apply(this, arguments);
                         };
@@ -638,15 +756,25 @@ object WebViewSniffer {
                                   : (input && input.url ? input.url : '');
                             var extraH = {};
                             try {
-                                if (init && init.headers) {
-                                    if (init.headers instanceof Headers) {
-                                        init.headers.forEach(function(v, k) { extraH[k] = v; });
-                                    } else {
-                                        for (var k in init.headers) extraH[k] = init.headers[k];
+                                if (_scopedWebSession) {
+                                    // Fetch init.headers replaces Request.headers
+                                    // rather than merging with the old values.
+                                    var supplied = (init && init.headers !== undefined) ? init.headers
+                                        : (input && input.headers ? input.headers : null);
+                                    if (supplied) {
+                                        new Headers(supplied).forEach(function(v, k) { extraH[k] = v; });
                                     }
-                                }
-                                if (input instanceof Request && input.headers) {
-                                    input.headers.forEach(function(v, k) { extraH[k] = v; });
+                                } else {
+                                    if (init && init.headers) {
+                                        if (init.headers instanceof Headers) {
+                                            init.headers.forEach(function(v, k) { extraH[k] = v; });
+                                        } else {
+                                            for (var k in init.headers) extraH[k] = init.headers[k];
+                                        }
+                                    }
+                                    if (input instanceof Request && input.headers) {
+                                        input.headers.forEach(function(v, k) { extraH[k] = v; });
+                                    }
                                 }
                             } catch(e) {}
                             report(url, extraH);
@@ -654,8 +782,11 @@ object WebViewSniffer {
                             var p = _origFetch.apply(this, arguments);
                             p.then(function(res) {
                                 try {
+                                    if (_scopedWebSession && res && res.ok) reportRedirect(res.url, url, extraH);
+                                } catch(e) {}
+                                try {
                                     res.clone().text().then(function(t) {
-                                        scanTextForStream(t, extraH);
+                                        scanTextForStream(t, extraH, url);
                                     }).catch(function(){});
                                 } catch(e){}
                             });
@@ -713,6 +844,15 @@ object WebViewSniffer {
                         function isVideoUrl(url) {
                             if (!url || typeof url !== 'string') return false;
                             var l = url.toLowerCase();
+                            if (_scopedWebSession) {
+                                try {
+                                    var hlsUrl = new URL(url, _pageUrl);
+                                    var hlsPath = hlsUrl.pathname || '';
+                                    if ((hlsUrl.protocol === 'http:' || hlsUrl.protocol === 'https:') &&
+                                        !/\.(php|html|htm|asp|aspx|jsp)$/i.test(hlsPath) &&
+                                        /\.m3u8(?=$|[\/;])/i.test(hlsPath)) return true;
+                                } catch(e) {}
+                            }
                             if (l.indexOf('tokenurl=') !== -1) return false;
                             if (l.indexOf('streamplay') !== -1) return false;
                             if (l.indexOf('streambd') !== -1) return false;
@@ -797,7 +937,8 @@ object WebViewSniffer {
                                 Object.defineProperty(HTMLMediaElement.prototype, 'src', {
                                     set: function(val) {
                                         if (val && isVideoUrl(val)) {
-                                            _b && _b.onVideoFoundWithHeaders(_token, val, buildHeadersJson({}));
+                                            if (_scopedWebSession) report(val, {});
+                                            else _b && _b.onVideoFoundWithHeaders(_token, val, buildHeadersJson({}));
                                         }
                                         _nativeSrcDesc.set.call(this, val);
                                     },
@@ -930,7 +1071,7 @@ object WebViewSniffer {
                             return true
                         }
 
-                        if (isVideoUrl(reqUrl) && !isAdUrl(reqUrl)) return false
+                        if (isVideoUrl(reqUrl, scopedWebSession) && !isAdUrl(reqUrl)) return false
 
                         if (request.isForMainFrame) {
                             if (scopedWebSession) return isAdUrl(reqUrl)
@@ -960,23 +1101,48 @@ object WebViewSniffer {
                         val acceptHeader = reqHeaders.entries
                             .firstOrNull { it.key.equals("Accept", ignoreCase = true) }
                             ?.value?.lowercase() ?: ""
+                        val explicitHls = scopedWebSession && isExplicitHlsUrl(reqUrl)
+                        val acceptsHtml = acceptHeader.contains("text/html")
 
-                        if (acceptHeader.contains("text/html")) {
+                        if (tracedHlsShapes != null &&
+                            (explicitHls || reqUrl.contains(".m3u8", ignoreCase = true))
+                        ) {
+                            // Bit flags: 1=explicit HLS path, 2=HTML Accept,
+                            // 4=main frame, 8=media predicate, 16=ad-video filter,
+                            // 32=ad/adult host or path filter. Bits only, no URL.
+                            val flags = (if (explicitHls) 1 else 0) or
+                                (if (acceptsHtml) 2 else 0) or
+                                (if (request.isForMainFrame) 4 else 0) or
+                                (if (isVideoUrl(reqUrl, scopedWebSession)) 8 else 0) or
+                                (if (isAdVideoUrl(reqUrl, scopedWebSession)) 16 else 0) or
+                                (if (isAdUrl(reqUrl)) 32 else 0)
+                            if (tracedHlsShapes.add(flags)) {
+                                DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_HLS_REQUEST, traceId, a = flags)
+                            }
+                        }
+
+                        // Accept describes what the browser can receive, not the
+                        // response MIME type. For scoped subresources allow an
+                        // explicit HLS path even when HTML is also accepted.
+                        if (acceptsHtml && !(explicitHls && !request.isForMainFrame)) {
                             return super.shouldInterceptRequest(view, request)
                         }
 
                         val lowerUrl = reqUrl.lowercase()
 
-                        if (isVideoUrl(reqUrl)) {
+                        if (isVideoUrl(reqUrl, scopedWebSession)) {
                             if (traceId != 0 && tracedNetworkCandidate.compareAndSet(false, true)) {
-                                DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_REQUEST_CANDIDATE, traceId)
+                                DebugPlaybackTrace.emit(
+                                    DebugPlaybackTrace.Event.SNIFF_REQUEST_CANDIDATE, traceId,
+                                    a = if (explicitHls) 1 else 0
+                                )
                             }
-                            if ((url.contains("crichd") || url.contains("daddylive")) &&
+                            if (!explicitHls && (url.contains("crichd") || url.contains("daddylive")) &&
                                 (lowerUrl.contains(".mp4") || lowerUrl.contains(".webm"))
                             ) {
                                 // passthrough
                             } else {
-                                if (isAdVideoUrl(reqUrl)) return blockedResponse()
+                                if (isAdVideoUrl(reqUrl, scopedWebSession) || (explicitHls && isAdUrl(reqUrl))) return blockedResponse()
 
                                 val referer = reqHeaders["Referer"] ?: reqHeaders["referer"]
                                     ?: currentPageUrl.get().ifEmpty { url }
@@ -984,7 +1150,12 @@ object WebViewSniffer {
                                     ?: extractOrigin(referer)
                                 val ua = if (scopedWebSession) bypassUA else reqHeaders["User-Agent"] ?: bypassUA
                                 val webScope = if (scopedWebSession) {
-                                    WebSessionScope.from(currentPageUrl.get(), reqUrl) ?: return null
+                                    WebSessionScope.from(currentPageUrl.get(), reqUrl) ?: run {
+                                        if (explicitHls && tracedHlsScopeRejection?.compareAndSet(false, true) == true) {
+                                            DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_HLS_SCOPE_REJECTED, traceId, a = 0)
+                                        }
+                                        return null
+                                    }
                                 } else null
                                 val finalCookie = if (scopedWebSession) "" else {
                                     val cm = CookieManager.getInstance()
@@ -1010,7 +1181,7 @@ object WebViewSniffer {
                                 handler.post {
                                     if (isResumed) return@post
 
-                                    if (lowerUrl.contains(".mpd")) {
+                                    if (!explicitHls && lowerUrl.contains(".mpd")) {
                                         if (foundKeyJson != null) {
                                             isResumed = true
                                             cleanup()
@@ -1041,7 +1212,14 @@ object WebViewSniffer {
                                     } else {
                                         isResumed = true
                                         cleanup()
-                                        continuation.resume(ResolvedToken(url = reqUrl, headers = outHeaders, webViewScope = webScope))
+                                        if (explicitHls) {
+                                            DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_HLS_HANDOFF, traceId, a = 0)
+                                        }
+                                        continuation.resume(ResolvedToken(
+                                            url = reqUrl, headers = outHeaders,
+                                            mimeType = if (explicitHls) HLS_MIME_TYPE else null,
+                                            webViewScope = webScope
+                                        ))
                                     }
                                 }
                                 return null
