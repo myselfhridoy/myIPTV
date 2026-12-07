@@ -15,6 +15,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -27,6 +29,62 @@ object WebViewSniffer {
 
     private const val TAG = "WebViewSniffer"
     private const val HLS_MIME_TYPE = "application/x-mpegURL"
+
+    // Only used if the installed WebView cannot provide native per-view mute.
+    // It is best effort: it does not control Web Audio and, without document-
+    // start support, evaluateJavascript reaches only the main frame. No bridge,
+    // network request, URL, cookie or page data is accessed by this script.
+    private val silentMediaFallbackJs = """
+        (function() {
+            if (window.__streambdSilentSnifferV1__) return;
+            window.__streambdSilentSnifferV1__ = true;
+
+            function mute(el) {
+                try {
+                    var tag = el && el.tagName && String(el.tagName).toUpperCase();
+                    if ((tag === 'VIDEO' || tag === 'AUDIO') && !el.muted) el.muted = true;
+                } catch (e) {}
+            }
+            function scan(root) {
+                try {
+                    mute(root);
+                    if (!root || !root.querySelectorAll) return;
+                    var media = root.querySelectorAll('audio,video');
+                    for (var i = 0; i < media.length; i++) mute(media[i]);
+                } catch (e) {}
+            }
+
+            // Also catches programmatically played elements not attached to
+            // the DOM. Keep the original result/arguments and do not pause it.
+            try {
+                var proto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
+                var originalPlay = proto && proto.play;
+                if (typeof originalPlay === 'function') {
+                    proto.play = function() {
+                        mute(this);
+                        return originalPlay.apply(this, arguments);
+                    };
+                }
+            } catch (e) {}
+            try {
+                document.addEventListener('play', function(e) { mute(e.target); }, true);
+                document.addEventListener('playing', function(e) { mute(e.target); }, true);
+                document.addEventListener('volumechange', function(e) { mute(e.target); }, true);
+            } catch (e) {}
+            try {
+                var Observer = window.MutationObserver;
+                if (Observer) {
+                    new Observer(function(records) {
+                        for (var i = 0; i < records.length; i++) {
+                            var nodes = records[i].addedNodes || [];
+                            for (var j = 0; j < nodes.length; j++) scan(nodes[j]);
+                        }
+                    }).observe(document, { childList: true, subtree: true });
+                }
+            } catch (e) {}
+            scan(document);
+        })();
+    """.trimIndent()
 
     private val knownStreamDomains = listOf(
         "dlhd", "daddylive", "streamserver", "hdstreams",
@@ -231,6 +289,9 @@ object WebViewSniffer {
             if (token != secretToken) return
             if (videoUrl.isBlank()) return
             if (!isVideoUrl(videoUrl, scopedWebSession) || isAdVideoUrl(videoUrl, scopedWebSession) || isAdUrl(videoUrl)) return
+            // JS hooks can report a URL before shouldInterceptRequest sees it.
+            // Apply the same narrow ad-host policy to scoped JS candidates.
+            if (scopedWebSession && WebAdPolicy.shouldBlock(Uri.parse(videoUrl), Uri.parse(currentInputUrl).host)) return
 
             try {
                 val headers = parseSimpleJson(headersJson)
@@ -349,19 +410,22 @@ object WebViewSniffer {
                 fun cleanup() {
                     if (isCleanedUp) return
                     isCleanedUp = true
+                    // Ignore callbacks that were already queued when a sniff
+                    // was cancelled or timed out.
+                    isResumed = true
                     DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_CLEANUP, traceId)
                     handler.removeCallbacksAndMessages(null)
+                    // A failure in one cleanup operation must not skip destroy.
+                    try { webView.stopLoading() } catch (_: Exception) {}
+                    try { webView.onPause() } catch (_: Exception) {}
+                    try { webView.removeJavascriptInterface("AndroidBridge") } catch (_: Exception) {}
                     try {
-                        webView.stopLoading()
-                        try { webView.removeJavascriptInterface("AndroidBridge") } catch (e: Exception) {}
-                        try {
-                            if (webView.parent != null) {
-                                (webView.parent as? android.view.ViewGroup)?.removeView(webView)
-                            }
-                        } catch (e: Exception) {}
+                        (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+                    } catch (_: Exception) {}
+                    try {
                         webView.destroy()
                         DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_DESTROY_RETURNED, traceId)
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_DESTROY_FAILED, traceId)
                     }
                 }
@@ -372,6 +436,39 @@ object WebViewSniffer {
                 }
 
                 try {
+                // This WebView is an invisible resolver, not the actual player.
+                // Native mute is per WebView and must be applied before loadUrl.
+                val nativeMuted = try {
+                    if (WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)) {
+                        WebViewCompat.setAudioMuted(webView, true)
+                        WebViewCompat.isAudioMuted(webView)
+                    } else false
+                } catch (_: Exception) { false }
+                val needsAudioFallback = !nativeMuted
+                var documentStartFallback = false
+                if (needsAudioFallback) {
+                    try {
+                        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                            // Script only mutes HTML media. It exposes no object or
+                            // bridge to frames and reads no page/session data.
+                            WebViewCompat.addDocumentStartJavaScript(
+                                webView, silentMediaFallbackJs, setOf("*")
+                            )
+                            documentStartFallback = true
+                        }
+                    } catch (_: Exception) { }
+                }
+                // 2=native per-view mute, 1=document-start JS fallback,
+                // 0=main-frame callback JS fallback; not proof of audible output.
+                DebugPlaybackTrace.emit(
+                    DebugPlaybackTrace.Event.SNIFF_AUDIO_POLICY, traceId,
+                    a = if (nativeMuted) 2 else if (documentStartFallback) 1 else 0
+                )
+                fun injectAudioFallback(view: WebView) {
+                    if (!needsAudioFallback) return
+                    try { view.evaluateJavascript(silentMediaFallbackJs, null) } catch (_: Exception) { }
+                }
+                val requestedPageHost = Uri.parse(url).host
                 CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
                 val bypassUA = userAgent?.takeIf { it.isNotBlank() }
                     ?: if (scopedWebSession) webView.settings.userAgentString else
@@ -493,7 +590,10 @@ object WebViewSniffer {
                         else WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                     cacheMode = WebSettings.LOAD_DEFAULT
                     userAgentString = bypassUA
-                    setSupportMultipleWindows(!scopedWebSession)
+                    // A new window is requested but the default WebChromeClient
+                    // declines it. false can turn target=_blank into same-view
+                    // navigation instead of rejecting the popup.
+                    setSupportMultipleWindows(true)
                     javaScriptCanOpenWindowsAutomatically = !scopedWebSession
                     
                     // ⬇️ মেমরি সাশ্রয়ের জন্য ইমেজ লোড বন্ধ ⬇️
@@ -1030,13 +1130,18 @@ object WebViewSniffer {
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        if (isCleanedUp) return
                         super.onPageStarted(view, url, favicon)
                         DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_PAGE_STARTED, traceId)
                         if (!url.isNullOrBlank()) currentPageUrl.set(url)
-                        view?.let { injectEarlyHooks(it) }
+                        view?.let {
+                            injectAudioFallback(it)
+                            injectEarlyHooks(it)
+                        }
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
+                        if (isCleanedUp) return
                         super.onPageFinished(view, url)
                         DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_PAGE_FINISHED, traceId)
                         // A late finish callback from the previous navigation
@@ -1049,6 +1154,7 @@ object WebViewSniffer {
                         }
 
                         view?.let { wv ->
+                            injectAudioFallback(wv)
                             injectDeepSniffer(wv)
                             handler.postDelayed({ injectDeepSniffer(wv) }, 1500)
                             handler.postDelayed({ injectDeepSniffer(wv) }, 3500)
@@ -1063,6 +1169,7 @@ object WebViewSniffer {
                         request: WebResourceRequest?
                     ): Boolean {
                         val reqUrl = request?.url?.toString() ?: return true
+                        if (scopedWebSession && WebAdPolicy.shouldBlock(request.url, requestedPageHost)) return true
                         if (scopedWebSession) {
                             val lower = reqUrl.lowercase()
                             if (lower == "about:blank" || lower == "about:srcdoc") return false
@@ -1119,6 +1226,14 @@ object WebViewSniffer {
                             if (tracedHlsShapes.add(flags)) {
                                 DebugPlaybackTrace.emit(DebugPlaybackTrace.Event.SNIFF_HLS_REQUEST, traceId, a = flags)
                             }
+                        }
+
+                        // HTML iframe requests also need the narrow, exact-host
+                        // ad check before the HTML-Accept early return. Do not
+                        // replace the existing media classifier or block every
+                        // third-party iframe.
+                        if (scopedWebSession && WebAdPolicy.shouldBlock(request.url, requestedPageHost)) {
+                            return WebAdPolicy.blockedResponse()
                         }
 
                         // Accept describes what the browser can receive, not the

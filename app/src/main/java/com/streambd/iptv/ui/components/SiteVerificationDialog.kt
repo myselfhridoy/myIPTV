@@ -8,6 +8,7 @@ import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -38,6 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.streambd.iptv.utils.DebugPlaybackTrace as Trace
+import com.streambd.iptv.utils.WebAdPolicy
 import com.streambd.iptv.utils.WebOrigin
 import com.streambd.iptv.utils.WebVerificationTarget
 import kotlinx.coroutines.CancellationException
@@ -121,6 +123,7 @@ fun SiteVerificationDialog(
                             // Per-WebView policy: widgets embedded by the site
                             // may need third-party cookies; no global export.
                             CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+                            val requestedPageHost = WebOrigin.from(target.url)?.host
                             view.settings.apply {
                                 javaScriptEnabled = true
                                 domStorageEnabled = true
@@ -128,7 +131,9 @@ fun SiteVerificationDialog(
                                 allowContentAccess = false
                                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                 javaScriptCanOpenWindowsAutomatically = false
-                                setSupportMultipleWindows(false)
+                                // Default WebChromeClient declines new windows;
+                                // false can load target=_blank in this same view.
+                                setSupportMultipleWindows(true)
                                 loadWithOverviewMode = true
                                 useWideViewPort = true
                                 target.userAgent?.let { userAgentString = it }
@@ -152,12 +157,22 @@ fun SiteVerificationDialog(
                                 override fun shouldOverrideUrlLoading(v: WebView?, request: WebResourceRequest?): Boolean {
                                     if (request == null) return true
                                     val uri = request.url
+                                    if (WebAdPolicy.shouldBlock(uri, requestedPageHost)) return true
                                     val scheme = uri.scheme?.lowercase().orEmpty()
                                     if ((scheme == "http" || scheme == "https") &&
                                         WebOrigin.from(uri.toString()) != null
                                     ) return false
                                     val about = uri.toString().lowercase()
                                     return about != "about:blank" && about != "about:srcdoc"
+                                }
+
+                                override fun shouldInterceptRequest(
+                                    v: WebView?, request: WebResourceRequest?
+                                ): WebResourceResponse? {
+                                    if (request != null && WebAdPolicy.shouldBlock(request.url, requestedPageHost)) {
+                                        return WebAdPolicy.blockedResponse()
+                                    }
+                                    return super.shouldInterceptRequest(v, request)
                                 }
 
                                 override fun onReceivedSslError(

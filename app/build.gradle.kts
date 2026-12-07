@@ -94,6 +94,8 @@ coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
     // AndroidX core
     implementation("androidx.core:core-ktx:1.12.0")
+    // Per-WebView audio mute, guarded by the installed provider's feature check.
+    implementation("androidx.webkit:webkit:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
     implementation("androidx.activity:activity-compose:1.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")

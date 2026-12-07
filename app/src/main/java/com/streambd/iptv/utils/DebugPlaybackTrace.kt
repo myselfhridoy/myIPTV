@@ -68,6 +68,7 @@ internal object DebugPlaybackTrace {
         VERIFY_DESTROY_FAILED,
         SNIFF_BEGIN,
         SNIFF_ATTACHED,
+        SNIFF_AUDIO_POLICY,
         SNIFF_PAGE_STARTED,
         SNIFF_PAGE_FINISHED,
         SNIFF_MAIN_LOAD_ERROR,
