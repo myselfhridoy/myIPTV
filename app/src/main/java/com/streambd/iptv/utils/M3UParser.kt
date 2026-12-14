@@ -187,6 +187,13 @@ object M3UParser {
             if (line.isEmpty()) continue
 
             if (line.startsWith("#EXTINF:", ignoreCase = true)) {
+                // A new EXTINF starts a new channel. Reset per-channel state so
+                // headers/cookie/DRM/token from an orphan entry (EXTINF with no
+                // URL) cannot leak into this channel. The group is preserved:
+                // #EXTGRP legitimately applies to following channels.
+                val preservedGroup = currentGroup
+                resetCurrentChannel()
+                currentGroup = preservedGroup
                 currentLogo = RE_LOGO.find(line)?.let { m ->
                     m.groups[1]?.value ?: m.groups[2]?.value ?: m.groups[3]?.value
                 }?.trim() ?: ""

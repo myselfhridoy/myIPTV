@@ -41,7 +41,7 @@ object QuickJsPlaylistParser {
     private const val TAG = "QuickJsParser"
     
     // Concurrency Limit
-    private val jsExecutionSemaphore = Semaphore(5)
+    private val jsExecutionSemaphore = Semaphore(2) // 2 x 32MB JS heap max; 5 x 64MB could OOM 1-2GB TV boxes
 
     // Security: Validate IPs to prevent SSRF
     // This DNS will be used by OkHttp for every request AND every automatic redirect
@@ -111,13 +111,13 @@ object QuickJsPlaylistParser {
     suspend fun executeJsPlaylist(context: Context, jsCode: String, namespace: String = "live"): JsPlaylistResult = withContext(Dispatchers.IO) {
         jsExecutionSemaphore.withPermit {
             // Overall timeout for execution (5 minutes). Because quickJs block is suspendable, this natively interrupts JS!
-            val result = withTimeoutOrNull(300000L) {
+            val result = withTimeoutOrNull(90_000L) { // a stuck script must not hold resources for 5 minutes
                 var scriptResult: JsPlaylistResult? = null
                 
                 try {
                     quickJs {
                         // 64MB memory limit to prevent OOM for large playlist processing
-                        memoryLimit = 64L * 1024L * 1024L
+                        memoryLimit = 32L * 1024L * 1024L
                         
                         // Register simple synchronous functions
                         function("nativeLog") { args -> 

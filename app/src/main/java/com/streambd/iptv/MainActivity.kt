@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +40,16 @@ class MainActivity : ComponentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
     private val tmdbViewModel: TmdbViewModel by viewModels()
+    private val playlistChannelsViewModel: PlaylistChannelsViewModel by viewModels()
+
+    // Created through the ViewModelStore (not remember {}) so onCleared()
+    // runs and viewModelScope is cancelled with the Activity. A remember {}
+    // instance leaks its coroutines and loses state on recreation.
+    private val playlistViewModel: PlaylistViewModel by viewModels {
+        viewModelFactory {
+            initializer { PlaylistViewModel(applicationContext) }
+        }
+    }
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -187,10 +199,6 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val playlistViewModel = remember { PlaylistViewModel(applicationContext) }
-                    val playlistChannelsViewModel =
-                        remember { PlaylistChannelsViewModel(application) }
-
                     AppNavigation(
                         mainViewModel = mainViewModel,
                         tmdbViewModel = tmdbViewModel,

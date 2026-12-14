@@ -103,7 +103,7 @@ coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     // Compose
     implementation("androidx.compose.ui:ui:1.6.8")
     implementation("androidx.compose.ui:ui-graphics:1.6.8")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.6.8")
+    debugImplementation("androidx.compose.ui:ui-tooling-preview:1.6.8")
     implementation("androidx.compose.material3:material3:1.2.1")
     implementation("androidx.compose.material:material-icons-extended:1.6.8")
 
@@ -136,6 +136,7 @@ coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     // QuickJS (VOD addon system) — আপনার সফল ভার্সন
     implementation("io.github.dokar3:quickjs-kt-android:1.0.15")
     testImplementation("io.github.dokar3:quickjs-kt-jvm:1.0.15")
+    testImplementation("junit:junit:4.13.2")
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")

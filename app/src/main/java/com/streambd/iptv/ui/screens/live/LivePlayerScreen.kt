@@ -142,6 +142,13 @@ fun LivePlayerScreen(
     val selectedChannel by viewModel.selectedChannel.collectAsState()
 
     if (selectedChannel == null) {
+        // Process death while backgrounded wipes the in-memory selection.
+        // Return to the previous screen instead of a dead-end message.
+        LaunchedEffect(Unit) {
+            if (!navController.popBackStack()) {
+                navController.navigate("main") { popUpTo(0) }
+            }
+        }
         Box(
             modifier = Modifier.fillMaxSize().background(Color.Black),
             contentAlignment = Alignment.Center
