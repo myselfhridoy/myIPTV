@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,6 +99,16 @@ fun HomeScreen(
     val hero = remember(trending) {
         trending.firstOrNull { !it.backdrop_path.isNullOrBlank() } ?: trending.firstOrNull()
     }
+    // Home shows a Live Channels rail, but channels load per category on
+    // demand — fetch the first few sources so the rail is not empty.
+    LaunchedEffect(categories) {
+        categories.take(3).forEach { cat ->
+            if (categoryChannels[cat.name].isNullOrEmpty()) {
+                mainViewModel.fetchChannelsForCategory(cat.name, cat.url)
+            }
+        }
+    }
+
     val liveChannels = remember(categories, categoryChannels) {
         val seen = HashSet<String>()
         buildList {
@@ -287,13 +298,6 @@ private fun HeroBillboard(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "STREAMBD",
-                color = CinemaRed,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
-            )
             Spacer(Modifier.weight(1f))
             HeroTab("Movies", onOpenMovies)
             HeroTab("Live TV", onOpenLiveTv)
@@ -754,10 +758,10 @@ private fun CategoryGlassTile(category: LiveCategory, onClick: () -> Unit) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(68.dp)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .border(1.dp, Color(0x2EFFFFFF), CircleShape),
+                    .fillMaxSize()
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White),
                 contentAlignment = Alignment.Center
             ) {
                 RemoteImage(
