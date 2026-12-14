@@ -1,5 +1,14 @@
 package com.streambd.iptv.ui.screens.home
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +44,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,8 +110,9 @@ fun HomeScreen(
     val d = AppTheme.dimens
     val isTv = LocalDeviceProfile.current.isTv
 
-    val hero = remember(trending) {
-        trending.firstOrNull { !it.backdrop_path.isNullOrBlank() } ?: trending.firstOrNull()
+    val heroItems = remember(trending) {
+        trending.filter { !it.backdrop_path.isNullOrBlank() }.take(5)
+            .ifEmpty { trending.take(1) }
     }
     // Home shows a Live Channels rail, but channels load per category on
     // demand — fetch the first few sources so the rail is not empty.
@@ -156,9 +171,9 @@ fun HomeScreen(
         ) {
             item(key = "hero") {
                 HeroBillboard(
-                    media = hero,
+                    items = heroItems,
                     isTv = isTv,
-                    onPlay = { hero?.let(onOpenMedia) },
+                    onPlay = onOpenMedia,
                     onOpenMovies = onOpenMovies,
                     onOpenLiveTv = onOpenLiveTv,
                     onOpenEvents = onOpenEvents
@@ -179,8 +194,10 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(liveNow, key = { it.id ?: "${it.team_a_name}-${it.team_b_name}" }) { event ->
-                            EventGlassCard(event = event, onClick = onOpenEvents)
+                        itemsIndexed(liveNow, key = { _, e -> e.id ?: "${e.team_a_name}-${e.team_b_name}" }) { index, event ->
+                            Box(Modifier.staggerIn(index)) {
+                                EventGlassCard(event = event, onClick = onOpenEvents)
+                            }
                         }
                     }
                 }
@@ -225,11 +242,13 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(liveChannels, key = { "${it.name}|${it.url}" }) { channel ->
+                        itemsIndexed(liveChannels, key = { _, c -> "${c.name}|${c.url}" }) { index, channel ->
+                            Box(Modifier.staggerIn(index)) {
                             ChannelGlassTile(
                                 channel = channel,
                                 onClick = { onOpenChannel(channel, liveChannels) }
                             )
+                            }
                         }
                     }
                 }
@@ -244,11 +263,13 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(categories.take(15), key = { it.name }) { category ->
-                            CategoryGlassTile(
-                                category = category,
-                                onClick = { onOpenCategory(category) }
-                            )
+                        itemsIndexed(categories.take(15), key = { _, c -> c.name }) { index, category ->
+                            Box(Modifier.staggerIn(index)) {
+                                CategoryGlassTile(
+                                    category = category,
+                                    onClick = { onOpenCategory(category) }
+                                )
+                            }
                         }
                     }
                 }
@@ -259,30 +280,80 @@ fun HomeScreen(
 
 @Composable
 private fun HeroBillboard(
-    media: TmdbMedia?,
+    items: List<TmdbMedia>,
     isTv: Boolean,
-    onPlay: () -> Unit,
+    onPlay: (TmdbMedia) -> Unit,
     onOpenMovies: () -> Unit,
     onOpenLiveTv: () -> Unit,
     onOpenEvents: () -> Unit
 ) {
+    val reduceMotion = LocalDeviceProfile.current.reduceMotion
+    var heroIndex by rememberSaveable { mutableStateOf(0) }
+    val media = items.getOrNull(heroIndex % items.size.coerceAtLeast(1))
     var inMyList by rememberSaveable(media?.id) { mutableStateOf(false) }
+
+    // Netflix billboard rotation: crossfade to the next title every 8s.
+    LaunchedEffect(items.size, reduceMotion) {
+        if (items.size < 2 || reduceMotion) return@LaunchedEffect
+        while (true) {
+            delay(8_000)
+            heroIndex = (heroIndex + 1) % items.size
+        }
+    }
+
+    // Slow Ken Burns zoom on the backdrop, like a muted trailer still.
+    val kenBurns = if (reduceMotion) {
+        1f
+    } else {
+        val transition = rememberInfiniteTransition(label = "kenBurns")
+        val scale by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.09f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 14_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "kenBurnsScale"
+        )
+        scale
+    }
+
+    // Title block rises in whenever the billboard title changes.
+    var titleShown by remember(media?.id) { mutableStateOf(false) }
+    LaunchedEffect(media?.id) { titleShown = true }
+    val titleProgress by animateFloatAsState(
+        targetValue = if (titleShown) 1f else 0f,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "heroTitle"
+    )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (isTv) 430.dp else 540.dp)
     ) {
-        if (media != null) {
-            RemoteImage(
-                url = media.backdropUrl.ifBlank { media.posterUrl },
-                label = media.displayTitle,
-                contentScale = ContentScale.Crop,
-                describe = false,
-                sizeHint = ImageSizeHint.Backdrop,
-                allowRgb565 = true,
-                modifier = Modifier.fillMaxSize()
-            )
+        Crossfade(
+            targetState = media,
+            animationSpec = tween(durationMillis = 900),
+            label = "heroCrossfade",
+            modifier = Modifier.fillMaxSize()
+        ) { current ->
+            if (current != null) {
+                RemoteImage(
+                    url = current.backdropUrl.ifBlank { current.posterUrl },
+                    label = current.displayTitle,
+                    contentScale = ContentScale.Crop,
+                    describe = false,
+                    sizeHint = ImageSizeHint.Backdrop,
+                    allowRgb565 = true,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = kenBurns
+                            scaleY = kenBurns
+                        }
+                )
+            }
         }
         Box(
             Modifier
@@ -308,7 +379,9 @@ private fun HeroBillboard(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .alpha(titleProgress)
+                .graphicsLayer { translationY = (1f - titleProgress) * 36f },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (media != null) {
@@ -338,7 +411,7 @@ private fun HeroBillboard(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Netflix white Play button.
                     FocusSurface(
-                        onClick = onPlay,
+                        onClick = { media?.let(onPlay) },
                         shape = RoundedCornerShape(8.dp),
                         containerColor = Color.White,
                         focusedContainerColor = Color.White,
@@ -399,6 +472,22 @@ private fun HeroBillboard(
                         }
                     }
                 }
+                if (items.size > 1) {
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items.forEachIndexed { index, _ ->
+                            val active = index == (heroIndex % items.size)
+                            Box(
+                                Modifier
+                                    .size(width = if (active) 22.dp else 7.dp, height = 4.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        if (active) CinemaRed else Color(0x66FFFFFF)
+                                    )
+                            )
+                        }
+                    }
+                }
             } else {
                 Text(
                     text = "STREAMBD",
@@ -430,6 +519,28 @@ private fun HeroTab(label: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     )
+}
+
+/**
+ * Netflix-style staggered entrance: each rail item fades and rises
+ * a beat after the previous one. Skipped on low-end devices.
+ */
+@Composable
+private fun Modifier.staggerIn(index: Int): Modifier {
+    if (LocalDeviceProfile.current.reduceMotion) return this
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(60L * index.coerceAtMost(8))
+        shown = true
+    }
+    val progress by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "staggerIn"
+    )
+    return this
+        .alpha(progress)
+        .graphicsLayer { translationY = (1f - progress) * 42f }
 }
 
 @Composable
@@ -482,8 +593,8 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(items, key = { it.id }) { media ->
-            Column(modifier = Modifier.width(118.dp)) {
+        itemsIndexed(items, key = { _, m -> m.id }) { index, media ->
+            Column(modifier = Modifier.width(118.dp).staggerIn(index)) {
                 FocusSurface(
                     onClick = { onClick(media) },
                     shape = RoundedCornerShape(12.dp),
@@ -539,24 +650,34 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
 
 @Composable
 private fun Top10Card(rank: Int, media: TmdbMedia, onClick: () -> Unit) {
-    Row(verticalAlignment = Alignment.Bottom) {
+    // Netflix Top 10: a huge outlined rank number with the poster
+    // overlapping its right edge, both the same height.
+    Box(
+        modifier = Modifier
+            .width(168.dp)
+            .height(176.dp)
+            .staggerIn(rank - 1)
+    ) {
         Text(
             text = rank.toString(),
-            color = Color(0xFF26262F),
-            fontSize = 104.sp,
-            lineHeight = 104.sp,
-            fontWeight = FontWeight.Bold
+            color = Color(0xFF3A3A44),
+            fontSize = if (rank >= 10) 128.sp else 168.sp,
+            lineHeight = 176.sp,
+            fontWeight = FontWeight.Bold,
+            style = TextStyle(drawStyle = Stroke(width = 3.5f)),
+            modifier = Modifier.align(Alignment.BottomStart)
         )
         FocusSurface(
             onClick = onClick,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(10.dp),
             containerColor = Color(0xFF1A1A22),
             focusedContainerColor = Color(0xFF23232E),
             restingBorderColor = Color(0x2EFFFFFF),
             ringColor = Color.White,
             modifier = Modifier
-                .width(104.dp)
-                .height(156.dp)
+                .align(Alignment.CenterEnd)
+                .width(116.dp)
+                .height(172.dp)
         ) {
             RemoteImage(
                 url = media.posterUrlCompact.ifBlank { media.posterUrl },
