@@ -11,7 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,10 +39,10 @@ import com.streambd.iptv.ui.viewmodels.MainViewModel
 
 @Composable
 fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavController) {
-    val selectedCategory by viewModel.selectedCategory.collectAsState()
-    val allChannelsMap by viewModel.categoryChannels.collectAsState()
-    val categoryLoading by viewModel.categoryLoading.collectAsState()
-    val categoryErrors by viewModel.categoryErrors.collectAsState()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val allChannelsMap by viewModel.categoryChannels.collectAsStateWithLifecycle()
+    val categoryLoading by viewModel.categoryLoading.collectAsStateWithLifecycle()
+    val categoryErrors by viewModel.categoryErrors.collectAsStateWithLifecycle()
 
     val categoryName = selectedCategory?.name ?: ""
     val allChannels = allChannelsMap[categoryName]

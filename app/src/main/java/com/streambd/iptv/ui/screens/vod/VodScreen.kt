@@ -46,7 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -128,21 +128,21 @@ fun VodScreen(
     navController: NavController,
     onMenuClick: (() -> Unit)? = null
 ) {
-    val trendingMovies by viewModel.trendingMovies.collectAsState()
-    val trendingTv by viewModel.trendingTv.collectAsState()
+    val trendingMovies by viewModel.trendingMovies.collectAsStateWithLifecycle()
+    val trendingTv by viewModel.trendingTv.collectAsStateWithLifecycle()
 
-    val hindiMovies by viewModel.hindiMovies.collectAsState()
-    val hindiTv by viewModel.hindiTv.collectAsState()
-    val southMovies by viewModel.southMovies.collectAsState()
-    val southTv by viewModel.southTv.collectAsState()
-    val banglaMovies by viewModel.banglaMovies.collectAsState()
-    val banglaTv by viewModel.banglaTv.collectAsState()
+    val hindiMovies by viewModel.hindiMovies.collectAsStateWithLifecycle()
+    val hindiTv by viewModel.hindiTv.collectAsStateWithLifecycle()
+    val southMovies by viewModel.southMovies.collectAsStateWithLifecycle()
+    val southTv by viewModel.southTv.collectAsStateWithLifecycle()
+    val banglaMovies by viewModel.banglaMovies.collectAsStateWithLifecycle()
+    val banglaTv by viewModel.banglaTv.collectAsStateWithLifecycle()
 
-    val searchResults by viewModel.searchResults.collectAsState()
-    val isHomeLoading by viewModel.isHomeLoading.collectAsState()
-    val homeLoadError by viewModel.homeLoadError.collectAsState()
-    val isSearchLoading by viewModel.isSearchLoading.collectAsState()
-    val searchError by viewModel.searchError.collectAsState()
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val isHomeLoading by viewModel.isHomeLoading.collectAsStateWithLifecycle()
+    val homeLoadError by viewModel.homeLoadError.collectAsStateWithLifecycle()
+    val isSearchLoading by viewModel.isSearchLoading.collectAsStateWithLifecycle()
+    val searchError by viewModel.searchError.collectAsStateWithLifecycle()
 
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }

@@ -1,6 +1,7 @@
 package com.streambd.iptv.ui.navigation
 
 import android.content.Intent
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -182,8 +183,8 @@ fun AppNavigation(
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(navController = navController, startDestination = Routes.SPLASH) {
             composable(Routes.SPLASH) {
-                val isTvModeEnabled by mainViewModel.isTvModeEnabled.collectAsState()
-                val selectedChannel by mainViewModel.selectedChannel.collectAsState()
+                val isTvModeEnabled by mainViewModel.isTvModeEnabled.collectAsStateWithLifecycle()
+                val selectedChannel by mainViewModel.selectedChannel.collectAsStateWithLifecycle()
                 com.streambd.iptv.ui.screens.splash.SplashScreen(
                     onTimeout = {
                         if (isTvModeEnabled && selectedChannel != null) {

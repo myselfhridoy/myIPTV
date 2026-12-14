@@ -4,7 +4,7 @@ import android.widget.Toast
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +54,7 @@ fun MainScreen(
     var showCopyrightDialog by remember { mutableStateOf(false) }
     var showTvModeConfigDialog by remember { mutableStateOf(false) }
 
-    val isTvModeEnabled by mainViewModel.isTvModeEnabled.collectAsState()
+    val isTvModeEnabled by mainViewModel.isTvModeEnabled.collectAsStateWithLifecycle()
     var portraitPlayer by remember { mutableStateOf(PlayerPreferences.isPortraitPlayerEnabled(context)) }
 
     val turnOffTvMode: () -> Unit = {
@@ -256,7 +256,7 @@ private fun MainTabContent(
             onMenuClick = null
         )
         MainTab.Settings -> {
-            val addonSyncState by mainViewModel.addonSyncState.collectAsState()
+            val addonSyncState by mainViewModel.addonSyncState.collectAsStateWithLifecycle()
             SettingsScreen(
                 isTvModeEnabled = isTvModeEnabled,
                 isPortraitPlayerEnabled = isPortraitPlayerEnabled,

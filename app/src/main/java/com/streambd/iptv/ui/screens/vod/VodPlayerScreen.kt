@@ -1,6 +1,7 @@
 package com.streambd.iptv.ui.screens.vod
 
 import android.content.pm.ActivityInfo
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.res.Configuration
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -87,9 +88,9 @@ fun VodPlayerScreen(
     exoPlayer: ExoPlayer
 ) {
     val context = LocalContext.current
-    val selectedStream by mainViewModel.selectedStream.collectAsState()
-    val selectedMedia by tmdbViewModel.selectedMedia.collectAsState()
-    val availableStreams by mainViewModel.availableStreams.collectAsState()
+    val selectedStream by mainViewModel.selectedStream.collectAsStateWithLifecycle()
+    val selectedMedia by tmdbViewModel.selectedMedia.collectAsStateWithLifecycle()
+    val availableStreams by mainViewModel.availableStreams.collectAsStateWithLifecycle()
 
     // The root marker sits before the null-stream early return. This makes
     // a missing stream distinguishable from leaving the entire screen.

@@ -34,7 +34,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -243,13 +243,13 @@ fun ProviderCatalogScreen(
     navController: NavController
 ) {
     val context = LocalContext.current
-    val provider = viewModel.selectedProvider.collectAsState().value
-    val rows by viewModel.providerRows.collectAsState()
-    val loading by viewModel.providerLoading.collectAsState()
-    val loadingMore by viewModel.providerLoadingMore.collectAsState()
-    val hasMore by viewModel.providerHasMore.collectAsState()
-    val pageRevision by viewModel.providerPageRevision.collectAsState()
-    val pageError by viewModel.providerPageError.collectAsState()
+    val provider = viewModel.selectedProvider.collectAsStateWithLifecycle().value
+    val rows by viewModel.providerRows.collectAsStateWithLifecycle()
+    val loading by viewModel.providerLoading.collectAsStateWithLifecycle()
+    val loadingMore by viewModel.providerLoadingMore.collectAsStateWithLifecycle()
+    val hasMore by viewModel.providerHasMore.collectAsStateWithLifecycle()
+    val pageRevision by viewModel.providerPageRevision.collectAsStateWithLifecycle()
+    val pageError by viewModel.providerPageError.collectAsStateWithLifecycle()
 
     if (provider == null) {
         LaunchedEffect(Unit) { navController.popBackStack() }

@@ -39,7 +39,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,8 +99,8 @@ fun LiveEventsScreen(
     navController: NavController,
     @Suppress("UNUSED_PARAMETER") onMenuClick: (() -> Unit)? = null
 ) {
-    val events by eventsViewModel.events.collectAsState()
-    val isLoading by eventsViewModel.isLoading.collectAsState()
+    val events by eventsViewModel.events.collectAsStateWithLifecycle()
+    val isLoading by eventsViewModel.isLoading.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
 
     val device = LocalDeviceProfile.current

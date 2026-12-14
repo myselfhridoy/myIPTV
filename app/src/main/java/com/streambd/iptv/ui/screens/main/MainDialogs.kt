@@ -17,7 +17,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -139,7 +139,7 @@ fun TvModeConfigDialog(
     onConfirm: () -> Unit
 ) {
     val appContext = LocalContext.current.applicationContext
-    val categories by mainViewModel.liveCategories.collectAsState()
+    val categories by mainViewModel.liveCategories.collectAsStateWithLifecycle()
 
     val playlistVmFactory = remember {
         viewModelFactory {
@@ -149,7 +149,7 @@ fun TvModeConfigDialog(
         }
     }
     val playlistViewModel: PlaylistViewModel = viewModel(factory = playlistVmFactory)
-    val userPlaylists by playlistViewModel.playlists.collectAsState()
+    val userPlaylists by playlistViewModel.playlists.collectAsStateWithLifecycle()
 
     var selectedCategories by remember { mutableStateOf(mainViewModel.tvModePlaylists.value) }
     var includeEvents by remember {

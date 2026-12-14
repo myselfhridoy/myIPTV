@@ -28,7 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,12 +77,12 @@ fun SourceSelectionScreen(
     navController: NavController
 ) {
     val context = LocalContext.current
-    val media by tmdbViewModel.selectedMedia.collectAsState()
-    val isResolving by mainViewModel.isResolvingStreams.collectAsState()
-    val streamsRaw by mainViewModel.availableStreams.collectAsState()
-    val selectedSeason by mainViewModel.selectedSeason.collectAsState()
-    val selectedEpisode by mainViewModel.selectedEpisode.collectAsState()
-    val vodSourcesRevision by mainViewModel.vodSourcesRevision.collectAsState()
+    val media by tmdbViewModel.selectedMedia.collectAsStateWithLifecycle()
+    val isResolving by mainViewModel.isResolvingStreams.collectAsStateWithLifecycle()
+    val streamsRaw by mainViewModel.availableStreams.collectAsStateWithLifecycle()
+    val selectedSeason by mainViewModel.selectedSeason.collectAsStateWithLifecycle()
+    val selectedEpisode by mainViewModel.selectedEpisode.collectAsStateWithLifecycle()
+    val vodSourcesRevision by mainViewModel.vodSourcesRevision.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
 
     var everHadMedia by remember { mutableStateOf(false) }

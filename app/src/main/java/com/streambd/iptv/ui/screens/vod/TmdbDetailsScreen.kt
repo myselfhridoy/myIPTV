@@ -30,7 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,9 +81,9 @@ fun TmdbDetailsScreen(
     tmdbViewModel: TmdbViewModel,
     navController: NavController
 ) {
-    val media by tmdbViewModel.selectedMedia.collectAsState()
-    val tvDetails by tmdbViewModel.selectedTvDetails.collectAsState()
-    val movieDetails by tmdbViewModel.selectedMovieDetails.collectAsState()
+    val media by tmdbViewModel.selectedMedia.collectAsStateWithLifecycle()
+    val tvDetails by tmdbViewModel.selectedTvDetails.collectAsStateWithLifecycle()
+    val movieDetails by tmdbViewModel.selectedMovieDetails.collectAsStateWithLifecycle()
 
     val device = LocalDeviceProfile.current
     val isTv = device.isTv

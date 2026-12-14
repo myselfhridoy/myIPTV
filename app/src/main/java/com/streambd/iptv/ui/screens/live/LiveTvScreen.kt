@@ -34,7 +34,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,13 +96,13 @@ fun LiveTvScreen(
     navController: NavController,
     @Suppress("UNUSED_PARAMETER") onMenuClick: (() -> Unit)? = null
 ) {
-    val categories by viewModel.liveCategories.collectAsState()
-    val allChannelsMap by viewModel.categoryChannels.collectAsState()
-    val isLoading by viewModel.isLoadingLive.collectAsState()
-    val categoriesError by viewModel.liveCategoriesError.collectAsState()
-    val categoryLoading by viewModel.categoryLoading.collectAsState()
-    val categoryErrors by viewModel.categoryErrors.collectAsState()
-    val searchLoadProgress by viewModel.searchLoadProgress.collectAsState()
+    val categories by viewModel.liveCategories.collectAsStateWithLifecycle()
+    val allChannelsMap by viewModel.categoryChannels.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoadingLive.collectAsStateWithLifecycle()
+    val categoriesError by viewModel.liveCategoriesError.collectAsStateWithLifecycle()
+    val categoryLoading by viewModel.categoryLoading.collectAsStateWithLifecycle()
+    val categoryErrors by viewModel.categoryErrors.collectAsStateWithLifecycle()
+    val searchLoadProgress by viewModel.searchLoadProgress.collectAsStateWithLifecycle()
 
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSubGroup by rememberSaveable { mutableStateOf("All") }
