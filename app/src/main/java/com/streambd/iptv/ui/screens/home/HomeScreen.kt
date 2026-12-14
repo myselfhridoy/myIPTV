@@ -37,7 +37,14 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,6 +116,18 @@ fun HomeScreen(
     val events by eventsViewModel.events.collectAsStateWithLifecycle()
     val d = AppTheme.dimens
     val isTv = LocalDeviceProfile.current.isTv
+
+    // Cinematic home: hide the phone status bar so the billboard is
+    // truly full-bleed. Swipe from the top brings it back transiently.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.statusBars())
+        onDispose { controller?.show(WindowInsetsCompat.Type.statusBars()) }
+    }
 
     val heroItems = remember(trending) {
         trending.filter { !it.backdrop_path.isNullOrBlank() }.take(5)
@@ -473,7 +492,7 @@ private fun HeroBillboard(
                     }
                 }
                 if (items.size > 1) {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items.forEachIndexed { index, _ ->
                             val active = index == (heroIndex % items.size)
@@ -703,10 +722,10 @@ private fun EventGlassCard(event: SportzfyEvent, onClick: () -> Unit) {
         restingBorderColor = Color(0x3DFFFFFF),
         ringColor = Color.White,
         modifier = Modifier
-            .width(264.dp)
+            .width(216.dp)
             .glass(RoundedCornerShape(20.dp))
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isLive) {
                     GlassPill(radius = 999.dp, fill = CinemaRed.copy(alpha = 0.9f)) {
@@ -740,7 +759,7 @@ private fun EventGlassCard(event: SportzfyEvent, onClick: () -> Unit) {
                 Text(
                     "VS",
                     color = GlassTextSecondary,
-                    fontSize = 15.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
                 TeamFlag(url = event.team_b_logo, name = event.team_b_name ?: "Team B")
@@ -778,7 +797,7 @@ private fun EventGlassCard(event: SportzfyEvent, onClick: () -> Unit) {
 private fun TeamFlag(url: String?, name: String) {
     Box(
         modifier = Modifier
-            .size(width = 72.dp, height = 50.dp)
+            .size(width = 58.dp, height = 40.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF1E1E28))
             .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(10.dp)),
