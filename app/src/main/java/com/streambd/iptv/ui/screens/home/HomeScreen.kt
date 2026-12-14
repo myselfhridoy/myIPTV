@@ -275,7 +275,7 @@ fun HomeScreen(
 
             if (categories.isNotEmpty()) {
                 item(key = "categories_header") {
-                    SectionHeader("Browse Sources", actionLabel = "See all", onAction = onOpenLiveTv)
+                    SectionHeader("Live TV Providers", actionLabel = "See all", onAction = onOpenLiveTv)
                 }
                 item(key = "categories_rail") {
                     LazyRow(
@@ -881,40 +881,41 @@ private fun ChannelGlassTile(channel: Channel, onClick: () -> Unit) {
 @Composable
 private fun CategoryGlassTile(category: LiveCategory, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.width(124.dp),
+        modifier = Modifier.width(148.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Disney+ brand tile: the provider logo fills the whole tile.
+        // No white plate — logos carry their own background, and
+        // transparent ones sit straight on the glass.
         FocusSurface(
             onClick = onClick,
-            shape = RoundedCornerShape(20.dp),
-            containerColor = Color.Transparent,
-            focusedContainerColor = GlassFillStrong,
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Color(0xFF14141B),
+            focusedContainerColor = Color(0xFF1E1E28),
             restingBorderColor = Color(0x3DFFFFFF),
             ringColor = Color.White,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(104.dp)
-                .glass(RoundedCornerShape(20.dp))
+                .height(88.dp)
         ) {
+            RemoteImage(
+                url = category.logo.ifBlank { null },
+                label = category.name,
+                contentScale = ContentScale.Crop,
+                describe = false,
+                sizeHint = ImageSizeHint.Logo,
+                modifier = Modifier.fillMaxSize()
+            )
+            // Glass sheen over the brand art.
             Box(
-                modifier = Modifier
+                Modifier
                     .fillMaxSize()
-                    .padding(10.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White),
-                contentAlignment = Alignment.Center
-            ) {
-                RemoteImage(
-                    url = category.logo.ifBlank { null },
-                    label = category.name,
-                    contentScale = ContentScale.Fit,
-                    describe = false,
-                    sizeHint = ImageSizeHint.Logo,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp)
-                )
-            }
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0x26FFFFFF), Color.Transparent, Color(0x33000000))
+                        )
+                    )
+            )
         }
         Spacer(Modifier.height(6.dp))
         Text(
