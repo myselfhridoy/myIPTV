@@ -2,6 +2,7 @@ package com.streambd.iptv.ui.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayCircle
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Movie
@@ -23,8 +25,10 @@ import androidx.compose.material.icons.outlined.StayCurrentPortrait
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
- * PlayZ TV 5-tab bottom navigation structure (preserves ordinals 0..3 & analytics keys):
- *  0. Live Events  1. Categories (Live TV)  2. Movies (VOD)  3. Stream  4. Settings
+ * 5-tab bottom navigation (Cinema + Glass redesign):
+ *  0. Home (hero + rails + live events)  1. Categories (Live TV)
+ *  2. Movies (VOD)  3. Stream  4. Settings
+ * Tab 0 keeps the "events" analytics key from the previous design.
  */
 enum class MainTab(
     val key: String,
@@ -32,7 +36,7 @@ enum class MainTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    Events("events", "Live Events", Icons.Filled.Podcasts, Icons.Outlined.Podcasts),
+    Events("events", "Home", Icons.Filled.Home, Icons.Outlined.Home),
     LiveTv("live_tv", "Categories", Icons.Filled.LiveTv, Icons.Outlined.LiveTv),
     Media("media", "Movies", Icons.Filled.Movie, Icons.Outlined.Movie),
     Stream("stream", "Stream", Icons.Filled.PlayCircle, Icons.Outlined.PlayCircle),

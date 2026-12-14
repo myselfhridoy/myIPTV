@@ -105,6 +105,13 @@ fun LiveTvScreen(
     val searchLoadProgress by viewModel.searchLoadProgress.collectAsStateWithLifecycle()
 
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Home's "Browse Sources" rail picks a category through the ViewModel;
+    // honour it here so the tap lands inside that category, not the grid.
+    val vmSelectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    LaunchedEffect(vmSelectedCategory) {
+        vmSelectedCategory?.let { selectedCategoryName = it.name }
+    }
     var selectedSubGroup by rememberSaveable { mutableStateOf("All") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }

@@ -153,3 +153,36 @@ val SemanticLive             = PlayzLiveRed
 val SemanticRating           = PlayzAmber
 val SemanticSuccess          = Color(0xFF22C55E)
 val SemanticWarn             = PlayzAmber
+
+/* =========================================================================
+ * CINEMA + GLASS (2026 redesign)
+ * Netflix/Hotstar/Disney cinematic language fused with iOS-style glass:
+ *  • Near-black cinema canvas, content is the colour
+ *  • Frosted glass surfaces (fake glass: translucent fill + sheen +
+ *    specular top highlight) so it stays smooth on low-end TV boxes
+ *  • Cinema red accent for LIVE / brand moments
+ * ========================================================================= */
+val CinemaBlack        = Color(0xFF0A0A0E)
+val CinemaSurface      = Color(0xFF14141B)
+val CinemaRed          = Color(0xFFE50914)
+val CinemaGold         = Color(0xFFFFD664)
+val GlassFill          = Color(0x1FFFFFFF)
+val GlassFillStrong    = Color(0x33FFFFFF)
+val GlassBorder        = Color(0x3DFFFFFF)
+val GlassHighlight     = Color(0x8CFFFFFF)
+val GlassTextSecondary = Color(0xFFB9BDC9)
+
+/** Sheen gradient painted over a glass fill, top-lit like real glass. */
+val GlassSheenBrush: Brush = Brush.verticalGradient(
+    colors = listOf(Color(0x2EFFFFFF), Color(0x0AFFFFFF), Color(0x00FFFFFF))
+)
+
+/** Hero billboard fade into the cinema canvas. */
+val CinemaHeroFadeBrush: Brush = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0.0f to Color(0x660A0A0E),
+        0.35f to Color.Transparent,
+        0.72f to Color(0x990A0A0E),
+        1.0f to CinemaBlack
+    )
+)

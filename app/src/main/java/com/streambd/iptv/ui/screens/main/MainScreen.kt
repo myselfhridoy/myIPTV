@@ -1,6 +1,7 @@
 package com.streambd.iptv.ui.screens.main
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import com.streambd.iptv.ui.navigation.AppMenuItem
 import com.streambd.iptv.ui.navigation.MainTab
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.screens.events.LiveEventsScreen
+import com.streambd.iptv.ui.screens.home.HomeScreen
 import com.streambd.iptv.ui.screens.live.LiveTvScreen
 import com.streambd.iptv.ui.screens.stream.StreamScreen
 import com.streambd.iptv.ui.screens.vod.VodScreen
@@ -232,12 +234,38 @@ private fun MainTabContent(
     when (tab) {
         MainTab.Events -> {
             val eventsViewModel: LiveEventsViewModel = viewModel()
-            LiveEventsScreen(
-                eventsViewModel = eventsViewModel,
-                mainViewModel = mainViewModel,
-                navController = navController,
-                onMenuClick = null
-            )
+            var showAllEvents by rememberSaveable { mutableStateOf(false) }
+            BackHandler(enabled = showAllEvents) { showAllEvents = false }
+            if (showAllEvents) {
+                LiveEventsScreen(
+                    eventsViewModel = eventsViewModel,
+                    mainViewModel = mainViewModel,
+                    navController = navController,
+                    onMenuClick = null
+                )
+            } else {
+                HomeScreen(
+                    mainViewModel = mainViewModel,
+                    tmdbViewModel = tmdbViewModel,
+                    eventsViewModel = eventsViewModel,
+                    onOpenMedia = { media ->
+                        tmdbViewModel.selectMedia(media)
+                        navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true }
+                    },
+                    onOpenChannel = { channel, playlist ->
+                        mainViewModel.setCurrentPlaylist(playlist)
+                        mainViewModel.selectChannel(channel)
+                        navController.navigate(Routes.LIVE_PLAYER) { launchSingleTop = true }
+                    },
+                    onOpenCategory = { category ->
+                        mainViewModel.selectCategory(category)
+                        onSelectTab(MainTab.LiveTv)
+                    },
+                    onOpenEvents = { showAllEvents = true },
+                    onOpenMovies = { onSelectTab(MainTab.Media) },
+                    onOpenLiveTv = { onSelectTab(MainTab.LiveTv) }
+                )
+            }
         }
         MainTab.LiveTv -> LiveTvScreen(
             viewModel = mainViewModel,

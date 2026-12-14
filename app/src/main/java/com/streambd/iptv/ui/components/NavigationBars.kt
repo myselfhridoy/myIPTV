@@ -38,6 +38,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streambd.iptv.ui.navigation.MainTab
+import com.streambd.iptv.ui.theme.CinemaRed
+import com.streambd.iptv.ui.theme.GlassFillStrong
+import com.streambd.iptv.ui.theme.GlassSheenBrush
 import com.streambd.iptv.ui.theme.PlayzNavBorder
 import com.streambd.iptv.ui.theme.PlayzNavInactive
 import com.streambd.iptv.ui.theme.PlayzPrimary
@@ -45,10 +48,10 @@ import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /**
- * Exact PlayZ TV 5-Tab Floating Frosted-Glass Capsule Bottom Navigation Bar:
- *  • Floating `#172030` pill capsule (`40dp` corners, `1dp` `#26354D` border)
- *  • Active tab highlighted in circular/oval `#1F54A7E8` glow container with `#3A5BFE` icon & label
- *  • Inactive tabs in crisp `#8A9BB5` outline icons + compact `10sp` labels
+ * Cinema + Glass floating bottom navigation:
+ *  • Frosted near-black glass capsule with sheen and hairline border
+ *  • Active tab in a lighter glass pill, white icon/label, cinema-red dot
+ *  • Inactive tabs in muted grey
  */
 @Composable
 fun AppBottomBar(
@@ -71,22 +74,23 @@ fun AppBottomBar(
                 .height(66.dp)
                 .shadow(elevation = 16.dp, shape = capsuleShape, clip = false)
                 .clip(capsuleShape)
-                .background(Color(0xF2182132))
-                .border(1.dp, PlayzNavBorder, capsuleShape)
+                .background(Color(0xD914141B))
+                .background(GlassSheenBrush)
+                .border(1.dp, Color(0x3DFFFFFF), capsuleShape)
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             MainTab.entries.forEach { tab ->
                 val isSelected = tab == selected
-                val tint = if (isSelected) PlayzPrimary else PlayzNavInactive
+                val tint = if (isSelected) Color.White else Color(0xFF9AA0AE)
 
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(32.dp))
-                        .background(if (isSelected) PlayzTabActiveGlow else Color.Transparent)
+                        .background(if (isSelected) GlassFillStrong else Color.Transparent)
                         .semantics { this.selected = isSelected }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
