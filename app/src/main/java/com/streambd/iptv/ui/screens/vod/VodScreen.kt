@@ -34,6 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
@@ -68,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -530,7 +533,6 @@ private fun PlayzVodHeroSlider(
     isMobilePortrait: Boolean,
     onItemClick: (TmdbMedia) -> Unit
 ) {
-    val heroHeight = if (isMobilePortrait) 430.dp else 360.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
@@ -542,35 +544,36 @@ private fun PlayzVodHeroSlider(
         }
     }
 
-    val bottomVignette = remember {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0.20f to Color.Transparent,
-                0.70f to Color(0xBB0A0A0E),
-                1f to Color(0xEE0A0A0E)
+    // Figma reference hero: maroon wash behind a big portrait poster card,
+    // genre dot-line, then equal Play / My List buttons.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF57101E), Color(0xFF2A0810), Color.Transparent)
+                )
             )
-        )
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(top = 6.dp, bottom = 4.dp)
     ) {
-        // Full-bleed billboard: edge to edge, fading into the canvas.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(heroHeight)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxSize()
+                contentPadding = PaddingValues(horizontal = 30.dp),
+                pageSpacing = 14.dp,
+                modifier = Modifier.fillMaxWidth()
             ) { page ->
                 val media = items[page]
-                val imageUrl = media.backdropUrl.ifEmpty { media.posterUrl }
+                val imageUrl = media.posterUrl.ifEmpty { media.backdropUrl }
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
+                        .aspectRatio(0.80f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
                         .clickable { onItemClick(media) }
                 ) {
                     RemoteImage(
@@ -578,85 +581,129 @@ private fun PlayzVodHeroSlider(
                         label = media.displayTitle,
                         contentScale = ContentScale.Crop,
                         describe = false,
-                        sizeHint = ImageSizeHint.Backdrop,
+                        sizeHint = ImageSizeHint.Poster,
                         allowRgb565 = true,
                         modifier = Modifier.fillMaxSize()
                     )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawBehind { drawRect(bottomVignette) }
-            )
-
-            val activeMedia = items.getOrNull(pagerState.currentPage) ?: items.first()
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = activeMedia.displayTitle,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val meta = listOfNotNull(
-                        if (activeMedia.isMovie) "Movie" else "Series",
-                        activeMedia.displayDate.take(4).takeIf { it.length == 4 },
-                        activeMedia.ratingText()?.let { "★ $it" }
-                    ).joinToString("  ·  ")
-                    if (meta.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = meta,
-                            color = PlayzTextSecondary,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
-                        )
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .clickable { onItemClick(activeMedia) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Play",
-                        tint = Color.Black,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-        }
-
-        if (items.size > 1) {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                repeat(items.size) { idx ->
-                    val isCurrent = idx == pagerState.currentPage
                     Box(
                         modifier = Modifier
-                            .width(if (isCurrent) 20.dp else 7.dp)
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(100.dp))
-                            .background(if (isCurrent) PlayzPrimary else PlayzCardStroke)
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(150.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, Color(0xF2000000))
+                                )
+                            )
                     )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = media.displayTitle,
+                            color = Color.White,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        val meta = listOfNotNull(
+                            if (media.isMovie) "Movie" else "Series",
+                            media.displayDate.take(4).takeIf { it.length == 4 },
+                            media.ratingText()?.let { "★ $it" }
+                        ).joinToString("  •  ")
+                        if (meta.isNotBlank()) {
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = meta,
+                                color = Color(0xFFD8D8DE),
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color.White)
+                                    .clickable { onItemClick(media) },
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "Play",
+                                    color = Color.Black,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            var inList by remember(media.id) { mutableStateOf(false) }
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFF2B2B2B))
+                                    .clickable { inList = !inList },
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (inList) Icons.Filled.Check else Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "My List",
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (items.size > 1) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(items.size) { index ->
+                        val selected = index == pagerState.currentPage
+                        Box(
+                            modifier = Modifier
+                                .height(6.dp)
+                                .width(if (selected) 20.dp else 6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(
+                                    if (selected) Color(0xFFE50914)
+                                    else Color(0x55FFFFFF)
+                                )
+                        )
+                    }
                 }
             }
         }
