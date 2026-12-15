@@ -530,7 +530,7 @@ private fun PlayzVodHeroSlider(
     isMobilePortrait: Boolean,
     onItemClick: (TmdbMedia) -> Unit
 ) {
-    val heroHeight = if (isMobilePortrait) 300.dp else 320.dp
+    val heroHeight = if (isMobilePortrait) 430.dp else 360.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
@@ -553,17 +553,14 @@ private fun PlayzVodHeroSlider(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Full-bleed billboard: edge to edge, fading into the canvas.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(heroHeight)
-                .clip(RoundedCornerShape(20.dp))
-                .border(1.dp, PlayzCardStroke, RoundedCornerShape(20.dp))
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -599,7 +596,7 @@ private fun PlayzVodHeroSlider(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 Column(modifier = Modifier.weight(1f)) {

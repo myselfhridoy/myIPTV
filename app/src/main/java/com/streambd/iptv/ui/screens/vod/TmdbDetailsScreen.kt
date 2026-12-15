@@ -598,13 +598,7 @@ private fun DetailsInfo(
 
         if (!media.overview.isNullOrEmpty()) {
             Spacer(Modifier.height(22.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(scheme.surfaceContainerLow)
-                    .padding(18.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Overview",
                     color = scheme.onSurface,

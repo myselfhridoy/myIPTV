@@ -135,19 +135,14 @@ fun ChannelCard(
     ) { _ ->
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 5.dp, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(4f / 3f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF0E0E13))
-                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp)),
+                        .aspectRatio(16f / 10f)
+                        .background(Color(0xFF0E0E13)),
                     contentAlignment = Alignment.Center
                 ) {
                     RemoteImage(
@@ -159,12 +154,12 @@ fun ChannelCard(
                         fallbackColor = PlayzTextSecondary,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(4.dp)
+                            .padding(6.dp)
                     )
                 }
 
                 if (showTitle) {
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(7.dp))
                     Text(
                         text = name,
                         color = if (isSelected) PlayzPrimary else PlayzTextPrimary,
@@ -173,7 +168,9 @@ fun ChannelCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 6.dp, end = 6.dp, bottom = 8.dp)
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(

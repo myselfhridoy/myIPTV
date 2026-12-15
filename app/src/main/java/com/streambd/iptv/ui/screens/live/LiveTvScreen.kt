@@ -127,8 +127,8 @@ fun LiveTvScreen(
     // Hoisted above `when (selectedCategoryName)` so returning from any category preserves exact scroll position!
     val categoryGridState = rememberLazyGridState()
 
-    val categoryColumns = if (isPhonePortrait) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 132.dp)
-    val channelColumns = if (isPhonePortrait) GridCells.Fixed(4) else GridCells.Adaptive(minSize = d.channelCardWidth)
+    val categoryColumns = if (isPhonePortrait) GridCells.Fixed(2) else GridCells.Adaptive(minSize = 190.dp)
+    val channelColumns = if (isPhonePortrait) GridCells.Fixed(3) else GridCells.Adaptive(minSize = d.channelCardWidth)
 
     // Fetch channels immediately when user taps a category
     LaunchedEffect(categories, selectedCategoryName, isLoading) {
@@ -595,19 +595,14 @@ private fun PlayzCategoryCard(
         propagateMinConstraints = true
     ) { _ ->
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 10f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (hasLogo) Color(0xFF0E0E13) else badgeBg)
-                    .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp)),
+                    .aspectRatio(16f / 9f)
+                    .background(if (hasLogo) Color(0xFF0E0E13) else badgeBg),
                 contentAlignment = Alignment.Center
             ) {
                 if (hasLogo) {
@@ -620,7 +615,7 @@ private fun PlayzCategoryCard(
                         fallbackColor = PlayzTextSecondary,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(6.dp)
+                            .padding(8.dp)
                     )
                 } else {
                     Text(
@@ -632,17 +627,16 @@ private fun PlayzCategoryCard(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
-
             Text(
                 text = category.name,
                 color = PlayzTextPrimary,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Normal,
-                textAlign = TextAlign.Center,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             )
         }
     }
