@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -567,8 +568,9 @@ fun LiveTvScreen(
 }
 
 /**
- * Cinema + Glass category card: brand tile, logo fills the card
- * (Fit, never circle-cropped) + centered name below.
+ * Overlay brand tile (Netflix style): the logo fills the whole tile and
+ * the name sits on a bottom gradient — no separate name strip, so the
+ * whole grid reads at a glance.
  */
 @Composable
 private fun PlayzCategoryCard(
@@ -582,62 +584,91 @@ private fun PlayzCategoryCard(
         Color(0xFF8E24AA), Color(0xFFF4511E), Color(0xFF3949AB)
     )
     val badgeBg = fallbackPalette[(category.name.hashCode() and 0x7FFFFFFF) % fallbackPalette.size]
+    val channelCount = category.channels.size
 
     FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        containerColor = PlayzCardBg,
+        shape = RoundedCornerShape(18.dp),
+        containerColor = if (hasLogo) Color(0xFF0E0E13) else badgeBg,
         focusedContainerColor = PlayzTabActiveGlow,
         restingBorderColor = PlayzCardStroke,
         ringColor = PlayzPrimary,
         contentAlignment = Alignment.Center,
         propagateMinConstraints = true
     ) { _ ->
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.Start
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.5f)
         ) {
+            if (hasLogo) {
+                RemoteImage(
+                    url = category.logo,
+                    label = category.name,
+                    contentScale = ContentScale.Fit,
+                    describe = false,
+                    sizeHint = ImageSizeHint.Logo,
+                    fallbackColor = PlayzTextSecondary,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 42.dp)
+                )
+            } else {
+                Text(
+                    text = category.name.trim().take(2).uppercase(),
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(bottom = 34.dp)
+                )
+            }
+            // Bottom gradient so the overlay name stays readable on any logo.
             Box(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(if (hasLogo) Color(0xFF0E0E13) else badgeBg),
-                contentAlignment = Alignment.Center
+                    .height(64.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xE6000000))
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
             ) {
-                if (hasLogo) {
-                    RemoteImage(
-                        url = category.logo,
-                        label = category.name,
-                        contentScale = ContentScale.Fit,
-                        describe = false,
-                        sizeHint = ImageSizeHint.Logo,
-                        fallbackColor = PlayzTextSecondary,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(8.dp)
-                    )
-                } else {
-                    Text(
-                        text = category.name.trim().take(2).uppercase(),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                Text(
+                    text = category.name,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (channelCount > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(PlayzLiveRed)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "$channelCount channels",
+                            color = Color(0xFFD2D7E1),
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
-
-            Text(
-                text = category.name,
-                color = PlayzTextPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            )
         }
     }
 }

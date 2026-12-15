@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -44,6 +45,7 @@ import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzLiveRed
 import com.streambd.iptv.ui.theme.PlayzPrimary
+import com.streambd.iptv.ui.theme.PlayzPrimaryBright
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
@@ -98,10 +100,8 @@ fun RatingBadge(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Cinema + Glass channel card:
- *  • Frosted dark card, 16dp corners, hairline border
- *  • Logo fills the whole tile (Fit, never cropped, no white circle)
- *  • Centered 1-line channel name underneath
+ * Overlay channel tile: logo fills the tile, name on a bottom gradient,
+ * LIVE dot in the corner — the whole grid reads at a glance.
  */
 @Composable
 fun ChannelCard(
@@ -124,7 +124,7 @@ fun ChannelCard(
         onLongClick = onLongClick,
         modifier = modifier.semantics(mergeDescendants = true) {},
         shape = cardShape,
-        containerColor = if (isSelected) PlayzTabActiveGlow else PlayzCardBg,
+        containerColor = Color(0xFF0E0E13),
         focusedContainerColor = PlayzTabActiveGlow,
         restingBorderColor = if (isSelected) PlayzPrimary else PlayzCardStroke,
         ringColor = PlayzPrimary,
@@ -133,64 +133,64 @@ fun ChannelCard(
         contentAlignment = Alignment.Center,
         propagateMinConstraints = true
     ) { _ ->
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.08f)
+        ) {
+            RemoteImage(
+                url = logoUrl,
+                label = name,
+                contentScale = ContentScale.Fit,
+                describe = !showTitle,
+                sizeHint = ImageSizeHint.Logo,
+                fallbackColor = PlayzTextSecondary,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = if (showTitle) 34.dp else 8.dp)
+            )
+            if (showTitle) {
                 Box(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .aspectRatio(16f / 10f)
-                        .background(Color(0xFF0E0E13)),
-                    contentAlignment = Alignment.Center
+                        .height(52.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color(0xE6000000))
+                            )
+                        )
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 9.dp, vertical = 7.dp)
                 ) {
-                    RemoteImage(
-                        url = logoUrl,
-                        label = name,
-                        contentScale = ContentScale.Fit,
-                        describe = !showTitle,
-                        sizeHint = ImageSizeHint.Logo,
-                        fallbackColor = PlayzTextSecondary,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(6.dp)
-                    )
-                }
-
-                if (showTitle) {
-                    Spacer(Modifier.height(7.dp))
                     Text(
                         text = name,
-                        color = if (isSelected) PlayzPrimary else PlayzTextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) PlayzPrimaryBright else Color.White,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 6.dp, end = 6.dp, bottom = 8.dp)
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
-                            color = PlayzTextSecondary,
+                            color = Color(0xFFB9BDC9),
                             fontSize = 9.5.sp,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
-
             if (isLive) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
+                        .align(Alignment.TopStart)
+                        .padding(7.dp)
                         .size(7.dp)
                         .clip(CircleShape)
                         .background(PlayzLiveRed)
