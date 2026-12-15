@@ -1,5 +1,7 @@
 package com.streambd.iptv.ui.screens.main
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -145,6 +147,48 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            item(key = "profile_card") {
+                // App profile header: red avatar tile + name + version.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0x14FFFFFF))
+                        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(24.dp))
+                        .padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(PlayzLiveRed),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "S",
+                            color = Color.White,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = "StreamBD IPTV",
+                            color = Color.White,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Version ${BuildConfig.VERSION_NAME} · Live TV · Movies · Sports",
+                            color = PlayzTextSecondary,
+                            fontSize = 12.5.sp
+                        )
+                    }
+                }
+            }
+
             item(key = "hdr_general") {
                 SettingsSectionHeader("GENERAL")
             }
@@ -532,6 +576,31 @@ private fun SyncAddonsCard(state: AddonSyncState, onClick: () -> Unit) {
     }
 }
 
+/** iOS-style colored icon tile for settings rows. */
+@Composable
+private fun SettingIconTile(icon: ImageVector, title: String, tint: Color = Color.White) {
+    val palette = listOf(
+        Color(0xFF3A5BFE), Color(0xFF00B48C), Color(0xFFFF9628),
+        Color(0xFFA050FF), Color(0xFFFFC828), Color(0xFF28AAE6),
+        Color(0xFFE50914), Color(0xFF00897B)
+    )
+    val bg = palette[(title.hashCode() and 0x7FFFFFFF) % palette.size]
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(bg),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(21.dp)
+        )
+    }
+}
+
 @Composable
 private fun PlayzSettingNavCard(
     icon: ImageVector,
@@ -558,12 +627,7 @@ private fun PlayzSettingNavCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(22.dp)
-            )
+            SettingIconTile(icon = icon, title = title)
             Spacer(Modifier.width(14.dp))
             Text(
                 text = title,
@@ -610,12 +674,7 @@ private fun PlayzSettingSwitchCard(
                 .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color(0xFFE8EAF0),
-                modifier = Modifier.size(22.dp)
-            )
+            SettingIconTile(icon = icon, title = title)
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
