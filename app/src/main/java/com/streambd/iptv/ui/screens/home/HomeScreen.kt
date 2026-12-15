@@ -673,17 +673,17 @@ private fun Top10Card(rank: Int, media: TmdbMedia, onClick: () -> Unit) {
     // overlapping its right edge, both the same height.
     Box(
         modifier = Modifier
-            .width(168.dp)
-            .height(176.dp)
+            .width(186.dp)
+            .height(182.dp)
             .staggerIn(rank - 1)
     ) {
         Text(
             text = rank.toString(),
-            color = Color(0xFF3A3A44),
-            fontSize = if (rank >= 10) 128.sp else 168.sp,
-            lineHeight = 176.sp,
-            fontWeight = FontWeight.Bold,
-            style = TextStyle(drawStyle = Stroke(width = 3.5f)),
+            color = Color(0xFF9A9AA8),
+            fontSize = if (rank >= 10) 138.sp else 182.sp,
+            lineHeight = 182.sp,
+            fontWeight = FontWeight.ExtraBold,
+            style = TextStyle(drawStyle = Stroke(width = 7f)),
             modifier = Modifier.align(Alignment.BottomStart)
         )
         FocusSurface(
@@ -695,8 +695,8 @@ private fun Top10Card(rank: Int, media: TmdbMedia, onClick: () -> Unit) {
             ringColor = Color.White,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .width(116.dp)
-                .height(172.dp)
+                .width(112.dp)
+                .height(178.dp)
         ) {
             RemoteImage(
                 url = media.posterUrlCompact.ifBlank { media.posterUrl },
@@ -901,10 +901,12 @@ private fun CategoryGlassTile(category: LiveCategory, onClick: () -> Unit) {
             RemoteImage(
                 url = category.logo.ifBlank { null },
                 label = category.name,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 describe = false,
                 sizeHint = ImageSizeHint.Logo,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp)
             )
             // Glass sheen over the brand art.
             Box(
