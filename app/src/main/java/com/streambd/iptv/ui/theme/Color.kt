@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /* =========================================================================
- * STREAMBD — EXACT PLAYZ TV MIDNIGHT GLASS DESIGN SYSTEM
+ * STREAMBD — CINEMA + GLASS DESIGN SYSTEM (token names kept for compatibility)
  *
  * Extracted token-for-token from PlayZ TV (playztv.apk):
  *  • App Glass Gradient (bg_app_glass): #1A1F2F → #131A2A → #0E1524
@@ -19,28 +19,28 @@ import androidx.compose.ui.graphics.Color
  *  • Badge & Live Red:                  #F44336 / #FF4444
  * ========================================================================= */
 
-val PlayzPrimary             = Color(0xFF3A5BFE)
-val PlayzPrimaryBright       = Color(0xFF5A7BFF)
-val PlayzBgTop               = Color(0xFF1A1F2F)
-val PlayzBgCenter            = Color(0xFF131A2A)
-val PlayzBgBottom            = Color(0xFF0E1524)
-val PlayzToolbar             = Color(0xFF1E2638)
-val PlayzNavBorder           = Color(0xFF1E3650)
-val PlayzCardBg              = Color(0xFF121A27)
-val PlayzSurface             = Color(0xFF17212B)
+val PlayzPrimary             = Color(0xFFE50914)
+val PlayzPrimaryBright       = Color(0xFFFF3B47)
+val PlayzBgTop               = Color(0xFF101016)
+val PlayzBgCenter            = Color(0xFF0A0A0E)
+val PlayzBgBottom            = Color(0xFF050507)
+val PlayzToolbar             = Color(0xFF14141B)
+val PlayzNavBorder           = Color(0x3DFFFFFF)
+val PlayzCardBg              = Color(0xFF14141B)
+val PlayzSurface             = Color(0xFF1A1A22)
 val PlayzPlayerBg            = Color(0xFF141118)
-val PlayzCardStroke          = Color(0x33FFFFFF)
-val PlayzTabActiveGlow       = Color(0x1F54A7E8)
-val PlayzNavInactive         = Color(0xFF8A9BB5)
+val PlayzCardStroke          = Color(0x2EFFFFFF)
+val PlayzTabActiveGlow       = Color(0x33FFFFFF)
+val PlayzNavInactive         = Color(0xFF9AA0AE)
 val PlayzTextPrimary         = Color(0xFFF8FAFC)
-val PlayzTextSecondary       = Color(0xFF94A3B8)
-val PlayzTextMuted           = Color(0xFF64748B)
-val PlayzLiveRed             = Color(0xFFF44336)
-val PlayzBadgeRed            = Color(0xFFF44336)
+val PlayzTextSecondary       = Color(0xFFB9BDC9)
+val PlayzTextMuted           = Color(0xFF7C8190)
+val PlayzLiveRed             = Color(0xFFE50914)
+val PlayzBadgeRed            = Color(0xFFE50914)
 val PlayzWhite               = Color(0xFFFFFFFF)
-val PlayzAmber               = Color(0xFFECD540)
-val PlayzBottomFadeMid       = Color(0x661C2533)
-val PlayzBottomFadeEnd       = Color(0xFF1C2533)
+val PlayzAmber               = Color(0xFFFFD664)
+val PlayzBottomFadeMid       = Color(0x66050507)
+val PlayzBottomFadeEnd       = Color(0xFF050507)
 
 /** Exact `bg_app_glass.xml` vertical linear gradient (#1A1F2F → #131A2A → #0E1524). */
 val PlayzAppGlassBrush: Brush = Brush.verticalGradient(
@@ -59,8 +59,8 @@ val PlayzBottomScrimBrush: Brush = Brush.verticalGradient(
 val ExpressiveDarkColorScheme = darkColorScheme(
     primary                  = PlayzPrimary,
     onPrimary                = Color(0xFFFFFFFF),
-    primaryContainer         = Color(0xFF1B2B65),
-    onPrimaryContainer       = Color(0xFFDCE4FF),
+    primaryContainer         = Color(0xFF4A0A0E),
+    onPrimaryContainer       = Color(0xFFFFDAD9),
 
     secondary                = PlayzNavInactive,
     onSecondary              = Color(0xFF0E1524),
@@ -89,9 +89,9 @@ val ExpressiveDarkColorScheme = darkColorScheme(
     surfaceContainerLow      = PlayzCardBg,
     surfaceContainer         = PlayzSurface,
     surfaceContainerHigh     = PlayzToolbar,
-    surfaceContainerHighest  = Color(0xFF263147),
+    surfaceContainerHighest  = Color(0xFF23232E),
 
-    outline                  = Color(0xFF3A4966),
+    outline                  = Color(0xFF3A3A44),
     outlineVariant           = PlayzCardStroke,
 
     inverseSurface           = PlayzTextPrimary,

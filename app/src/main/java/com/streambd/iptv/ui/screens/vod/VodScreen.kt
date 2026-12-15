@@ -530,7 +530,7 @@ private fun PlayzVodHeroSlider(
     isMobilePortrait: Boolean,
     onItemClick: (TmdbMedia) -> Unit
 ) {
-    val heroHeight = if (isMobilePortrait) 216.dp else 250.dp
+    val heroHeight = if (isMobilePortrait) 300.dp else 320.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
@@ -546,8 +546,8 @@ private fun PlayzVodHeroSlider(
         Brush.verticalGradient(
             colorStops = arrayOf(
                 0.20f to Color.Transparent,
-                0.70f to Color(0xBB0E1524),
-                1f to Color(0xEE0E1524)
+                0.70f to Color(0xBB0A0A0E),
+                1f to Color(0xEE0A0A0E)
             )
         )
     }
@@ -562,8 +562,8 @@ private fun PlayzVodHeroSlider(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(heroHeight)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .border(1.dp, PlayzCardStroke, RoundedCornerShape(20.dp))
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -629,16 +629,16 @@ private fun PlayzVodHeroSlider(
                 Spacer(Modifier.width(10.dp))
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(46.dp)
                         .clip(CircleShape)
-                        .background(PlayzPrimary)
+                        .background(Color.White)
                         .clickable { onItemClick(activeMedia) },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = "Play",
-                        tint = Color.White,
+                        tint = Color.Black,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -679,8 +679,8 @@ private fun TvHeroCard(
         Brush.verticalGradient(
             colorStops = arrayOf(
                 0f to Color.Transparent,
-                0.45f to Color(0x400E1524),
-                1f to Color(0xEE0E1524)
+                0.45f to Color(0x400A0A0E),
+                1f to Color(0xEE0A0A0E)
             )
         )
     }

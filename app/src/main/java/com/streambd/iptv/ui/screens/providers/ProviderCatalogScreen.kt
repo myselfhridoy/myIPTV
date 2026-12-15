@@ -143,15 +143,17 @@ private fun ProviderTile(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(88.dp)
+            .width(136.dp)
             .clickable(onClick = onClick)
     ) {
-        Box(contentAlignment = Alignment.TopCenter) {
-            // Circular badge: bundled logo (circle-cropped) or gradient fallback
+        Box(contentAlignment = Alignment.TopEnd) {
+            // Disney+ brand tile: logo fills the tile, never circle-cropped.
             Box(
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
+                    .width(136.dp)
+                    .height(82.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(16.dp))
                     .background(
                         Brush.linearGradient(
                             listOf(Color(provider.gradStart), Color(provider.gradEnd))
@@ -163,8 +165,10 @@ private fun ProviderTile(
                     Image(
                         bitmap = logo.asImageBitmap(),
                         contentDescription = provider.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp)
                     )
                 } else {
                     Text(
@@ -185,8 +189,8 @@ private fun ProviderTile(
             val pillBg = if (provider.comingSoon) Color(0xFF9AA4B2) else Color(0xFF3BE0F2)
             Box(
                 modifier = Modifier
-                    .offset(y = (-9).dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
                     .background(pillBg)
                     .padding(horizontal = 7.dp, vertical = 2.dp)
             ) {
@@ -208,7 +212,7 @@ private fun ProviderTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.width(86.dp)
+            modifier = Modifier.width(132.dp)
         )
     }
 }

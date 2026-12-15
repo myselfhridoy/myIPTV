@@ -98,10 +98,10 @@ fun RatingBadge(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Exact PlayZ TV 4-Column Channel Card (Screenshots 7, 8, 9, 10, 14):
- *  • Midnight `#121A27` card (`8dp` corners) with crisp `1dp` `#33FFFFFF` border (`#3A5BFE` when active/focused)
- *  • Large full-width circular white logo (`aspectRatio(1f)`, `CircleShape`, `#FFFFFF`) filling the upper tile
- *  • Clean centered 1-line white channel name underneath
+ * Cinema + Glass channel card:
+ *  • Frosted dark card, 16dp corners, hairline border
+ *  • Logo fills the whole tile (Fit, never cropped, no white circle)
+ *  • Centered 1-line channel name underneath
  */
 @Composable
 fun ChannelCard(
@@ -117,7 +117,7 @@ fun ChannelCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val cardShape = RoundedCornerShape(8.dp)
+    val cardShape = RoundedCornerShape(16.dp)
 
     FocusSurface(
         onClick = onClick,
@@ -144,11 +144,10 @@ fun ChannelCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 2.dp)
-                        .aspectRatio(1f)
-                        .clip(CircleShape)
-                        .background(PlayzWhite)
-                        .border(1.dp, PlayzCardStroke, CircleShape),
+                        .aspectRatio(4f / 3f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0E0E13))
+                        .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     RemoteImage(
@@ -157,10 +156,10 @@ fun ChannelCard(
                         contentScale = ContentScale.Fit,
                         describe = !showTitle,
                         sizeHint = ImageSizeHint.Logo,
-                        fallbackColor = Color(0xFF121A27),
+                        fallbackColor = PlayzTextSecondary,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(5.dp)
+                            .padding(4.dp)
                     )
                 }
 
@@ -169,7 +168,7 @@ fun ChannelCard(
                     Text(
                         text = name,
                         color = if (isSelected) PlayzPrimary else PlayzTextPrimary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -246,13 +245,14 @@ fun PosterCard(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(6.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(PlayzPrimary)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0x99141004))
+                            .border(1.dp, Color(0x66FFD664), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 7.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = "★ $rating",
-                            color = Color.White,
+                            text = rating,
+                            color = Color(0xFFFFD664),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
