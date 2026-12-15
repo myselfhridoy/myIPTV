@@ -873,7 +873,7 @@ private fun ChannelGlassTile(channel: Channel, onClick: () -> Unit) {
 @Composable
 private fun CategoryGlassTile(category: LiveCategory, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.width(148.dp),
+        modifier = Modifier.width(128.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Disney+ brand tile: the provider logo fills the whole tile.
@@ -888,7 +888,7 @@ private fun CategoryGlassTile(category: LiveCategory, onClick: () -> Unit) {
             ringColor = Color.White,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(88.dp)
+                .height(92.dp)
         ) {
             RemoteImage(
                 url = category.logo.ifBlank { null },
@@ -898,7 +898,7 @@ private fun CategoryGlassTile(category: LiveCategory, onClick: () -> Unit) {
                 sizeHint = ImageSizeHint.Logo,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(10.dp)
+                    .padding(5.dp)
             )
             // Glass sheen over the brand art.
             Box(
