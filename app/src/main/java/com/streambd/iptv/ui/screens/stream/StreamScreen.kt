@@ -23,6 +23,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -128,6 +131,14 @@ fun StreamScreen(
         }
     }
 
+    // Advanced headers stay folded until needed; auto-open when a
+    // saved draft already has values in them.
+    var showAdvanced by remember {
+        mutableStateOf(
+            cookieValue.isNotBlank() || refererValue.isNotBlank() ||
+                originValue.isNotBlank() || drmLicenseUrl.isNotBlank()
+        )
+    }
     var showUserAgentDropdown by remember { mutableStateOf(false) }
     var showDrmSchemeDropdown by remember { mutableStateOf(false) }
     var showHistoryDialog by remember { mutableStateOf(false) }
@@ -550,6 +561,40 @@ fun StreamScreen(
                         onValueChange = { mediaStreamUrl = it },
                         modifier = Modifier.initialFocus()
                     )
+                    FocusSurface(
+                        onClick = { showAdvanced = !showAdvanced },
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = Color(0x1FFFFFFF),
+                        focusedContainerColor = Color(0x33FFFFFF),
+                        restingBorderColor = Color(0x2EFFFFFF),
+                        ringColor = Color.White,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { _ ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Advanced Options",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = if (showAdvanced) Icons.Filled.ExpandLess
+                                else Icons.Filled.ExpandMore,
+                                contentDescription = if (showAdvanced) "Hide advanced options"
+                                else "Show advanced options",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
+                    if (showAdvanced) {
                     StreamTextField(
                         label = "Cookie",
                         value = cookieValue,
@@ -589,6 +634,7 @@ fun StreamScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    }
 
                     if (pipeExtras.url.isNotEmpty() && pipeExtras.url == mediaStreamUrl.trim()) {
                         val notes = buildList {
@@ -618,7 +664,7 @@ fun StreamScreen(
                 .size(58.dp)
                 .shadow(12.dp, CircleShape),
             shape = CircleShape,
-            containerColor = Color(0xFF2B3548),
+            containerColor = Color.White,
             focusedContainerColor = PlayzPrimary,
             restingBorderColor = PlayzPrimary,
             ringColor = Color.White,
@@ -627,7 +673,7 @@ fun StreamScreen(
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
                 contentDescription = "Play stream",
-                tint = Color.White,
+                tint = Color.Black,
                 modifier = Modifier.size(28.dp)
             )
         }

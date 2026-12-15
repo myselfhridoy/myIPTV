@@ -538,7 +538,7 @@ private fun PlayzSettingNavCard(
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    iconTint: Color = Color(0xFFB0BEC5)
+    iconTint: Color = Color(0xFFE8EAF0)
 ) {
     FocusSurface(
         onClick = onClick,
@@ -613,7 +613,7 @@ private fun PlayzSettingSwitchCard(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFFB0BEC5),
+                tint = Color(0xFFE8EAF0),
                 modifier = Modifier.size(22.dp)
             )
             Spacer(Modifier.width(14.dp))
