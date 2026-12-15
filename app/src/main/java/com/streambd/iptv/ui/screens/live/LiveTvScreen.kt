@@ -74,6 +74,7 @@ import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
 import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
+import com.streambd.iptv.ui.theme.PlayzLiveRed
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary

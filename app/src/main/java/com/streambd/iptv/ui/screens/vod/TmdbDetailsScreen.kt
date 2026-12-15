@@ -1,5 +1,13 @@
 package com.streambd.iptv.ui.screens.vod
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.Icon
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -615,7 +623,102 @@ private fun DetailsInfo(
             }
         }
 
+        // Figma reference action row: My List / Rate / Share with the
+        // red tab underline under the first segment.
+        Spacer(Modifier.height(26.dp))
+        DetailsActionRow(media = media)
+
         Spacer(Modifier.height(48.dp))
+    }
+}
+
+@Composable
+private fun DetailsActionRow(media: TmdbMedia) {
+    val context = LocalContext.current
+    var inMyList by remember(media.id) { mutableStateOf(false) }
+    var rated by remember(media.id) { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            DetailsAction(
+                icon = if (inMyList) Icons.Default.Check else Icons.Default.Add,
+                label = "My List",
+                active = inMyList,
+                modifier = Modifier.weight(1f),
+                onClick = { inMyList = !inMyList }
+            )
+            DetailsAction(
+                icon = Icons.Default.ThumbUp,
+                label = "Rate",
+                active = rated,
+                modifier = Modifier.weight(1f),
+                onClick = { rated = !rated }
+            )
+            DetailsAction(
+                icon = Icons.Default.Share,
+                label = "Share",
+                active = false,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(
+                            android.content.Intent.EXTRA_TEXT,
+                            "${media.displayTitle} (${media.displayDate.take(4)}) — StreamBD IPTV"
+                        )
+                    }
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent.createChooser(send, "Share")
+                        )
+                    }
+                }
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(3.dp)
+                    .background(Color(0xFFE50914))
+            )
+            Box(
+                modifier = Modifier
+                    .weight(2f)
+                    .height(1.dp)
+                    .background(Color(0x33FFFFFF))
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailsAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clickable { onClick() }
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) Color(0xFFE50914) else Color.White,
+            modifier = Modifier.height(24.dp)
+        )
+        Spacer(Modifier.height(5.dp))
+        Text(
+            text = label,
+            color = if (active) Color.White else Color(0xFFB3B3B3),
+            fontSize = 11.sp
+        )
     }
 }
 
