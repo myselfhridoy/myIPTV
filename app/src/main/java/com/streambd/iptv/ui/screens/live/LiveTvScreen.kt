@@ -76,6 +76,7 @@ import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.theme.PlayzWhite
 import com.streambd.iptv.ui.viewmodels.MainViewModel
@@ -566,9 +567,8 @@ fun LiveTvScreen(
 }
 
 /**
- * Exact PlayZ TV Category Card (Screenshot 5):
- *  • `#121A27` card, `10dp` corners, `1dp` `#33FFFFFF` border
- *  • Centered large circular category logo (`64dp`) + centered white name below
+ * Cinema + Glass category card: brand tile, logo fills the card
+ * (Fit, never circle-cropped) + centered name below.
  */
 @Composable
 private fun PlayzCategoryCard(
@@ -586,7 +586,7 @@ private fun PlayzCategoryCard(
     FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
         containerColor = PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
         restingBorderColor = PlayzCardStroke,
@@ -597,27 +597,30 @@ private fun PlayzCategoryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(if (hasLogo) PlayzWhite else badgeBg)
-                    .border(1.dp, PlayzCardStroke, CircleShape),
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 10f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (hasLogo) Color(0xFF0E0E13) else badgeBg)
+                    .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 if (hasLogo) {
                     RemoteImage(
                         url = category.logo,
                         label = category.name,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         describe = false,
                         sizeHint = ImageSizeHint.Logo,
-                        fallbackColor = Color(0xFF121A27),
-                        modifier = Modifier.fillMaxSize()
+                        fallbackColor = PlayzTextSecondary,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(6.dp)
                     )
                 } else {
                     Text(
