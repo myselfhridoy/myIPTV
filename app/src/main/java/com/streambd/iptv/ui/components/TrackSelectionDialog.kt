@@ -126,7 +126,7 @@ fun TrackSelectionDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF121A27))
+                            .background(Color(0xFF14141B))
                             .padding(vertical = 10.dp, horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {

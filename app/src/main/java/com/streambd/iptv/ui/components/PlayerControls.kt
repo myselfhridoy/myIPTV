@@ -652,7 +652,7 @@ fun FullscreenChannelDrawer(
                                     contentScale = ContentScale.Fit,
                                     describe = false,
                                     sizeHint = ImageSizeHint.Icon,
-                                    fallbackColor = Color(0xFF121A27),
+                                    fallbackColor = Color(0xFF14141B),
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
