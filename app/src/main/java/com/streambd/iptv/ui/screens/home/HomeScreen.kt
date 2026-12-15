@@ -834,27 +834,19 @@ private fun ChannelGlassTile(channel: Channel, onClick: () -> Unit) {
                 .height(78.dp)
                 .glass(RoundedCornerShape(18.dp))
         ) {
-            // White logo plate inside the glass tile: logos stay readable,
-            // and Fit (not Crop) means wide logos are never cut off.
-            Box(
+            // Logo fills the whole tile, like the provider brand tiles.
+            // Fit keeps wide logos whole; their own background fills
+            // the card instead of a white plate inside glass.
+            RemoteImage(
+                url = channel.logo.ifBlank { null },
+                label = channel.name,
+                contentScale = ContentScale.Fit,
+                describe = false,
+                sizeHint = ImageSizeHint.Logo,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White),
-                contentAlignment = Alignment.Center
-            ) {
-                RemoteImage(
-                    url = channel.logo.ifBlank { null },
-                    label = channel.name,
-                    contentScale = ContentScale.Fit,
-                    describe = false,
-                    sizeHint = ImageSizeHint.Logo,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(6.dp)
-                )
-            }
+                    .padding(4.dp)
+            )
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
