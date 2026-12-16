@@ -110,8 +110,8 @@ fun AppButton(
                 text = text,
                 color = fg,
                 style = if (size == AppButtonSize.Compact) MaterialTheme.typography.labelLarge
-                else MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                else MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
