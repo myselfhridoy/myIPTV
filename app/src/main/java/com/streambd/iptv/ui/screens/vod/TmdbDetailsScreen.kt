@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,6 +94,8 @@ fun TmdbDetailsScreen(
     val media by tmdbViewModel.selectedMedia.collectAsStateWithLifecycle()
     val tvDetails by tmdbViewModel.selectedTvDetails.collectAsStateWithLifecycle()
     val movieDetails by tmdbViewModel.selectedMovieDetails.collectAsStateWithLifecycle()
+    val trendingMovies by tmdbViewModel.trendingMovies.collectAsStateWithLifecycle()
+    val trendingTv by tmdbViewModel.trendingTv.collectAsStateWithLifecycle()
 
     val device = LocalDeviceProfile.current
     val isTv = device.isTv
@@ -304,7 +307,10 @@ fun TmdbDetailsScreen(
                     backButtonFocusRequester = backButtonFocusRequester,
                     onPlay = onPlay,
                     onOpenSeason = { expandedSeason = true },
-                    onOpenEpisode = { expandedEpisode = true }
+                    onOpenEpisode = { expandedEpisode = true },
+                    moreLike = (if (m.isMovie) trendingMovies else trendingTv)
+                        .filter { it.id != m.id }.take(12),
+                    onMoreLikeClick = { tmdbViewModel.selectMedia(it) }
                 )
             } else {
                 Spacer(modifier = Modifier.statusBarsPadding().height(if (isTv) 78.dp else 68.dp))
@@ -348,7 +354,10 @@ fun TmdbDetailsScreen(
                         backButtonFocusRequester = backButtonFocusRequester,
                         onPlay = onPlay,
                         onOpenSeason = { expandedSeason = true },
-                        onOpenEpisode = { expandedEpisode = true }
+                        onOpenEpisode = { expandedEpisode = true },
+                        moreLike = (if (m.isMovie) trendingMovies else trendingTv)
+                            .filter { it.id != m.id }.take(12),
+                        onMoreLikeClick = { tmdbViewModel.selectMedia(it) }
                     )
                 }
             }
@@ -494,7 +503,9 @@ private fun DetailsInfo(
     backButtonFocusRequester: FocusRequester,
     onPlay: () -> Unit,
     onOpenSeason: () -> Unit,
-    onOpenEpisode: () -> Unit
+    onOpenEpisode: () -> Unit,
+    moreLike: List<TmdbMedia> = emptyList(),
+    onMoreLikeClick: (TmdbMedia) -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
     val showSelectors = !media.isMovie && validSeasons.isNotEmpty()
@@ -605,6 +616,10 @@ private fun DetailsInfo(
             }
         }
 
+        // My List / Rate / Share right under Play, Netflix-style.
+        Spacer(Modifier.height(20.dp))
+        DetailsActionRow(media = media)
+
         if (!media.overview.isNullOrEmpty()) {
             Spacer(Modifier.height(24.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -624,10 +639,54 @@ private fun DetailsInfo(
             }
         }
 
-        // Figma reference action row: My List / Rate / Share with the
-        // red tab underline under the first segment.
-        Spacer(Modifier.height(24.dp))
-        DetailsActionRow(media = media)
+        if (moreLike.isNotEmpty()) {
+            Spacer(Modifier.height(28.dp))
+            Text(
+                text = "More Like This",
+                color = scheme.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(moreLike.size) { index ->
+                    val item = moreLike[index]
+                    Column(
+                        modifier = Modifier
+                            .width(112.dp)
+                            .clickable { onMoreLikeClick(item) }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(112.dp)
+                                .height(168.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(scheme.surfaceContainerHigh)
+                        ) {
+                            RemoteImage(
+                                url = item.posterUrlCompact.ifEmpty { item.posterUrl },
+                                label = item.displayTitle,
+                                contentScale = ContentScale.Crop,
+                                describe = false,
+                                sizeHint = ImageSizeHint.Poster,
+                                allowRgb565 = true,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = item.displayTitle,
+                            color = scheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
 
         Spacer(Modifier.height(48.dp))
     }
