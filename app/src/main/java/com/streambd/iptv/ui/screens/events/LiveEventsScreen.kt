@@ -514,11 +514,11 @@ fun LiveEventsScreen(
 }
 
 @Composable
-private fun PlayzEventsSkeleton(padding(H: Dp) {
+private fun PlayzEventsSkeleton(paddingH: Dp) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = padding(H, vertical = 8.dp),
+            .padding(horizontal = paddingH, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         repeat(5) {
