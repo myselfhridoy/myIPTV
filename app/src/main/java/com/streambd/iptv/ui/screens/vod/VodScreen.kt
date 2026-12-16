@@ -207,7 +207,7 @@ fun VodScreen(
     val heroItems = remember(allMediaRows) {
         allMediaRows.firstOrNull()?.list
             ?.filter { !it.poster_path.isNullOrBlank() || !it.backdrop_path.isNullOrBlank() }
-            ?.take(6)
+            ?.take(10)
             ?: emptyList()
     }
 
@@ -415,9 +415,16 @@ fun VodScreen(
                         }
                         if (filterGroups.isNotEmpty()) {
                             item(key = "playz_vod_filters") {
+                                // Maroon wash continues behind the chips so it
+                                // flows into the hero slider below.
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFF3D0A14), Color(0xFF57101E))
+                                        )
+                                    )
                                 ) {
                                     items(filterGroups, key = { it }) { group ->
                                         CategoryChip(
@@ -427,7 +434,6 @@ fun VodScreen(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(12.dp))
                             }
                         }
 
@@ -539,7 +545,7 @@ private fun PlayzVodHeroSlider(
     LaunchedEffect(items.size) {
         if (items.size <= 1) return@LaunchedEffect
         while (true) {
-            delay(5000)
+            delay(4000)
             val next = (pagerState.currentPage + 1) % items.size
             pagerState.animateScrollToPage(next)
         }
@@ -586,6 +592,22 @@ private fun PlayzVodHeroSlider(
                         allowRgb565 = true,
                         modifier = Modifier.fillMaxSize()
                     )
+                    // Top 10 rank pill
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(12.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFE50914))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "#${page + 1} in Bangladesh Today",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)

@@ -96,7 +96,7 @@ fun ProviderHubSection(
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
-            text = "Unlimited Entertainment",
+            text = "OTT Platform",
             color = PlayzTextPrimary,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
@@ -143,22 +143,27 @@ private fun ProviderTile(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(136.dp)
+            .width(96.dp)
             .clickable(onClick = onClick)
     ) {
-        Box(contentAlignment = Alignment.TopEnd) {
-            // Disney+ brand tile: logo fills the tile, never circle-cropped.
+        // Ring logo: brand-gradient ring around a dark circle, logo inside.
+        Box(
+            modifier = Modifier
+                .size(84.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(provider.gradStart), Color(provider.gradEnd))
+                    )
+                )
+                .padding(3.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Box(
                 modifier = Modifier
-                    .width(136.dp)
-                    .height(82.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(provider.gradStart), Color(provider.gradEnd))
-                        )
-                    ),
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(Color(0xFF101016)),
                 contentAlignment = Alignment.Center
             ) {
                 if (logo != null) {
@@ -168,7 +173,7 @@ private fun ProviderTile(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(12.dp)
+                            .padding(16.dp)
                     )
                 } else {
                     Text(
@@ -183,23 +188,21 @@ private fun ProviderTile(
                     )
                 }
             }
-
-            // Exclusive / Soon pill overlapping the top of the badge
-            val pillText = if (provider.comingSoon) "Soon" else "Exclusive"
-            val pillBg = if (provider.comingSoon) Color(0xFF9AA4B2) else Color(0xFF3BE0F2)
-            Box(
-                modifier = Modifier
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(pillBg)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = pillText,
-                    color = Color(0xFF0B1220),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+            if (provider.comingSoon) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xFF9AA4B2))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "Soon",
+                        color = Color(0xFF0B1220),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 
@@ -212,7 +215,7 @@ private fun ProviderTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.width(132.dp)
+            modifier = Modifier.width(92.dp)
         )
     }
 }
