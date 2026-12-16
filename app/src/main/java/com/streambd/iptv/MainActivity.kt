@@ -245,6 +245,25 @@ class MainActivity : ComponentActivity() {
         controller.hide(WindowInsetsCompat.Type.statusBars())
     }
 
+    override fun onResume() {
+        super.onResume()
+        hideStatusBar()
+        // Screen changes (navigation, dialogs) can bring the status bar
+        // back; re-hide whenever the system reports it visible again.
+        window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            val statusVisible = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                insets.isVisible(android.view.WindowInsets.Type.statusBars())
+            } else {
+                @Suppress("DEPRECATION")
+                (insets.systemWindowInsetTop > 0)
+            }
+            if (statusVisible) {
+                view.post { hideStatusBar() }
+            }
+            insets
+        }
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideStatusBar()
