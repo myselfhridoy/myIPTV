@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -413,31 +414,7 @@ fun VodScreen(
                                 VodHomeUnavailable(hasError = homeLoadError, onRetry = { viewModel.refreshHome() })
                             }
                         }
-                        if (filterGroups.isNotEmpty()) {
-                            item(key = "playz_vod_filters") {
-                                // Maroon wash continues behind the chips so it
-                                // flows into the hero slider below.
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.background(
-                                        Brush.verticalGradient(
-                                            listOf(Color(0xFF3D0A14), Color(0xFF57101E))
-                                        )
-                                    )
-                                ) {
-                                    items(filterGroups, key = { it }) { group ->
-                                        CategoryChip(
-                                            label = group,
-                                            selected = selectedFilter == group,
-                                            onClick = { selectedFilter = group }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (heroItems.isNotEmpty() && selectedFilter == "All") {
+                        if (heroItems.isNotEmpty()) {
                             item(key = "playz_vod_hero") {
                                 PlayzVodHeroSlider(
                                     items = heroItems,
@@ -575,10 +552,19 @@ private fun PlayzVodHeroSlider(
             ) { page ->
                 val media = items[page]
                 val imageUrl = media.posterUrl.ifEmpty { media.backdropUrl }
+                val pageOffset = kotlin.math.abs(
+                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                ).coerceIn(0f, 1f)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(0.80f)
+                        .graphicsLayer {
+                            val scale = 1f - (pageOffset * 0.10f)
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - (pageOffset * 0.35f)
+                        }
                         .clip(RoundedCornerShape(18.dp))
                         .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
                         .clickable { onItemClick(media) }

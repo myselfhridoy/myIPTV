@@ -126,7 +126,7 @@ fun HomeScreen(
         controller?.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller?.hide(WindowInsetsCompat.Type.statusBars())
-        onDispose { controller?.show(WindowInsetsCompat.Type.statusBars()) }
+        onDispose { /* status bar stays hidden app-wide (MainActivity) */ }
     }
 
     val heroItems = remember(trending) {

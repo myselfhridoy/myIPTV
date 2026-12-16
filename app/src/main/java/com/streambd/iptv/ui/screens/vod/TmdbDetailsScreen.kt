@@ -583,32 +583,6 @@ private fun DetailsInfo(
                     .fillMaxWidth()
                     .focusProperties { up = backButtonFocusRequester }
             )
-            Spacer(Modifier.height(8.dp))
-            // Netflix-style stacked secondary button.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF2B2B2B))
-                    .clickable { onPlay() },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Download,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.height(22.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Download",
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
             if (showSelectors) {
                 Spacer(Modifier.height(12.dp))
                 Row(
