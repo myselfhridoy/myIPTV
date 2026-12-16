@@ -349,7 +349,6 @@ fun TmdbDetailsScreen(
                         runtime = runtime,
                         totalSeasons = totalSeasons,
                         certification = certification,
-                    certification = certification,
                         wide = true,
                         isCompact = false,
                         validSeasons = validSeasons,
