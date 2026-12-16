@@ -546,7 +546,7 @@ fun StreamScreen(
                         .widthIn(max = 640.dp)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
-                        .padding
+                        .padding(
                             start = 12.dp,
                             end = 12.dp,
                             top = 12.dp,
