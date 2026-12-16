@@ -287,7 +287,7 @@ fun TmdbDetailsScreen(
                 DetailsInfo(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .paddinghorizontal = 20.dp),
                     media = m,
                     genres = genres,
                     tagline = tagline,
@@ -385,7 +385,7 @@ fun TmdbDetailsScreen(
                     .fillMaxWidth()
                     .heightIn(max = 360.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = 12.dp)
+                    .paddingbottom = 12.dp)
             ) {
                 validSeasons.forEach { season ->
                     val isSelected = effectiveSeason == season.season_number
@@ -431,8 +431,8 @@ fun TmdbDetailsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .paddinghorizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy8.dp)
                 ) {
                     for (p in 0 until pageCount) {
                         val from = p * pageSize + 1
@@ -450,7 +450,7 @@ fun TmdbDetailsScreen(
                     .fillMaxWidth()
                     .heightIn(max = 320.dp)
                     .verticalScroll(listScroll)
-                    .padding(bottom = 12.dp)
+                    .paddingbottom = 12.dp)
             ) {
                 for (ep in firstEp..lastEp) {
                     val isSelected = effectiveEpisode == ep
@@ -528,10 +528,10 @@ private fun DetailsInfo(
         MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons)
 
         if (!genres.isNullOrEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy8.dp),
+                verticalArrangement = Arrangement.spacedBy8.dp)
             ) {
                 genres.forEach { genre ->
                     M3TonalLabel(
@@ -543,12 +543,12 @@ private fun DetailsInfo(
             }
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(24.dp))
 
         if (wide) {
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy12.dp),
+                verticalArrangement = Arrangement.spacedBy12.dp)
             ) {
                 AppButton(
                     text = "Play Now",
@@ -583,10 +583,10 @@ private fun DetailsInfo(
                     .focusProperties { up = backButtonFocusRequester }
             )
             if (showSelectors) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy12.dp)
                 ) {
                     SelectField(
                         label = "Season",
@@ -605,7 +605,7 @@ private fun DetailsInfo(
         }
 
         if (!media.overview.isNullOrEmpty()) {
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Overview",
@@ -625,7 +625,7 @@ private fun DetailsInfo(
 
         // Figma reference action row: My List / Rate / Share with the
         // red tab underline under the first segment.
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(24.dp))
         DetailsActionRow(media = media)
 
         Spacer(Modifier.height(48.dp))
@@ -675,7 +675,7 @@ private fun DetailsActionRow(media: TmdbMedia) {
                 }
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
@@ -704,7 +704,7 @@ private fun DetailsAction(
     Column(
         modifier = modifier
             .clickable { onClick() }
-            .padding(vertical = 6.dp),
+            .paddingvertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
@@ -713,7 +713,7 @@ private fun DetailsAction(
             tint = if (active) Color(0xFFE50914) else Color.White,
             modifier = Modifier.height(24.dp)
         )
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = label,
             color = if (active) Color.White else Color(0xFFB3B3B3),
@@ -729,8 +729,8 @@ private fun MetaRow(media: TmdbMedia, runtime: Int?, totalSeasons: Int?) {
     val rating = media.vote_average?.takeIf { it > 0 }
 
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy8.dp),
+        verticalArrangement = Arrangement.spacedBy8.dp)
     ) {
         if (rating != null) {
             M3TonalLabel(

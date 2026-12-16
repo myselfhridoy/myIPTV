@@ -908,7 +908,7 @@ fun LivePlayerScreen(
                             if (lastGestureKind == PlayerGestureKind.Brightness) Alignment.CenterStart
                             else Alignment.CenterEnd
                         )
-                        .padding(horizontal = 32.dp)
+                        .paddinghorizontal = 32.dp)
                 ) {
                     PlayerGestureHud(kind = lastGestureKind, level = gestureHudLevel)
                 }

@@ -169,7 +169,7 @@ fun SearchHeader(
             .fillMaxWidth()
             .background(PlayzToolbar)
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .paddinghorizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // FocusSurface-backed (not a bare clickable Box): on a TV the button
@@ -235,7 +235,7 @@ fun SearchableTopBar(
             .background(PlayzToolbar)
             .statusBarsPadding()
             .heightIn(min = d.topBarHeight)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .paddinghorizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (navigationIcon != null && onNavigationClick != null &&
@@ -264,7 +264,7 @@ fun SearchableTopBar(
                 )
             }
             if (!keepNavigationWhileSearching) {
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 M3TonalIconButton(
                     icon = Icons.Default.Close,
                     contentDescription = "Close search",

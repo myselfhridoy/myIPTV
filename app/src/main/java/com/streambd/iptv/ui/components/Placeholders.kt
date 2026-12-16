@@ -119,10 +119,10 @@ fun InlineRetryNotice(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .paddinghorizontal = 12.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(scheme.errorContainer)
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .paddingstart = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -159,7 +159,7 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(d.spaceXxl),
+            .paddingd.spaceXxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -187,7 +187,7 @@ fun EmptyState(
             textAlign = TextAlign.Center
         )
         if (!message.isNullOrBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = message,
                 color = scheme.onSurfaceVariant,
@@ -222,7 +222,7 @@ fun ErrorState(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(d.spaceXxl),
+            .paddingd.spaceXxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -249,7 +249,7 @@ fun ErrorState(
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = message,
             color = scheme.onSurfaceVariant,

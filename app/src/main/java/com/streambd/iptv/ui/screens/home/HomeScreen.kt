@@ -211,7 +211,7 @@ fun HomeScreen(
                 item(key = "events_rail") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy12.dp)
                     ) {
                         itemsIndexed(liveNow, key = { _, e -> e.id ?: "${e.team_a_name}-${e.team_b_name}" }) { index, event ->
                             Box(Modifier.staggerIn(index)) {
@@ -238,7 +238,7 @@ fun HomeScreen(
                 item(key = "top10_rail") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy8.dp)
                     ) {
                         itemsIndexed(trendingTv.take(10), key = { _, m -> m.id }) { index, media ->
                             Top10Card(rank = index + 1, media = media, onClick = { onOpenMedia(media) })
@@ -259,7 +259,7 @@ fun HomeScreen(
                 item(key = "channels_rail") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy12.dp)
                     ) {
                         itemsIndexed(liveChannels, key = { _, c -> "${c.name}|${c.url}" }) { index, channel ->
                             Box(Modifier.staggerIn(index)) {
@@ -280,7 +280,7 @@ fun HomeScreen(
                 item(key = "categories_rail") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy12.dp)
                     ) {
                         itemsIndexed(categories.take(15), key = { _, c -> c.name }) { index, category ->
                             Box(Modifier.staggerIn(index)) {
@@ -385,7 +385,7 @@ private fun HeroBillboard(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .paddinghorizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(Modifier.weight(1f))
@@ -398,7 +398,7 @@ private fun HeroBillboard(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .paddinghorizontal = 20.dp, vertical = 20.dp)
                 .alpha(titleProgress)
                 .graphicsLayer { translationY = (1f - titleProgress) * 36f },
             horizontalAlignment = Alignment.CenterHorizontally
@@ -427,7 +427,7 @@ private fun HeroBillboard(
                     fontSize = 14.sp
                 )
                 Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy12.dp)) {
                     // Netflix white Play button.
                     FocusSurface(
                         onClick = { media?.let(onPlay) },
@@ -492,8 +492,8 @@ private fun HeroBillboard(
                     }
                 }
                 if (items.size > 1) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy8.dp)) {
                         items.forEachIndexed { index, _ ->
                             val active = index == (heroIndex % items.size)
                             Box(
@@ -515,7 +515,7 @@ private fun HeroBillboard(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Live TV · Movies · Sports",
                     color = GlassTextSecondary,
@@ -536,7 +536,7 @@ private fun HeroTab(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .paddinghorizontal = 12.dp, vertical = 8.dp)
     )
 }
 
@@ -572,7 +572,7 @@ private fun SectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp),
+            .paddingstart = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (liveDot) {
@@ -600,7 +600,7 @@ private fun SectionHeader(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .clickable(onClick = onAction)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .paddinghorizontal = 8.dp, vertical = 4.dp)
             )
         }
     }
@@ -610,7 +610,7 @@ private fun SectionHeader(
 private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy12.dp)
     ) {
         itemsIndexed(items, key = { _, m -> m.id }) { index, media ->
             Column(modifier = Modifier.width(118.dp).staggerIn(index)) {
@@ -639,7 +639,7 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
                         GlassPill(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(6.dp),
+                                .padding8.dp),
                             radius = 8.dp,
                             fill = Color(0x99141004)
                         ) {
@@ -648,12 +648,12 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
                                 color = CinemaGold,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                modifier = Modifier.paddinghorizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = media.displayTitle,
                     color = Color(0xFFE8EAF0),
@@ -725,7 +725,7 @@ private fun EventGlassCard(event: SportzfyEvent, onClick: () -> Unit) {
             .width(216.dp)
             .glass(RoundedCornerShape(20.dp))
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isLive) {
                     GlassPill(radius = 999.dp, fill = CinemaRed.copy(alpha = 0.9f)) {
@@ -734,7 +734,7 @@ private fun EventGlassCard(event: SportzfyEvent, onClick: () -> Unit) {
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            modifier = Modifier.paddinghorizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                     Spacer(Modifier.width(8.dp))
@@ -749,7 +749,7 @@ private fun EventGlassCard(event: SportzfyEvent, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -764,7 +764,7 @@ private fun EventGlassCard(event: SportzfyEvent, onClick: () -> Unit) {
                 )
                 TeamFlag(url = event.team_b_logo, name = event.team_b_name ?: "Team B")
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -811,7 +811,7 @@ private fun TeamFlag(url: String?, name: String) {
             sizeHint = ImageSizeHint.Icon,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(4.dp)
+                .padding4.dp)
         )
     }
 }
@@ -845,18 +845,18 @@ private fun ChannelGlassTile(channel: Channel, onClick: () -> Unit) {
                 sizeHint = ImageSizeHint.Logo,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(4.dp)
+                    .padding4.dp)
             )
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(8.dp)
+                    .padding8.dp)
                     .size(7.dp)
                     .clip(CircleShape)
                     .background(CinemaRed)
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = channel.name,
             color = Color(0xFFE8EAF0),
@@ -898,7 +898,7 @@ private fun CategoryGlassTile(category: LiveCategory, onClick: () -> Unit) {
                 sizeHint = ImageSizeHint.Logo,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(5.dp)
+                    .padding4.dp)
             )
             // Glass sheen over the brand art.
             Box(
@@ -911,7 +911,7 @@ private fun CategoryGlassTile(category: LiveCategory, onClick: () -> Unit) {
                     )
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = category.name,
             color = Color(0xFFE8EAF0),

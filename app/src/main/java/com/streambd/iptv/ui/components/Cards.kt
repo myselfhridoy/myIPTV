@@ -60,9 +60,9 @@ fun LiveBadge(modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(6.dp))
             .background(PlayzLiveRed.copy(alpha = 0.16f))
             .border(1.dp, PlayzLiveRed.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            .paddinghorizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy4.dp)
     ) {
         Box(
             modifier = Modifier
@@ -87,7 +87,7 @@ fun RatingBadge(text: String, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(6.dp))
             .background(Color(0xCC0E1524))
             .border(1.dp, PlayzCardStroke, RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .paddinghorizontal = 8.dp, vertical = 2.dp)
     ) {
         Text(
             text = "★ $text",
@@ -165,7 +165,7 @@ fun ChannelCard(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(horizontal = 9.dp, vertical = 7.dp)
+                        .paddinghorizontal = 8.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = name,
@@ -190,7 +190,7 @@ fun ChannelCard(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(7.dp)
+                        .padding8.dp)
                         .size(7.dp)
                         .clip(CircleShape)
                         .background(PlayzLiveRed)
@@ -241,11 +241,11 @@ fun PosterCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(6.dp)
+                            .padding8.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color(0x99141004))
                             .border(1.dp, Color(0x66FFD664), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                            .paddinghorizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = rating,
@@ -258,7 +258,7 @@ fun PosterCard(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = title,
             color = PlayzTextPrimary,
@@ -266,7 +266,7 @@ fun PosterCard(
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 2.dp)
+            modifier = Modifier.paddinghorizontal = 2.dp)
         )
         if (!subtitle.isNullOrBlank()) {
             Text(
@@ -275,7 +275,7 @@ fun PosterCard(
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 2.dp)
+                modifier = Modifier.paddinghorizontal = 2.dp)
             )
         }
     }

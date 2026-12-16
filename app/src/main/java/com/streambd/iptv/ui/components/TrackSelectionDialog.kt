@@ -106,7 +106,7 @@ fun TrackSelectionDialog(
     ) {
         Surface(
             modifier = Modifier
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .paddinghorizontal = 24.dp, vertical = 16.dp)
                 .widthIn(max = 340.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(4.dp),
@@ -119,7 +119,7 @@ fun TrackSelectionDialog(
                         text = "No tracks available yet. Try again once playback starts.",
                         color = PlayzTextSecondary,
                         fontSize = 14.sp,
-                        modifier = Modifier.padding(22.dp)
+                        modifier = Modifier.padding24.dp)
                     )
                 } else {
                     // Exact PlayZ Top Tab Strip: VIDEO | AUDIO | TEXT
@@ -127,7 +127,7 @@ fun TrackSelectionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Color(0xFF14141B))
-                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                            .paddingvertical = 12.dp, horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         availableTabs.forEach { type ->
@@ -155,7 +155,7 @@ fun TrackSelectionDialog(
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.7.sp,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -179,7 +179,7 @@ fun TrackSelectionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = rememberDialogListMaxHeight(280.dp))
-                            .padding(vertical = 6.dp)
+                            .paddingvertical = 8.dp)
                     ) {
                         item(key = "none_$activeTab") {
                             PlayzTrackRadioRow(
@@ -238,7 +238,7 @@ fun TrackSelectionDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .paddinghorizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
                     FocusSurface(
@@ -254,10 +254,10 @@ fun TrackSelectionDialog(
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp)
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     FocusSurface(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(6.dp),
@@ -271,7 +271,7 @@ fun TrackSelectionDialog(
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                 }
@@ -303,7 +303,7 @@ private fun PlayzTrackRadioRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+                .paddingstart = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(

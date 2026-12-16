@@ -107,7 +107,7 @@ fun MoreDialog(
         onDismiss = onDismiss,
         maxWidth = 360.dp
     ) {
-        Column(modifier = Modifier.padding(bottom = 10.dp)) {
+        Column(modifier = Modifier.paddingbottom = 12.dp)) {
             items.forEach { item ->
                 TvFocusableItem(
                     onClick = { onItemClick(item) },
@@ -119,7 +119,7 @@ fun MoreDialog(
                         tint = Color.White,
                         modifier = Modifier.size(21.dp)
                     )
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(16.dp))
                     Text(
                         text = labelOf(item),
                         color = PlayzTextPrimary,
@@ -200,14 +200,14 @@ fun TvModeConfigDialog(
             }
 
             if (userPlaylists.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = "USER PLAYLISTS",
                     color = PlayzTextSecondary,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                    modifier = Modifier.paddinghorizontal = 8.dp, vertical = 4.dp)
                 )
                 userPlaylists.forEach { playlist ->
                     val isChecked = selectedCategories.contains(playlist.title)
@@ -245,7 +245,7 @@ private fun CheckRow(
                 uncheckedColor = Color.White.copy(alpha = 0.78f)
             )
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             text = label,
             color = PlayzTextPrimary,

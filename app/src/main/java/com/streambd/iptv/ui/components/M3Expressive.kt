@@ -126,7 +126,7 @@ fun M3ConnectedButtonGroup(
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         actions.forEachIndexed { index, action ->
@@ -183,7 +183,7 @@ fun M3ConnectedButtonGroup(
                             tint = contentColor,
                             modifier = Modifier.size(17.dp)
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(8.dp))
                     }
                     Text(
                         text = action.label,
@@ -227,7 +227,7 @@ fun M3PillSearchBar(
         modifier = modifier
             .fillMaxWidth()
             .then(if (applyStatusBarsPadding) Modifier.statusBarsPadding() else Modifier)
-            .padding(horizontal = d.screenPaddingH, vertical = 10.dp)
+            .paddinghorizontal = d.screenPaddingH, vertical = 12.dp)
     ) {
         if (readOnlyClick != null) {
             FocusSurface(
@@ -245,7 +245,7 @@ fun M3PillSearchBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
+                        .paddinghorizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (leadingIcon != null && onLeadingClick != null) {
@@ -257,7 +257,7 @@ fun M3PillSearchBar(
                             size = 40.dp
                         )
                     } else {
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = null,
@@ -284,7 +284,7 @@ fun M3PillSearchBar(
                             contentDescription = null,
                             tint = scheme.onSurfaceVariant,
                             modifier = Modifier
-                                .padding(end = 10.dp)
+                                .paddingend = 12.dp)
                                 .size(20.dp)
                         )
                     }
@@ -297,7 +297,7 @@ fun M3PillSearchBar(
                     .height(54.dp)
                     .clip(pillShape)
                     .background(scheme.surfaceContainerHigh)
-                    .padding(horizontal = 8.dp),
+                    .paddinghorizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (leadingIcon != null && onLeadingClick != null) {
@@ -310,14 +310,14 @@ fun M3PillSearchBar(
                     )
                     Spacer(Modifier.width(4.dp))
                 } else {
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = null,
                         tint = scheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                 }
 
                 BasicTextField(
@@ -363,7 +363,7 @@ fun M3PillSearchBar(
                         contentDescription = null,
                         tint = scheme.onSurfaceVariant,
                         modifier = Modifier
-                            .padding(end = 10.dp)
+                            .paddingend = 12.dp)
                             .size(20.dp)
                     )
                 }
@@ -420,7 +420,7 @@ fun M3TonalLabel(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(containerColor)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .paddinghorizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

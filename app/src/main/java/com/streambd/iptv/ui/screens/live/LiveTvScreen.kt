@@ -243,7 +243,7 @@ fun LiveTvScreen(
                 .fillMaxWidth()
                 .background(PlayzToolbar)
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .paddinghorizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (searchOpen) {
@@ -420,8 +420,8 @@ fun LiveTvScreen(
                             top = 10.dp,
                             bottom = d.bottomBarClearance
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy8.dp),
+                        verticalArrangement = Arrangement.spacedBy8.dp)
                     ) {
                         itemsIndexed(
                             items = visibleChannels,
@@ -467,8 +467,8 @@ fun LiveTvScreen(
                                 top = 10.dp,
                                 bottom = d.bottomBarClearance
                             ),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy8.dp),
+                            verticalArrangement = Arrangement.spacedBy8.dp)
                         ) {
                             itemsIndexed(
                                 items = categories,
@@ -533,8 +533,8 @@ fun LiveTvScreen(
                                 top = 6.dp,
                                 bottom = d.bottomBarClearance
                             ),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy8.dp),
+                            verticalArrangement = Arrangement.spacedBy8.dp)
                         ) {
                             itemsIndexed(
                                 items = visibleChannels,
@@ -613,7 +613,7 @@ private fun PlayzCategoryCard(
                     fallbackColor = PlayzTextSecondary,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 42.dp)
+                        .paddingstart = 12.dp, end = 12.dp, top = 8.dp, bottom = 42.dp)
                 )
             } else {
                 Text(
@@ -623,7 +623,7 @@ private fun PlayzCategoryCard(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(bottom = 34.dp)
+                        .paddingbottom = 32.dp)
                 )
             }
             // Bottom gradient so the overlay name stays readable on any logo.
@@ -642,7 +642,7 @@ private fun PlayzCategoryCard(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                    .paddinghorizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = category.name,
@@ -660,7 +660,7 @@ private fun PlayzCategoryCard(
                                 .clip(CircleShape)
                                 .background(PlayzLiveRed)
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = "$channelCount channels",
                             color = Color(0xFFD2D7E1),
@@ -679,8 +679,8 @@ private fun PlayzCategoryGridSkeleton(columns: GridCells) {
     LazyVerticalGrid(
         columns = columns,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy8.dp),
+        verticalArrangement = Arrangement.spacedBy8.dp),
         userScrollEnabled = false
     ) {
         items(12) {
@@ -699,8 +699,8 @@ private fun PlayzChannelGridSkeleton(columns: GridCells) {
     LazyVerticalGrid(
         columns = columns,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy8.dp),
+        verticalArrangement = Arrangement.spacedBy8.dp),
         userScrollEnabled = false
     ) {
         items(16) {

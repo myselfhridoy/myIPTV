@@ -359,7 +359,7 @@ fun StreamScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 380.dp)
-                    .padding(bottom = 12.dp)
+                    .paddingbottom = 12.dp)
             ) {
                 itemsIndexed(
                     items = USER_AGENTS,
@@ -394,7 +394,7 @@ fun StreamScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 380.dp)
-                    .padding(bottom = 12.dp)
+                    .paddingbottom = 12.dp)
             ) {
                 itemsIndexed(
                     items = DRM_SCHEMES,
@@ -427,7 +427,7 @@ fun StreamScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 22.dp),
+                        .paddinghorizontal = 24.dp, vertical = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -441,7 +441,7 @@ fun StreamScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 400.dp)
-                        .padding(bottom = 12.dp)
+                        .paddingbottom = 12.dp)
                 ) {
                     itemsIndexed(
                         items = historyUrls.toList(),
@@ -450,7 +450,7 @@ fun StreamScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(end = 10.dp),
+                                .paddingend = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             TvFocusableItem(
@@ -505,7 +505,7 @@ fun StreamScreen(
                     .fillMaxWidth()
                     .background(PlayzToolbar)
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .paddinghorizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -546,13 +546,13 @@ fun StreamScreen(
                         .widthIn(max = 640.dp)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
-                        .padding(
+                        .padding
                             start = 12.dp,
                             end = 12.dp,
                             top = 12.dp,
                             bottom = d.bottomBarClearance + 76.dp
                         ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy12.dp)
                 ) {
                     // Exact PlayZ 5 Stacked Outlined Fields (Screenshot 20)
                     StreamTextField(
@@ -573,7 +573,7 @@ fun StreamScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                                .paddinghorizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -619,7 +619,7 @@ fun StreamScreen(
                     // Exact PlayZ Side-by-Side `#3A5BFE`-Bordered Dropdowns (Screenshot 20)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy12.dp)
                     ) {
                         SelectField(
                             label = "User-Agent",
@@ -660,7 +660,7 @@ fun StreamScreen(
             onClick = handlePlay,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = d.bottomBarClearance + 14.dp)
+                .paddingend = 20.dp, bottom = d.bottomBarClearance + 16.dp)
                 .size(58.dp)
                 .shadow(12.dp, CircleShape),
             shape = CircleShape,

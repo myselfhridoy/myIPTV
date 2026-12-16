@@ -65,7 +65,7 @@ fun AppBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp, top = 4.dp),
+            .paddingstart = 12.dp, end = 12.dp, bottom = 12.dp, top = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -77,7 +77,7 @@ fun AppBottomBar(
                 .background(Color(0xD914141B))
                 .background(GlassSheenBrush)
                 .border(1.dp, Color(0x3DFFFFFF), capsuleShape)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+                .paddinghorizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -140,9 +140,9 @@ fun AppNavigationRail(
             .fillMaxHeight()
             .background(PlayzToolbar)
             .border(width = 1.dp, color = PlayzNavBorder)
-            .padding(vertical = 18.dp, horizontal = 8.dp),
+            .paddingvertical = 20.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy8.dp)
     ) {
         FocusSurface(
             onClick = onMenuClick,
@@ -186,7 +186,7 @@ fun AppNavigationRail(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 10.dp),
+                        .paddingvertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
@@ -195,7 +195,7 @@ fun AppNavigationRail(
                         tint = tint,
                         modifier = Modifier.size(22.dp)
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = tab.title,
                         color = tint,

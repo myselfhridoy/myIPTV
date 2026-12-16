@@ -77,7 +77,7 @@ fun CategoryChip(
         role = Role.Tab
     ) { _ ->
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+            modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -93,7 +93,7 @@ fun CategoryChip(
                     tint = Color.White,
                     modifier = Modifier.size(15.dp)
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(4.dp))
             }
             Text(
                 text = label,

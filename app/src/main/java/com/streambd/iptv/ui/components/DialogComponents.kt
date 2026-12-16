@@ -80,7 +80,7 @@ fun TvFocusableItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(contentPadding),
+                .paddingcontentPadding),
             horizontalArrangement = horizontalArrangement,
             verticalAlignment = Alignment.CenterVertically,
             content = content
@@ -127,7 +127,7 @@ fun PremiumOptionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .paddinghorizontal = 24.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -154,7 +154,7 @@ fun PremiumOptionRow(
                 PremiumBadge(text = badge)
             }
             if (selected) {
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = "Selected",
@@ -194,7 +194,7 @@ fun DialogTabRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .paddinghorizontal = 16.dp, vertical = 12.dp)
     ) {
         M3ConnectedButtonGroup(
             actions = actions,
@@ -227,7 +227,7 @@ fun PremiumDialogTab(
             else -> PlayzTextSecondary
         }
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.paddinghorizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -273,7 +273,7 @@ fun PremiumButton(
             fontWeight = if (primary || focused) FontWeight.Bold else FontWeight.SemiBold,
             letterSpacing = 0.8.sp,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp)
         )
     }
 }

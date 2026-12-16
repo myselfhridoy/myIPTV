@@ -182,8 +182,8 @@ private fun SourcesSkeleton() {
         Column(
             modifier = Modifier
                 .widthIn(max = 720.dp)
-                .padding(horizontal = d.screenPaddingH, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .paddinghorizontal = d.screenPaddingH, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy4.dp)
         ) {
             Text(
                 text = "Searching addons for streams…",
@@ -239,8 +239,8 @@ private fun StreamList(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+                .paddinghorizontal = d.screenPaddingH, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy4.dp)
         ) {
             Text(
                 text = if (isResolving)
@@ -249,7 +249,7 @@ private fun StreamList(
                     "${streams.size} source${if (streams.size > 1) "s" else ""} available",
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                modifier = Modifier.paddingstart = 4.dp, bottom = 8.dp)
             )
 
             streams.forEachIndexed { index, stream ->
@@ -265,7 +265,7 @@ private fun StreamList(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 18.dp),
+                        .paddingvertical = 20.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
@@ -308,7 +308,7 @@ private fun StreamSourceCard(
         propagateMinConstraints = true
     ) { _ ->
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.paddinghorizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -340,7 +340,7 @@ private fun StreamSourceCard(
                 Spacer(modifier = Modifier.height(5.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy8.dp)
                 ) {
                     M3TonalLabel(
                         text = stream.quality,

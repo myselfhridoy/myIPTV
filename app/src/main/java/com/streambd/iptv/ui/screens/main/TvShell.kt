@@ -151,7 +151,7 @@ fun TvShell(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = RailCollapsedWidth)
+                .paddingstart = RailCollapsedWidth)
                 .focusGroup()
                 .onFocusChanged { contentHasFocus = it.hasFocus }
                 .focusRequester(contentFocusRequester)
@@ -179,13 +179,13 @@ fun TvShell(
                 .background(PlayzToolbar)
                 .border(1.dp, PlayzNavBorder, railShape)
                 .onFocusChanged { state -> railFocused = state.hasFocus }
-                .padding(horizontal = 10.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .paddinghorizontal = 12.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy8.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .paddinghorizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -223,13 +223,13 @@ fun TvShell(
                 }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy4.dp)
             ) {
                 MainTab.entries.forEach { tab ->
                     val isSelected = tab == selectedTab
@@ -251,7 +251,7 @@ fun TvShell(
                 HorizontalDivider(
                     thickness = 1.dp,
                     color = PlayzCardStroke,
-                    modifier = Modifier.padding(horizontal = 6.dp)
+                    modifier = Modifier.paddinghorizontal = 8.dp)
                 )
                 Spacer(Modifier.height(8.dp))
 
@@ -314,7 +314,7 @@ private fun TvRailItem(
                 modifier = Modifier.size(22.dp)
             )
             if (expanded) {
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(16.dp))
                 Text(
                     text = label,
                     color = if (selected && !focused) PlayzTextPrimary else fg,

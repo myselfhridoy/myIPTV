@@ -100,13 +100,13 @@ fun SiteVerificationDialog(
             color = MaterialTheme.colorScheme.surface,
             shape = MaterialTheme.shapes.large
         ) {
-            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            Column(modifier = Modifier.fillMaxSize().padding12.dp)) {
                 Text("Verify site", style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = "Complete any verification on $currentHost, then choose Retry. " +
                         "On TV, use the remote or a USB mouse if needed.",
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(vertical = 6.dp)
+                    modifier = Modifier.paddingvertical = 8.dp)
                 )
                 loadIssue?.let { issue ->
                     Text(issue, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -214,7 +214,7 @@ fun SiteVerificationDialog(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    modifier = Modifier.fillMaxWidth().paddingtop = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     TextButton(onClick = {

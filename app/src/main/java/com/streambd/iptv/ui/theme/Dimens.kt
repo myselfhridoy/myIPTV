@@ -29,7 +29,7 @@ data class Dimens(
 )
 
 val MobileDimens = Dimens(
-    screenPaddingH = 12.dp,
+    screenPaddingH = 16.dp,
     screenPaddingV = 8.dp,
     topBarHeight = 56.dp,
     gridGap = 8.dp,

@@ -125,7 +125,7 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .background(PlayzToolbar)
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .paddinghorizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -145,7 +145,7 @@ fun SettingsScreen(
                 top = 12.dp,
                 bottom = d.bottomBarClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy12.dp)
         ) {
             item(key = "profile_card") {
                 // App profile header: red avatar tile + name + version.
@@ -155,7 +155,7 @@ fun SettingsScreen(
                         .clip(RoundedCornerShape(24.dp))
                         .background(Color(0x14FFFFFF))
                         .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(24.dp))
-                        .padding(18.dp),
+                        .padding20.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -172,7 +172,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(16.dp))
                     Column {
                         Text(
                             text = "StreamBD IPTV",
@@ -300,7 +300,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .paddinghorizontal = 16.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -309,7 +309,7 @@ fun SettingsScreen(
                             tint = iconTint,
                             modifier = Modifier.size(22.dp)
                         )
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(16.dp))
                         Text(
                             text = "Update App",
                             color = accentColor,
@@ -322,7 +322,7 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(100.dp))
                                     .background(Color(0xFF154354))
-                                    .padding(horizontal = 9.dp, vertical = 2.dp)
+                                    .paddinghorizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = "New",
@@ -331,14 +331,14 @@ fun SettingsScreen(
                                     fontWeight = FontWeight.Medium
                                 )
                             }
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                         } else {
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME}",
                                 color = PlayzTextSecondary,
                                 fontSize = 12.sp
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -368,7 +368,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .paddinghorizontal = 16.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -377,7 +377,7 @@ fun SettingsScreen(
                             tint = PlayzLiveRed,
                             modifier = Modifier.size(22.dp)
                         )
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(16.dp))
                         Text(
                             text = "Exit Application",
                             color = PlayzLiveRed,
@@ -394,7 +394,7 @@ fun SettingsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 6.dp)
+                        .paddingtop = 8.dp, bottom = 8.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
@@ -409,7 +409,7 @@ fun SettingsScreen(
                                 showAdminPinDialog = true
                             }
                         }
-                        .padding(vertical = 8.dp),
+                        .paddingvertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -490,7 +490,7 @@ fun SettingsScreen(
                     .initialFocus(tvOnly = false)
             )
             if (pinError) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Incorrect PIN. Please try again.",
                     color = PlayzLiveRed,
@@ -509,7 +509,7 @@ private fun SettingsSectionHeader(title: String) {
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.6.sp,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp)
+        modifier = Modifier.paddingstart = 4.dp, top = 4.dp, bottom = 2.dp)
     )
 }
 
@@ -538,7 +538,7 @@ private fun SyncAddonsCard(state: AddonSyncState, onClick: () -> Unit) {
         propagateMinConstraints = true
     ) { _ ->
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().paddinghorizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -547,7 +547,7 @@ private fun SyncAddonsCard(state: AddonSyncState, onClick: () -> Unit) {
                 tint = PlayzPrimary,
                 modifier = Modifier.size(22.dp)
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Sync Addons",
@@ -565,7 +565,7 @@ private fun SyncAddonsCard(state: AddonSyncState, onClick: () -> Unit) {
                 )
             }
             if (syncing) {
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 CircularProgressIndicator(
                     color = PlayzPrimary,
                     strokeWidth = 2.dp,
@@ -624,11 +624,11 @@ private fun PlayzSettingNavCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .paddinghorizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             SettingIconTile(icon = icon, title = title)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Text(
                 text = title,
                 color = PlayzTextPrimary,
@@ -671,11 +671,11 @@ private fun PlayzSettingSwitchCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 11.dp),
+                .paddinghorizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             SettingIconTile(icon = icon, title = title)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -693,7 +693,7 @@ private fun PlayzSettingSwitchCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,

@@ -129,7 +129,7 @@ internal fun PlayzSportCategoryCircle(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp),
+                .paddingvertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
@@ -186,7 +186,7 @@ internal fun PlayzSportCategoryCircle(
                 }
             }
 
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(4.dp))
 
             Text(
                 text = label,
@@ -262,7 +262,7 @@ internal fun PlayzMatchCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .paddinghorizontal = 12.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. Centered `Sport || League` Header
@@ -288,7 +288,7 @@ internal fun PlayzMatchCard(
                         modifier = Modifier.size(16.dp)
                     )
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = headerTitle,
                     color = PlayzTextPrimary,
@@ -299,7 +299,7 @@ internal fun PlayzMatchCard(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             if (hasTwoTeams) {
                 Row(
@@ -313,7 +313,7 @@ internal fun PlayzMatchCard(
                     )
 
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier.paddinghorizontal = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -343,7 +343,7 @@ internal fun PlayzMatchCard(
                                 maxLines = 1
                             )
                             if (dateLabel.isNotBlank()) {
-                                Spacer(Modifier.height(3.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = dateLabel,
                                     color = PlayzPrimary,
@@ -362,7 +362,7 @@ internal fun PlayzMatchCard(
                     )
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
 
                 Text(
                     text = statusSub,
@@ -381,7 +381,7 @@ internal fun PlayzMatchCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .paddinghorizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PlayzBareCrest(
@@ -439,7 +439,7 @@ private fun PlayzTeamColumn(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         PlayzBareCrest(logoUrl = logoUrl, fallback = name, size = 44.dp)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = name,
             color = PlayzTextPrimary,

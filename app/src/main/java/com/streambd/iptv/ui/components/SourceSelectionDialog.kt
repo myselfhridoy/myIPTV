@@ -52,7 +52,7 @@ fun SourceSelectionDialog(
     ) {
         Surface(
             modifier = Modifier
-                .padding(horizontal = 24.dp, vertical = 20.dp)
+                .paddinghorizontal = 24.dp, vertical = 20.dp)
                 .widthIn(max = 340.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(6.dp),
@@ -65,14 +65,14 @@ fun SourceSelectionDialog(
                     color = PlayzTextPrimary,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp)
+                    modifier = Modifier.paddingstart = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)
                 )
 
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = rememberDialogListMaxHeight(460.dp))
-                        .padding(bottom = 14.dp)
+                        .paddingbottom = 16.dp)
                 ) {
                     itemsIndexed(
                         items = entries,
@@ -98,7 +98,7 @@ fun SourceSelectionDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 15.dp),
+                                    .paddinghorizontal = 24.dp, vertical = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -115,7 +115,7 @@ fun SourceSelectionDialog(
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (isSelected) {
-                                    Spacer(Modifier.width(10.dp))
+                                    Spacer(Modifier.width(12.dp))
                                     Icon(
                                         imageVector = Icons.Filled.Check,
                                         contentDescription = "Active",
