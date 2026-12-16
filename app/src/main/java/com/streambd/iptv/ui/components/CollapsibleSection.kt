@@ -48,7 +48,7 @@ fun CollapsibleSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .paddinghorizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -83,8 +83,8 @@ fun CollapsibleSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .paddingtop = 12.dp),
-                verticalArrangement = Arrangement.spacedBy12.dp),
+                    .padding(top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content
             )
         }

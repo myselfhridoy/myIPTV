@@ -49,7 +49,7 @@ fun SelectField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .paddinghorizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {

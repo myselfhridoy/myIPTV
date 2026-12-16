@@ -169,7 +169,7 @@ fun SearchHeader(
             .fillMaxWidth()
             .background(PlayzToolbar)
             .statusBarsPadding()
-            .paddinghorizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // FocusSurface-backed (not a bare clickable Box): on a TV the button
@@ -235,7 +235,7 @@ fun SearchableTopBar(
             .background(PlayzToolbar)
             .statusBarsPadding()
             .heightIn(min = d.topBarHeight)
-            .paddinghorizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (navigationIcon != null && onNavigationClick != null &&

@@ -93,7 +93,7 @@ fun AppButton(
         val fg = (if (focused) focusedContent else restingContent)
             .let { if (enabled) it else it.copy(alpha = 0.45f) }
         Row(
-            modifier = Modifier.paddinghorizontal = padH, vertical = padV),
+            modifier = Modifier.padding(horizontal = padH, vertical = padV),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {

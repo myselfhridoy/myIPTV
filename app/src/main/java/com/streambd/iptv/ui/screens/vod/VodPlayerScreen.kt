@@ -1185,7 +1185,7 @@ fun VodPlayerScreen(
                             if (lastGestureKind == PlayerGestureKind.Brightness) Alignment.CenterStart
                             else Alignment.CenterEnd
                         )
-                        .paddinghorizontal = 32.dp)
+                        .padding(horizontal = 32.dp)
                 ) {
                     PlayerGestureHud(kind = lastGestureKind, level = gestureHudLevel)
                 }
@@ -1200,7 +1200,7 @@ fun VodPlayerScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .paddinghorizontal = 40.dp),
+                                .padding(horizontal = 40.dp),
                             contentAlignment = if (seekFeedbackSide == SeekSide.Left)
                                 Alignment.CenterStart else Alignment.CenterEnd
                         ) {

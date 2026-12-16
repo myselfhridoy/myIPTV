@@ -279,7 +279,7 @@ fun VodScreen(
                             .fillMaxWidth()
                             .background(PlayzToolbar)
                             .statusBarsPadding()
-                            .paddinghorizontal = 12.dp, vertical = 12.dp),
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         FocusSurface(
@@ -365,8 +365,8 @@ fun VodScreen(
                             top = 12.dp,
                             bottom = d.bottomBarClearance
                         ),
-                        horizontalArrangement = Arrangement.spacedBy8.dp),
-                        verticalArrangement = Arrangement.spacedBy12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         gridItemsIndexed(
                             items = activeViewAllRow.list,
@@ -417,7 +417,7 @@ fun VodScreen(
                             item(key = "playz_vod_filters") {
                                 LazyRow(
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     items(filterGroups, key = { it }) { group ->
                                         CategoryChip(
@@ -469,7 +469,7 @@ fun VodScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .paddingbottom = 36.dp)
+                        .padding(bottom = 36.dp)
                 ) {
                     VodHomeToolbar(isTv = true, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
                     if (isHomeLoading && allMediaRows.isNotEmpty()) {
@@ -488,8 +488,8 @@ fun VodScreen(
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
                                 .focusGroup()
-                                .paddinghorizontal = d.screenPaddingH, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy16.dp)
+                                .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             heroItems.take(4).forEachIndexed { idx, media ->
                                 TvHeroCard(
@@ -507,7 +507,7 @@ fun VodScreen(
                     // Provider hub — circular brand tiles, below the hero slider
                     ProviderHubSection(
                         onProviderClick = openProvider,
-                        modifier = Modifier.paddinghorizontal = d.screenPaddingH, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp)
                     )
                     Spacer(Modifier.height(12.dp))
 
@@ -555,7 +555,7 @@ private fun PlayzVodHeroSlider(
                     listOf(Color(0xFF57101E), Color(0xFF2A0810), Color.Transparent)
                 )
             )
-            .paddingtop = 8.dp, bottom = 4.dp)
+            .padding(top = 8.dp, bottom = 4.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -601,7 +601,7 @@ private fun PlayzVodHeroSlider(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .paddinghorizontal = 16.dp, vertical = 16.dp),
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -630,7 +630,7 @@ private fun PlayzVodHeroSlider(
                         Spacer(Modifier.height(12.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -689,7 +689,7 @@ private fun PlayzVodHeroSlider(
             if (items.size > 1) {
                 Spacer(Modifier.height(12.dp))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     repeat(items.size) { index ->
@@ -761,7 +761,7 @@ private fun TvHeroCard(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding16.dp),
+                    .padding(16.dp),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -814,7 +814,7 @@ private fun LazyMediaSection(
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedByspacing)
+            horizontalArrangement = Arrangement.spacedBy(spacing)
         ) {
             itemsIndexed(
                 items = mediaList,
@@ -848,8 +848,8 @@ private fun TvMediaSection(
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .focusGroup()
-                .paddinghorizontal = d.screenPaddingH, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy16.dp)
+                .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             mediaList.forEachIndexed { idx, media ->
                 PosterCard(
@@ -884,8 +884,8 @@ private fun SearchResultsGrid(
             LazyVerticalGrid(
                 columns = columns,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy8.dp),
-                verticalArrangement = Arrangement.spacedBy12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 userScrollEnabled = false
             ) {
                 items(9) { PosterCardSkeleton() }
@@ -918,8 +918,8 @@ private fun SearchResultsGrid(
                     top = 8.dp,
                     bottom = d.bottomBarClearance
                 ),
-                horizontalArrangement = Arrangement.spacedBy8.dp),
-                verticalArrangement = Arrangement.spacedBy12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 gridItemsIndexed(
                     items = results,
@@ -947,7 +947,7 @@ private fun VodHomeToolbar(isTv: Boolean, onMenuClick: (() -> Unit)?, onSearch: 
                 .fillMaxWidth()
                 .background(PlayzToolbar)
                 .statusBarsPadding()
-                .paddinghorizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onMenuClick != null) {
@@ -978,7 +978,7 @@ private fun VodHomeToolbar(isTv: Boolean, onMenuClick: (() -> Unit)?, onSearch: 
         }
     } else {
         Row(
-            modifier = Modifier.fillMaxWidth().paddinghorizontal = d.screenPaddingH, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = d.screenPaddingH, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -997,7 +997,7 @@ private fun VodHomeToolbar(isTv: Boolean, onMenuClick: (() -> Unit)?, onSearch: 
                 ringColor = PlayzPrimary
             ) { _ ->
                 Row(
-                    modifier = Modifier.paddinghorizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(18.dp))
@@ -1053,7 +1053,7 @@ private fun VodSkeleton(
                 item(key = "loading_filters") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         userScrollEnabled = false
                     ) {
                         items(4) {
@@ -1067,14 +1067,14 @@ private fun VodSkeleton(
                 if (isTv) {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                         userScrollEnabled = false
                     ) {
                         items(3) { ShimmerBox(Modifier.width(400.dp).height(224.dp), RoundedCornerShape(12.dp)) }
                     }
                 } else {
                     ShimmerBox(
-                        modifier = Modifier.fillMaxWidth().paddinghorizontal = 12.dp)
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                             .height(if (isMobilePortrait) 216.dp else 250.dp),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -1085,13 +1085,13 @@ private fun VodSkeleton(
             item(key = "loading_provider_hub") {
                 ProviderHubSection(
                     onProviderClick = onProviderClick,
-                    modifier = if (isTv) Modifier.paddinghorizontal = d.screenPaddingH, vertical = 4.dp) else Modifier
+                    modifier = if (isTv) Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp) else Modifier
                 )
                 Spacer(Modifier.height(12.dp))
             }
             item(key = "loading_posters") {
                 ShimmerBox(
-                    modifier = Modifier.paddinghorizontal = d.screenPaddingH).width(180.dp).height(18.dp),
+                    modifier = Modifier.padding(horizontal = d.screenPaddingH).width(180.dp).height(18.dp),
                     shape = RoundedCornerShape(6.dp)
                 )
                 Spacer(Modifier.height(12.dp))

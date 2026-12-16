@@ -75,7 +75,7 @@ fun CategoryTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding16.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -101,7 +101,7 @@ fun CategoryTile(
                             fallbackColor = Color(0xFF14141B),
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding8.dp)
+                                .padding(8.dp)
                         )
                     } else {
                         Text(

@@ -81,7 +81,7 @@ fun AdminConverterScreen(navController: NavController) {
     ) { padding ->
         var selectedTabIndex by remember { mutableStateOf(0) }
 
-        Column(modifier = Modifier.fillMaxSize().paddingpadding)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             TabRow(
                 selectedTabIndex = selectedTabIndex,
                 containerColor = ADMIN_SURFACE,
@@ -195,8 +195,8 @@ private fun JsonConverterTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding16.dp),
-        verticalArrangement = Arrangement.spacedBy12.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         AdminTextField(
             value = jsonUrl,
@@ -212,7 +212,7 @@ private fun JsonConverterTab(
 
         Text("Field Mappings", color = Color.White, fontWeight = FontWeight.Bold)
 
-        Row(horizontalArrangement = Arrangement.spacedBy8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AdminTextField(
                 value = streamField,
                 onValueChange = onStreamFieldChange,
@@ -227,7 +227,7 @@ private fun JsonConverterTab(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AdminTextField(
                 value = logoField,
                 onValueChange = onLogoFieldChange,
@@ -334,8 +334,8 @@ private fun VodJsTesterTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding16.dp),
-        verticalArrangement = Arrangement.spacedBy12.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("QuickJS Addon Tester", color = Color.White, fontWeight = FontWeight.Bold)
 
@@ -355,7 +355,7 @@ private fun VodJsTesterTab(
             textStyle = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AdminTextField(
                 value = testType,
                 onValueChange = { testType = it },
@@ -370,7 +370,7 @@ private fun VodJsTesterTab(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AdminTextField(
                 value = testSeason,
                 onValueChange = { testSeason = it },
@@ -465,8 +465,8 @@ private fun LiveJsTesterTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding16.dp),
-        verticalArrangement = Arrangement.spacedBy12.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("QuickJS Playlist Parser Tester", color = Color.White, fontWeight = FontWeight.Bold)
 
@@ -595,7 +595,7 @@ private fun LargeOutputDisplay(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .paddingbottom = 8.dp),
+                .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -651,7 +651,7 @@ private fun LargeOutputDisplay(
                 .height(height)
                 .background(Color(0xFF0F131A), RoundedCornerShape(8.dp))
                 .border(1.dp, Color.DarkGray, RoundedCornerShape(8.dp))
-                .padding12.dp)
+                .padding(12.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             SelectionContainer {
@@ -707,7 +707,7 @@ private fun CopyRow(
             .height(height)
             .background(Color(0xFF0F131A), RoundedCornerShape(8.dp))
             .border(1.dp, Color.DarkGray, RoundedCornerShape(8.dp))
-            .padding12.dp)
+            .padding(12.dp)
             .verticalScroll(rememberScrollState())
     ) {
         SelectionContainer {

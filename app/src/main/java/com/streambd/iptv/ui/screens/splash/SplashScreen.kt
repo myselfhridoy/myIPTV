@@ -88,7 +88,7 @@ fun SplashScreen(onTimeout: () -> Unit) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .paddingbottom = 44.dp)
+                .padding(bottom = 44.dp)
                 .width(128.dp)
                 .height(3.dp)
                 .clip(RoundedCornerShape(50))

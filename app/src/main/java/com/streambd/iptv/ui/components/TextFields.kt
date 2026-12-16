@@ -159,7 +159,7 @@ private fun TvTextField(
             propagateMinConstraints = true
         ) { _ ->
             Row(
-                modifier = Modifier.paddingstart = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {

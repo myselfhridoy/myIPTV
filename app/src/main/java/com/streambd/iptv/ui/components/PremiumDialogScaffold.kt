@@ -72,7 +72,7 @@ fun PremiumDialogScaffold(
     ) {
         Surface(
             modifier = Modifier
-                .paddinghorizontal = 24.dp, vertical = 20.dp)
+                .padding(horizontal = 24.dp, vertical = 20.dp)
                 .widthIn(max = maxWidth)
                 .fillMaxWidth(),
             shape = dialogShape,
@@ -140,7 +140,7 @@ fun PremiumDialogScaffold(
                                 .fillMaxWidth()
                                 .heightIn(max = contentMaxHeight)
                                 .verticalScroll(rememberScrollState())
-                                .paddinghorizontal = 24.dp, vertical = 8.dp),
+                                .padding(horizontal = 24.dp, vertical = 8.dp),
                             content = content
                         )
                     } else {
@@ -157,8 +157,8 @@ fun PremiumDialogScaffold(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .paddingstart = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy12.dp, Alignment.End),
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                         content = actions
                     )

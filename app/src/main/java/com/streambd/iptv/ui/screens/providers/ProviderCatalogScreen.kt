@@ -100,12 +100,12 @@ fun ProviderHubSection(
             color = PlayzTextPrimary,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.paddingstart = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
         )
 
         LazyRow(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy12.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             lazyItems(ProviderCatalogManager.PROVIDERS, key = { it.id }) { provider ->
                 ProviderTile(
@@ -168,7 +168,7 @@ private fun ProviderTile(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding12.dp)
+                            .padding(12.dp)
                     )
                 } else {
                     Text(
@@ -179,7 +179,7 @@ private fun ProviderTile(
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.paddinghorizontal = 8.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
             }
@@ -189,10 +189,10 @@ private fun ProviderTile(
             val pillBg = if (provider.comingSoon) Color(0xFF9AA4B2) else Color(0xFF3BE0F2)
             Box(
                 modifier = Modifier
-                    .padding8.dp)
+                    .padding(8.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(pillBg)
-                    .paddinghorizontal = 8.dp, vertical = 2.dp)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = pillText,
@@ -367,7 +367,7 @@ private fun ProviderShelf(
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy12.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             lazyItems(row.items.take(20), key = { media -> "${media.media_type}_${media.id}" }) { media ->
                 PosterCard(
@@ -433,8 +433,8 @@ private fun ProviderSeeAllGrid(
             top = 12.dp,
             bottom = 24.dp
         ),
-        horizontalArrangement = Arrangement.spacedBy8.dp),
-        verticalArrangement = Arrangement.spacedBy12.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(items, key = { media -> "${media.media_type}_${media.id}" }) { media ->
             PosterCard(
@@ -469,7 +469,7 @@ private fun ProviderGridFooter(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .paddingtop = 4.dp, bottom = 8.dp)
+            .padding(top = 4.dp, bottom = 8.dp)
             .height(52.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -499,8 +499,8 @@ private fun ProviderGridFooter(
                         .background(PlayzPrimary.copy(alpha = 0.10f))
                         .border(1.dp, PlayzPrimary.copy(alpha = 0.25f), RoundedCornerShape(22.dp))
                         .clickable(onClick = onRetry)
-                        .paddinghorizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy8.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("↻", color = PlayzPrimary, fontSize = 16.sp)
@@ -509,7 +509,7 @@ private fun ProviderGridFooter(
             }
             !hasMore -> {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(

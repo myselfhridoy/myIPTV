@@ -80,7 +80,7 @@ fun TvFocusableItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .paddingcontentPadding),
+                .padding(contentPadding),
             horizontalArrangement = horizontalArrangement,
             verticalAlignment = Alignment.CenterVertically,
             content = content
@@ -127,7 +127,7 @@ fun PremiumOptionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .paddinghorizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -194,7 +194,7 @@ fun DialogTabRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .paddinghorizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         M3ConnectedButtonGroup(
             actions = actions,
@@ -227,7 +227,7 @@ fun PremiumDialogTab(
             else -> PlayzTextSecondary
         }
         Row(
-            modifier = Modifier.paddinghorizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -273,7 +273,7 @@ fun PremiumButton(
             fontWeight = if (primary || focused) FontWeight.Bold else FontWeight.SemiBold,
             letterSpacing = 0.8.sp,
             maxLines = 1,
-            modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         )
     }
 }

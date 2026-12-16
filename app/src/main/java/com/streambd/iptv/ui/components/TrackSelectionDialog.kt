@@ -106,7 +106,7 @@ fun TrackSelectionDialog(
     ) {
         Surface(
             modifier = Modifier
-                .paddinghorizontal = 24.dp, vertical = 16.dp)
+                .padding(horizontal = 24.dp, vertical = 16.dp)
                 .widthIn(max = 340.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(4.dp),
@@ -119,7 +119,7 @@ fun TrackSelectionDialog(
                         text = "No tracks available yet. Try again once playback starts.",
                         color = PlayzTextSecondary,
                         fontSize = 14.sp,
-                        modifier = Modifier.padding24.dp)
+                        modifier = Modifier.padding(24.dp)
                     )
                 } else {
                     // Exact PlayZ Top Tab Strip: VIDEO | AUDIO | TEXT
@@ -127,7 +127,7 @@ fun TrackSelectionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Color(0xFF14141B))
-                            .paddingvertical = 12.dp, horizontal = 8.dp),
+                            .padding(vertical = 12.dp, horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         availableTabs.forEach { type ->
@@ -155,7 +155,7 @@ fun TrackSelectionDialog(
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.7.sp,
-                                    modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -179,7 +179,7 @@ fun TrackSelectionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = rememberDialogListMaxHeight(280.dp))
-                            .paddingvertical = 8.dp)
+                            .padding(vertical = 8.dp)
                     ) {
                         item(key = "none_$activeTab") {
                             PlayzTrackRadioRow(
@@ -238,7 +238,7 @@ fun TrackSelectionDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .paddinghorizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
                     FocusSurface(
@@ -254,7 +254,7 @@ fun TrackSelectionDialog(
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -271,7 +271,7 @@ fun TrackSelectionDialog(
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                 }
@@ -303,7 +303,7 @@ private fun PlayzTrackRadioRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .paddingstart = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(

@@ -65,7 +65,7 @@ fun AppBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .paddingstart = 12.dp, end = 12.dp, bottom = 12.dp, top = 4.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp, top = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -77,7 +77,7 @@ fun AppBottomBar(
                 .background(Color(0xD914141B))
                 .background(GlassSheenBrush)
                 .border(1.dp, Color(0x3DFFFFFF), capsuleShape)
-                .paddinghorizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -140,9 +140,9 @@ fun AppNavigationRail(
             .fillMaxHeight()
             .background(PlayzToolbar)
             .border(width = 1.dp, color = PlayzNavBorder)
-            .paddingvertical = 20.dp, horizontal = 8.dp),
+            .padding(vertical = 20.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FocusSurface(
             onClick = onMenuClick,
@@ -186,7 +186,7 @@ fun AppNavigationRail(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .paddingvertical = 12.dp),
+                        .padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(

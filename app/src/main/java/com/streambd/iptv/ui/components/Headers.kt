@@ -53,7 +53,7 @@ fun SectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .paddinghorizontal = d.screenPaddingH, vertical = 8.dp),
+            .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -77,7 +77,7 @@ fun SectionHeader(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .clickable(onClick = onAction)
-                    .paddinghorizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
     }
@@ -104,7 +104,7 @@ fun AppTopBar(
             .background(PlayzToolbar)
             .statusBarsPadding()
             .heightIn(min = d.topBarHeight)
-            .paddinghorizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         when {
@@ -156,7 +156,7 @@ fun AppTopBar(
             Spacer(Modifier.width(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 content = actions
             )
         }

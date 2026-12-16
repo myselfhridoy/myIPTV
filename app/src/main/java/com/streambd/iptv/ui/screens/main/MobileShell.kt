@@ -195,7 +195,7 @@ private fun MobileDrawerSheet(
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .paddinghorizontal = 16.dp, vertical = 16.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
             // PlayZ TV Gradient Brand Card (`bg_gradient_card.xml`)
             Row(
@@ -216,7 +216,7 @@ private fun MobileDrawerSheet(
                             onLogoSecretTap()
                         }
                     }
-                    .paddinghorizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -269,10 +269,10 @@ private fun MobileDrawerSheet(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
-                    modifier = Modifier.paddingstart = 8.dp, top = 8.dp, bottom = 8.dp)
+                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     sectionItems.forEach { item ->
                         val isDanger = item.danger
                         val fgColor = if (isDanger) PlayzLiveRed else PlayzTextPrimary
@@ -285,7 +285,7 @@ private fun MobileDrawerSheet(
                                 .background(PlayzCardBg)
                                 .border(1.dp, PlayzCardStroke, rowShape)
                                 .clickable { onItemClick(item) }
-                                .paddinghorizontal = 12.dp, vertical = 11.dp),
+                                .padding(horizontal = 12.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(

@@ -30,8 +30,8 @@ fun ChannelGridSkeleton(
             top = d.spaceSm,
             bottom = d.bottomBarClearance
         ),
-        horizontalArrangement = Arrangement.spacedByd.gridGap),
-        verticalArrangement = Arrangement.spacedByd.gridGap),
+        horizontalArrangement = Arrangement.spacedBy(d.gridGap),
+        verticalArrangement = Arrangement.spacedBy(d.gridGap),
         userScrollEnabled = false
     ) {
         items(count) { ChannelCardSkeleton() }
@@ -54,8 +54,8 @@ fun CategoryGridSkeleton(
             top = d.spaceSm,
             bottom = d.bottomBarClearance
         ),
-        horizontalArrangement = Arrangement.spacedByd.gridGap),
-        verticalArrangement = Arrangement.spacedByd.gridGap),
+        horizontalArrangement = Arrangement.spacedBy(d.gridGap),
+        verticalArrangement = Arrangement.spacedBy(d.gridGap),
         userScrollEnabled = false
     ) {
         items(count) {

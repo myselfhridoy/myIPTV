@@ -44,7 +44,7 @@ fun EqualizerBars(
         val staticFractions = floatArrayOf(0.55f, 1.0f, 0.72f)
         Row(
             modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             for (i in 0 until barCount) {
@@ -81,7 +81,7 @@ fun EqualizerBars(
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom
     ) {
         heights.forEach { h ->

@@ -129,9 +129,9 @@ internal fun LivePlayerOverlay(
                     focusRequester = if (tv) unlockFocusRequester else null
                 ) { _ ->
                     Row(
-                        modifier = Modifier.paddinghorizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.LockOpen,

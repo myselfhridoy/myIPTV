@@ -107,7 +107,7 @@ fun MoreDialog(
         onDismiss = onDismiss,
         maxWidth = 360.dp
     ) {
-        Column(modifier = Modifier.paddingbottom = 12.dp)) {
+        Column(modifier = Modifier.padding(bottom = 12.dp)) {
             items.forEach { item ->
                 TvFocusableItem(
                     onClick = { onItemClick(item) },
@@ -207,7 +207,7 @@ fun TvModeConfigDialog(
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp,
-                    modifier = Modifier.paddinghorizontal = 8.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
                 userPlaylists.forEach { playlist ->
                     val isChecked = selectedCategories.contains(playlist.title)

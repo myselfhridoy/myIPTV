@@ -76,7 +76,7 @@ fun GroupChipsRow(
             .fillMaxWidth()
             .restoreFocus(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         item(key = "choose_btn") {
@@ -89,7 +89,7 @@ fun GroupChipsRow(
                 focusScale = 1f
             ) { _ ->
                 Row(
-                    modifier = Modifier.paddinghorizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -129,7 +129,7 @@ fun GroupChipsRow(
                     fontSize = 13.5.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
-                    modifier = Modifier.paddinghorizontal = 16.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
         }
@@ -174,7 +174,7 @@ fun GroupPickerDialog(
     ) {
         Surface(
             modifier = Modifier
-                .paddinghorizontal = 16.dp, vertical = 20.dp)
+                .padding(horizontal = 16.dp, vertical = 20.dp)
                 .widthIn(max = 380.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
@@ -188,7 +188,7 @@ fun GroupPickerDialog(
                     placeholder = "Search",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .paddingstart = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
                 )
 
                 LazyColumn(
@@ -196,7 +196,7 @@ fun GroupPickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = rememberDialogListMaxHeight(460.dp))
-                        .paddingbottom = 12.dp)
+                        .padding(bottom = 12.dp)
                 ) {
                     itemsIndexed(
                         items = filtered,
@@ -222,7 +222,7 @@ fun GroupPickerDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .paddinghorizontal = 20.dp, vertical = 16.dp),
+                                    .padding(horizontal = 20.dp, vertical = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(

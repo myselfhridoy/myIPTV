@@ -151,7 +151,7 @@ fun TvShell(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .paddingstart = RailCollapsedWidth)
+                .padding(start = RailCollapsedWidth)
                 .focusGroup()
                 .onFocusChanged { contentHasFocus = it.hasFocus }
                 .focusRequester(contentFocusRequester)
@@ -179,13 +179,13 @@ fun TvShell(
                 .background(PlayzToolbar)
                 .border(1.dp, PlayzNavBorder, railShape)
                 .onFocusChanged { state -> railFocused = state.hasFocus }
-                .paddinghorizontal = 12.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy8.dp)
+                .padding(horizontal = 12.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .paddinghorizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -229,7 +229,7 @@ fun TvShell(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy4.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 MainTab.entries.forEach { tab ->
                     val isSelected = tab == selectedTab
@@ -251,7 +251,7 @@ fun TvShell(
                 HorizontalDivider(
                     thickness = 1.dp,
                     color = PlayzCardStroke,
-                    modifier = Modifier.paddinghorizontal = 8.dp)
+                    modifier = Modifier.padding(horizontal = 8.dp)
                 )
                 Spacer(Modifier.height(8.dp))
 

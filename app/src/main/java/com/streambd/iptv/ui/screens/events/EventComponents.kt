@@ -129,7 +129,7 @@ internal fun PlayzSportCategoryCircle(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .paddingvertical = 4.dp),
+                .padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
@@ -262,7 +262,7 @@ internal fun PlayzMatchCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .paddinghorizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. Centered `Sport || League` Header
@@ -313,7 +313,7 @@ internal fun PlayzMatchCard(
                     )
 
                     Column(
-                        modifier = Modifier.paddinghorizontal = 8.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -381,7 +381,7 @@ internal fun PlayzMatchCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .paddinghorizontal = 4.dp, vertical = 2.dp),
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PlayzBareCrest(

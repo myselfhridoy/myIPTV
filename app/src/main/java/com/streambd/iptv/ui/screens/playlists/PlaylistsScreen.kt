@@ -141,7 +141,7 @@ fun PlaylistsScreen(
                         top = 12.dp,
                         bottom = 96.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .navigationBarsPadding()
@@ -187,7 +187,7 @@ fun PlaylistsScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .paddingend = 20.dp, bottom = 24.dp)
+                .padding(end = 20.dp, bottom = 24.dp)
                 .size(56.dp)
         ) { _ ->
             Icon(
@@ -268,7 +268,7 @@ fun PlaylistCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .paddinghorizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -371,7 +371,7 @@ fun PlaylistDialog(
     ) {
         Surface(
             modifier = Modifier
-                .paddinghorizontal = 20.dp, vertical = 20.dp)
+                .padding(horizontal = 20.dp, vertical = 20.dp)
                 .widthIn(max = 400.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(6.dp),
@@ -381,8 +381,8 @@ fun PlaylistDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .paddinghorizontal = 20.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy16.dp)
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
                     text = if (playlist == null) "Add New Playlist" else "Edit Playlist Details",
@@ -476,7 +476,7 @@ fun PlaylistDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .paddingtop = 8.dp),
+                        .padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (onDelete != null) {
@@ -509,7 +509,7 @@ fun PlaylistDialog(
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
-                            modifier = Modifier.paddinghorizontal = 12.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                 }
@@ -531,7 +531,7 @@ private fun LocalFileRow(
             .clip(RoundedCornerShape(10.dp))
             .background(PlayzCardBg)
             .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
-            .paddingstart = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(

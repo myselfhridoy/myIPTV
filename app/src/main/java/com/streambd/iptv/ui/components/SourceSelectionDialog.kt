@@ -52,7 +52,7 @@ fun SourceSelectionDialog(
     ) {
         Surface(
             modifier = Modifier
-                .paddinghorizontal = 24.dp, vertical = 20.dp)
+                .padding(horizontal = 24.dp, vertical = 20.dp)
                 .widthIn(max = 340.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(6.dp),
@@ -65,14 +65,14 @@ fun SourceSelectionDialog(
                     color = PlayzTextPrimary,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.paddingstart = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)
                 )
 
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = rememberDialogListMaxHeight(460.dp))
-                        .paddingbottom = 16.dp)
+                        .padding(bottom = 16.dp)
                 ) {
                     itemsIndexed(
                         items = entries,
@@ -98,7 +98,7 @@ fun SourceSelectionDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .paddinghorizontal = 24.dp, vertical = 16.dp),
+                                    .padding(horizontal = 24.dp, vertical = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(

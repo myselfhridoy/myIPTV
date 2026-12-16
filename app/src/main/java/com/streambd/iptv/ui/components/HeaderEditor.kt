@@ -88,7 +88,7 @@ fun HeaderEditor(
 
     val stacked = rememberIsCompactLayout()
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy12.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         entries.forEachIndexed { index, entry ->
 
             // ── name: picked from the list, or typed (Custom) ──
@@ -153,10 +153,10 @@ fun HeaderEditor(
             if (stacked) {
                 // Phones: side by side was too tight (the name wrapped letter by
                 // letter), so the value goes on its own line.
-                Column(verticalArrangement = Arrangement.spacedBy8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         nameField(Modifier.weight(1f))
@@ -167,7 +167,7 @@ fun HeaderEditor(
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     nameField(Modifier.weight(0.4f))
@@ -201,7 +201,7 @@ fun HeaderEditor(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                    .paddingbottom = 12.dp)
+                    .padding(bottom = 12.dp)
             ) {
                 HeaderPresets.forEach { preset ->
                     PremiumOptionRow(
@@ -253,7 +253,7 @@ fun HeaderEditor(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                    .paddingbottom = 12.dp)
+                    .padding(bottom = 12.dp)
             ) {
                 UserAgentPresets.forEach { (label, ua) ->
                     PremiumOptionRow(

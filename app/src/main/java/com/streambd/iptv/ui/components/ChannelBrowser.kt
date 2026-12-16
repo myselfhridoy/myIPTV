@@ -85,8 +85,8 @@ fun ChannelBrowser(
             top = 6.dp,
             bottom = 32.dp
         ),
-        horizontalArrangement = Arrangement.spacedBy8.dp),
-        verticalArrangement = Arrangement.spacedBy8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         itemsIndexed(
             items = channels,
