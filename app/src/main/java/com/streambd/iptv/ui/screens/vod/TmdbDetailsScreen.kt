@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
@@ -145,6 +146,8 @@ fun TmdbDetailsScreen(
     val tagline = if (m.isMovie) currentMovieDetails?.tagline else currentTvDetails?.tagline
     val runtime = currentMovieDetails?.runtime
     val totalSeasons = currentTvDetails?.number_of_seasons
+    val certification = if (m.isMovie) currentMovieDetails?.certification
+        else currentTvDetails?.certification
 
     val validSeasons = remember(currentTvDetails, m.isMovie) {
         if (!m.isMovie && currentTvDetails != null) {
@@ -297,6 +300,7 @@ fun TmdbDetailsScreen(
                     tagline = tagline,
                     runtime = runtime,
                     totalSeasons = totalSeasons,
+                    certification = certification,
                     wide = false,
                     isCompact = isCompact,
                     validSeasons = validSeasons,
@@ -344,6 +348,8 @@ fun TmdbDetailsScreen(
                         tagline = tagline,
                         runtime = runtime,
                         totalSeasons = totalSeasons,
+                        certification = certification,
+                    certification = certification,
                         wide = true,
                         isCompact = false,
                         validSeasons = validSeasons,
@@ -493,6 +499,7 @@ private fun DetailsInfo(
     tagline: String?,
     runtime: Int?,
     totalSeasons: Int?,
+    certification: String? = null,
     wide: Boolean,
     isCompact: Boolean,
     validSeasons: List<TmdbSeason>,
@@ -537,7 +544,7 @@ private fun DetailsInfo(
 
         Spacer(Modifier.height(12.dp))
 
-        MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons)
+        MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons, certification = certification)
 
         if (!genres.isNullOrEmpty()) {
             Spacer(Modifier.height(12.dp))
@@ -784,7 +791,7 @@ private fun DetailsAction(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MetaRow(media: TmdbMedia, runtime: Int?, totalSeasons: Int?) {
+private fun MetaRow(media: TmdbMedia, runtime: Int?, totalSeasons: Int?, certification: String? = null) {
     val scheme = MaterialTheme.colorScheme
     val rating = media.vote_average?.takeIf { it > 0 }
 
@@ -805,6 +812,23 @@ private fun MetaRow(media: TmdbMedia, runtime: Int?, totalSeasons: Int?) {
                 containerColor = scheme.surfaceContainerHigh,
                 contentColor = scheme.onSurface
             )
+        }
+        if (!certification.isNullOrBlank()) {
+            // Netflix-style boxed age rating, e.g. PG-13 / TV-MA / 18
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.Transparent)
+                    .border(1.dp, Color(0xFF8C8C8C), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = certification,
+                    color = Color(0xFFD8D8DE),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
         }
         if (media.isMovie && runtime != null && runtime > 0) {
             M3TonalLabel(
