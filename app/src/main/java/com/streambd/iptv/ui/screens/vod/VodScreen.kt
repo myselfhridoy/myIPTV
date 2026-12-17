@@ -519,10 +519,13 @@ private fun PlayzVodHeroSlider(
 ) {
     val pagerState = rememberPagerState(pageCount = { items.size })
 
-    LaunchedEffect(items.size) {
-        if (items.size <= 1) return@LaunchedEffect
+    // Auto-slide every 3.5s, but pause while the user is swiping so the
+    // slider never fights a manual swipe.
+    LaunchedEffect(items.size, pagerState.isScrollInProgress) {
+        if (items.size <= 1 || pagerState.isScrollInProgress) return@LaunchedEffect
         while (true) {
             delay(3500)
+            if (pagerState.isScrollInProgress) break
             val next = (pagerState.currentPage + 1) % items.size
             pagerState.animateScrollToPage(next)
         }

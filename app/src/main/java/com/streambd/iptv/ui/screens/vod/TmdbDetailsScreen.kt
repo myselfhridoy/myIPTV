@@ -546,18 +546,12 @@ private fun DetailsInfo(
 
         if (!genres.isNullOrEmpty()) {
             Spacer(Modifier.height(12.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                genres.forEach { genre ->
-                    M3TonalLabel(
-                        text = genre.name,
-                        containerColor = scheme.surfaceContainerHigh,
-                        contentColor = scheme.onSurfaceVariant
-                    )
-                }
-            }
+            // Plain genre line, Netflix style — no chips.
+            Text(
+                text = genres.joinToString("  •  ") { it.name },
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
 
         Spacer(Modifier.height(24.dp))

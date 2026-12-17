@@ -45,6 +45,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -140,16 +141,27 @@ private fun ProviderTile(
         }.getOrNull()
     }
 
+    var isFocused by remember { mutableStateOf(false) }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(96.dp)
+            .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick)
     ) {
         // Ring logo: brand-gradient ring around a dark circle, logo inside.
+        // TV remote focus gets a plain white ring so focus is visible.
         Box(
             modifier = Modifier
                 .size(84.dp)
+                .then(
+                    if (isFocused) {
+                        Modifier.border(3.dp, Color.White, CircleShape)
+                    } else {
+                        Modifier
+                    }
+                )
                 .clip(CircleShape)
                 .background(
                     Brush.linearGradient(
