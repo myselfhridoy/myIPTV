@@ -20,6 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import coil.Coil
 import coil.ImageLoader
 import coil.disk.DiskCache
@@ -60,6 +63,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Status bar stays visible on every screen; only the player
         // hides system bars (see PlayerWindowEffect), restoring on exit.
+        // Explicitly show it here: merely removing the old hide call
+        // left the bar hidden/black-on-black on device, because the
+        // immersive transient-bars behaviour and light-bar appearance
+        // persisted. Force default behaviour + white icons on dark.
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            show(WindowInsetsCompat.Type.systemBars())
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
 
         // INSTALL CONSCRYPT FIRST — before any network client is created.
         try {
