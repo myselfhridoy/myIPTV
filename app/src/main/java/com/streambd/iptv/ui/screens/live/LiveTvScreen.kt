@@ -305,7 +305,7 @@ fun LiveTvScreen(
                 }
 
                 Text(
-                    text = selectedCategoryName ?: "Categories",
+                    text = selectedCategoryName ?: "Live TV",
                     color = Color.White,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,

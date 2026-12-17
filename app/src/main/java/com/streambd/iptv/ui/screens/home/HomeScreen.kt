@@ -23,11 +23,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,7 +38,6 @@ import androidx.compose.material3.Text
 import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -68,34 +65,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.streambd.iptv.data.catalog.ProviderCatalogManager.ProviderDef
 import com.streambd.iptv.data.models.Channel
 import com.streambd.iptv.data.models.LiveCategory
 import com.streambd.iptv.data.models.SportzfyEvent
 import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.FocusSurface
-import com.streambd.iptv.ui.components.GlassPill
-import com.streambd.iptv.ui.components.GlassSurface
 import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.RemoteImage
-import com.streambd.iptv.ui.components.glass
 import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.CinemaBlack
-import com.streambd.iptv.ui.theme.CinemaGold
 import com.streambd.iptv.ui.theme.CinemaHeroFadeBrush
 import com.streambd.iptv.ui.theme.CinemaRed
-import com.streambd.iptv.ui.theme.GlassFillStrong
 import com.streambd.iptv.ui.theme.GlassTextSecondary
+import com.streambd.iptv.ui.screens.providers.ProviderHubSection
 import com.streambd.iptv.ui.viewmodels.LiveEventsViewModel
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
 
 /**
- * Cinema + Glass home (2026 redesign, step 1).
- *
- * Netflix/Hotstar/Disney language — full-bleed hero billboard, poster
- * rails, Top 10 numbers, live rail — with iOS glass surfaces for the
- * chrome (top bar, actions, event cards, channel tiles).
+ * Approved home (Movie App mobile set / Google TV TV set):
+ * plain black, "Home" header, hero card, then rails in order —
+ * Live Channels, Live & Upcoming, Top 10, Live TV Providers,
+ * OTT Platform, Trending, Popular Shows. No glass/glow.
  */
 @Composable
 fun HomeScreen(
@@ -107,7 +100,8 @@ fun HomeScreen(
     onOpenCategory: (LiveCategory) -> Unit,
     onOpenEvents: () -> Unit,
     onOpenMovies: () -> Unit,
-    onOpenLiveTv: () -> Unit
+    onOpenLiveTv: () -> Unit,
+    onOpenProvider: (ProviderDef) -> Unit = {}
 ) {
     val trending by tmdbViewModel.trendingMovies.collectAsStateWithLifecycle()
     val trendingTv by tmdbViewModel.trendingTv.collectAsStateWithLifecycle()
@@ -162,28 +156,6 @@ fun HomeScreen(
             .fillMaxSize()
             .background(CinemaBlack)
     ) {
-        // Aurora glows behind the glass, painted as radial gradients.
-        Box(
-            Modifier
-                .size(420.dp)
-                .align(Alignment.TopStart)
-                .background(
-                    Brush.radialGradient(
-                        listOf(Color(0x553A5BFE), Color.Transparent)
-                    )
-                )
-        )
-        Box(
-            Modifier
-                .size(380.dp)
-                .align(Alignment.CenterEnd)
-                .background(
-                    Brush.radialGradient(
-                        listOf(Color(0x33E50914), Color.Transparent)
-                    )
-                )
-        )
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = d.bottomBarClearance)
@@ -197,6 +169,32 @@ fun HomeScreen(
                     onOpenLiveTv = onOpenLiveTv,
                     onOpenEvents = onOpenEvents
                 )
+            }
+
+            if (liveChannels.isNotEmpty()) {
+                item(key = "channels_header") {
+                    SectionHeader(
+                        title = "Live Channels",
+                        liveDot = true,
+                        actionLabel = "See all",
+                        onAction = onOpenLiveTv
+                    )
+                }
+                item(key = "channels_rail") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        itemsIndexed(liveChannels, key = { _, c -> "${c.name}|${c.url}" }) { index, channel ->
+                            Box(Modifier.staggerIn(index)) {
+                                ChannelTile(
+                                    channel = channel,
+                                    onClick = { onOpenChannel(channel, liveChannels) }
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             if (liveNow.isNotEmpty()) {
@@ -215,19 +213,10 @@ fun HomeScreen(
                     ) {
                         itemsIndexed(liveNow, key = { _, e -> e.id ?: "${e.team_a_name}-${e.team_b_name}" }) { index, event ->
                             Box(Modifier.staggerIn(index)) {
-                                EventGlassCard(event = event, onClick = onOpenEvents)
+                                EventCard(event = event, onClick = onOpenEvents)
                             }
                         }
                     }
-                }
-            }
-
-            if (trending.isNotEmpty()) {
-                item(key = "trending_header") {
-                    SectionHeader("Trending Now", actionLabel = "See all", onAction = onOpenMovies)
-                }
-                item(key = "trending_rail") {
-                    PosterRail(items = trending.take(15), onClick = onOpenMedia)
                 }
             }
 
@@ -247,32 +236,6 @@ fun HomeScreen(
                 }
             }
 
-            if (liveChannels.isNotEmpty()) {
-                item(key = "channels_header") {
-                    SectionHeader(
-                        title = "Live Channels",
-                        liveDot = true,
-                        actionLabel = "See all",
-                        onAction = onOpenLiveTv
-                    )
-                }
-                item(key = "channels_rail") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        itemsIndexed(liveChannels, key = { _, c -> "${c.name}|${c.url}" }) { index, channel ->
-                            Box(Modifier.staggerIn(index)) {
-                            ChannelGlassTile(
-                                channel = channel,
-                                onClick = { onOpenChannel(channel, liveChannels) }
-                            )
-                            }
-                        }
-                    }
-                }
-            }
-
             if (categories.isNotEmpty()) {
                 item(key = "categories_header") {
                     SectionHeader("Live TV Providers", actionLabel = "See all", onAction = onOpenLiveTv)
@@ -284,13 +247,36 @@ fun HomeScreen(
                     ) {
                         itemsIndexed(categories.take(15), key = { _, c -> c.name }) { index, category ->
                             Box(Modifier.staggerIn(index)) {
-                                CategoryGlassTile(
+                                CategoryTile(
                                     category = category,
                                     onClick = { onOpenCategory(category) }
                                 )
                             }
                         }
                     }
+                }
+            }
+
+            item(key = "ott_platform") {
+                Spacer(Modifier.height(16.dp))
+                ProviderHubSection(onProviderClick = onOpenProvider)
+            }
+
+            if (trending.isNotEmpty()) {
+                item(key = "trending_header") {
+                    SectionHeader("Trending Now", actionLabel = "See all", onAction = onOpenMovies)
+                }
+                item(key = "trending_rail") {
+                    PosterRail(items = trending.take(15), onClick = onOpenMedia)
+                }
+            }
+
+            if (trendingTv.isNotEmpty()) {
+                item(key = "popular_header") {
+                    SectionHeader("Popular Shows", actionLabel = "See all", onAction = onOpenMovies)
+                }
+                item(key = "popular_rail") {
+                    PosterRail(items = trendingTv.take(15), onClick = onOpenMedia)
                 }
             }
         }
@@ -346,181 +332,189 @@ private fun HeroBillboard(
         label = "heroTitle"
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(if (isTv) 430.dp else 540.dp)
-    ) {
-        Crossfade(
-            targetState = media,
-            animationSpec = tween(durationMillis = 900),
-            label = "heroCrossfade",
-            modifier = Modifier.fillMaxSize()
-        ) { current ->
-            if (current != null) {
-                RemoteImage(
-                    url = current.backdropUrl.ifBlank { current.posterUrl },
-                    label = current.displayTitle,
-                    contentScale = ContentScale.Crop,
-                    describe = false,
-                    sizeHint = ImageSizeHint.Backdrop,
-                    allowRgb565 = true,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = kenBurns
-                            scaleY = kenBurns
-                        }
-                )
-            }
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(CinemaHeroFadeBrush)
-        )
-
-        // Top bar: brand + text tabs, floating on the billboard.
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Plain header: just "Home" (no greeting, no wordmark).
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(
+                text = "Home",
+                color = Color.White,
+                fontSize = if (isTv) 28.sp else 24.sp,
+                fontWeight = FontWeight.Bold
+            )
             Spacer(Modifier.weight(1f))
-            HeroTab("Movies", onOpenMovies)
-            HeroTab("Live TV", onOpenLiveTv)
-            HeroTab("Sports", onOpenEvents)
+            if (!isTv) {
+                HeroTab("Movies", onOpenMovies)
+                HeroTab("Live TV", onOpenLiveTv)
+                HeroTab("Sports", onOpenEvents)
+            }
         }
-
-        Column(
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp)
-                .alpha(titleProgress)
-                .graphicsLayer { translationY = (1f - titleProgress) * 36f },
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = if (isTv) 0.dp else 16.dp)
+                .height(if (isTv) 430.dp else 240.dp)
+                .clip(RoundedCornerShape(if (isTv) 0.dp else 4.dp))
         ) {
-            if (media != null) {
-                Text(
-                    text = media.displayTitle.uppercase(),
-                    color = Color.White,
-                    fontSize = if (isTv) 40.sp else 34.sp,
-                    lineHeight = 38.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(8.dp))
-                val year = media.displayDate.take(4)
-                val rating = media.vote_average?.let { "Rating %.1f".format(it) }
-                Text(
-                    text = listOfNotNull(
-                        if (media.isMovie) "Movie" else "TV Show",
-                        year.ifBlank { null },
-                        rating
-                    ).joinToString("  ·  "),
-                    color = GlassTextSecondary,
-                    fontSize = 14.sp
-                )
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Netflix white Play button.
-                    FocusSurface(
-                        onClick = { media?.let(onPlay) },
-                        shape = RoundedCornerShape(8.dp),
-                        containerColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        ringColor = CinemaRed,
+            Crossfade(
+                targetState = media,
+                animationSpec = tween(durationMillis = 900),
+                label = "heroCrossfade",
+                modifier = Modifier.fillMaxSize()
+            ) { current ->
+                if (current != null) {
+                    RemoteImage(
+                        url = current.backdropUrl.ifBlank { current.posterUrl },
+                        label = current.displayTitle,
+                        contentScale = ContentScale.Crop,
+                        describe = false,
+                        sizeHint = ImageSizeHint.Backdrop,
+                        allowRgb565 = true,
                         modifier = Modifier
-                            .width(140.dp)
-                            .height(46.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                tint = Color.Black,
-                                modifier = Modifier.size(26.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                "Play",
-                                color = Color.Black,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    // Glass My List button.
-                    FocusSurface(
-                        onClick = { inMyList = !inMyList },
-                        shape = RoundedCornerShape(8.dp),
-                        containerColor = Color.Transparent,
-                        focusedContainerColor = GlassFillStrong,
-                        restingBorderColor = Color(0x66FFFFFF),
-                        ringColor = Color.White,
-                        modifier = Modifier
-                            .width(140.dp)
-                            .height(46.dp)
-                            .glass(RoundedCornerShape(8.dp), fill = GlassFillStrong)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                if (inMyList) Icons.Filled.Check else Icons.Filled.Add,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                "My List",
-                                color = Color.White,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = kenBurns
+                                scaleY = kenBurns
+                            }
+                    )
                 }
-                if (items.size > 1) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items.forEachIndexed { index, _ ->
-                            val active = index == (heroIndex % items.size)
-                            Box(
-                                Modifier
-                                    .size(width = if (active) 22.dp else 7.dp, height = 4.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(
-                                        if (active) CinemaRed else Color(0x66FFFFFF)
-                                    )
-                            )
+            }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(CinemaHeroFadeBrush)
+            )
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
+                    .alpha(titleProgress)
+                    .graphicsLayer { translationY = (1f - titleProgress) * 36f },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (media != null) {
+                    Text(
+                        text = media.displayTitle,
+                        color = Color.White,
+                        fontSize = if (isTv) 44.sp else 24.sp,
+                        lineHeight = if (isTv) 48.sp else 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    val year = media.displayDate.take(4)
+                    val rating = media.vote_average?.let { "Rating %.1f".format(it) }
+                    Text(
+                        text = listOfNotNull(
+                            if (media.isMovie) "Movie" else "TV Show",
+                            year.ifBlank { null },
+                            rating
+                        ).joinToString("  ·  "),
+                        color = GlassTextSecondary,
+                        fontSize = 14.sp
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Play pill: red on mobile, white on TV.
+                        FocusSurface(
+                            onClick = { media?.let(onPlay) },
+                            shape = RoundedCornerShape(999.dp),
+                            containerColor = if (isTv) Color.White else CinemaRed,
+                            focusedContainerColor = if (isTv) Color.White else CinemaRed,
+                            ringColor = CinemaRed,
+                            modifier = Modifier
+                                .width(140.dp)
+                                .height(46.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    tint = if (isTv) Color.Black else Color.White,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "Play",
+                                    color = if (isTv) Color.Black else Color.White,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        // Dark My List pill.
+                        FocusSurface(
+                            onClick = { inMyList = !inMyList },
+                            shape = RoundedCornerShape(999.dp),
+                            containerColor = Color(0xCC1A1A1A),
+                            focusedContainerColor = Color(0xFF2B2B2B),
+                            ringColor = Color.White,
+                            modifier = Modifier
+                                .width(140.dp)
+                                .height(46.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    if (inMyList) Icons.Filled.Check else Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "My List",
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     }
+                    if (items.size > 1) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items.forEachIndexed { index, _ ->
+                                val active = index == (heroIndex % items.size)
+                                Box(
+                                    Modifier
+                                        .size(width = if (active) 22.dp else 7.dp, height = 4.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(
+                                            if (active) CinemaRed else Color(0x66FFFFFF)
+                                        )
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Home",
+                        color = Color.White,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Live TV, Movies and Sports",
+                        color = GlassTextSecondary,
+                        fontSize = 15.sp
+                    )
                 }
-            } else {
-                Text(
-                    text = "STREAMBD",
-                    color = Color.White,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Live TV · Movies · Sports",
-                    color = GlassTextSecondary,
-                    fontSize = 15.sp
-                )
             }
         }
     }
@@ -594,7 +588,7 @@ private fun SectionHeader(
         if (actionLabel != null && onAction != null) {
             Text(
                 text = actionLabel,
-                color = GlassTextSecondary,
+                color = CinemaRed,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier
@@ -616,7 +610,7 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
             Column(modifier = Modifier.width(118.dp).staggerIn(index)) {
                 FocusSurface(
                     onClick = { onClick(media) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(4.dp),
                     containerColor = Color(0xFF1A1A22),
                     focusedContainerColor = Color(0xFF23232E),
                     restingBorderColor = Color(0x2EFFFFFF),
@@ -636,21 +630,17 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
                     )
                     val rating = media.vote_average
                     if (rating != null && rating > 0) {
-                        GlassPill(
+                        Text(
+                            text = "★ %.1f".format(rating),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(8.dp),
-                            radius = 8.dp,
-                            fill = Color(0x99141004)
-                        ) {
-                            Text(
-                                text = "%.1f".format(rating),
-                                color = CinemaGold,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                                .padding(6.dp)
+                                .background(Color(0x99000000), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -688,7 +678,7 @@ private fun Top10Card(rank: Int, media: TmdbMedia, onClick: () -> Unit) {
         )
         FocusSurface(
             onClick = onClick,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(4.dp),
             containerColor = Color(0xFF1A1A22),
             focusedContainerColor = Color(0xFF23232E),
             restingBorderColor = Color(0x2EFFFFFF),
@@ -712,31 +702,28 @@ private fun Top10Card(rank: Int, media: TmdbMedia, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EventGlassCard(event: SportzfyEvent, onClick: () -> Unit) {
+private fun EventCard(event: SportzfyEvent, onClick: () -> Unit) {
     val isLive = (event.is_live ?: 0) == 1
     FocusSurface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        containerColor = Color.Transparent,
-        focusedContainerColor = GlassFillStrong,
-        restingBorderColor = Color(0x3DFFFFFF),
+        shape = RoundedCornerShape(4.dp),
+        containerColor = Color(0xFF141414),
+        focusedContainerColor = Color(0xFF1E1E1E),
         ringColor = Color.White,
-        modifier = Modifier
-            .width(216.dp)
-            .glass(RoundedCornerShape(20.dp))
+        modifier = Modifier.width(216.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isLive) {
-                    GlassPill(radius = 999.dp, fill = CinemaRed.copy(alpha = 0.9f)) {
-                        Text(
-                            "LIVE",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                    Text(
+                        "LIVE",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .background(CinemaRed, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
@@ -798,9 +785,9 @@ private fun TeamFlag(url: String?, name: String) {
     Box(
         modifier = Modifier
             .size(width = 58.dp, height = 40.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(Color(0xFF1E1E28))
-            .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(10.dp)),
+            .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(4.dp)),
         contentAlignment = Alignment.Center
     ) {
         RemoteImage(
@@ -817,110 +804,105 @@ private fun TeamFlag(url: String?, name: String) {
 }
 
 @Composable
-private fun ChannelGlassTile(channel: Channel, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.width(104.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun ChannelTile(channel: Channel, onClick: () -> Unit) {
+    // Channel logo fills the tile; name overlays the bottom gradient.
+    FocusSurface(
+        onClick = onClick,
+        shape = RoundedCornerShape(4.dp),
+        containerColor = Color(0xFF141414),
+        focusedContainerColor = Color(0xFF1E1E1E),
+        ringColor = Color.White,
+        modifier = Modifier
+            .width(128.dp)
+            .height(92.dp)
     ) {
-        FocusSurface(
-            onClick = onClick,
-            shape = RoundedCornerShape(18.dp),
-            containerColor = Color.Transparent,
-            focusedContainerColor = GlassFillStrong,
-            restingBorderColor = Color(0x3DFFFFFF),
-            ringColor = Color.White,
+        RemoteImage(
+            url = channel.logo.ifBlank { null },
+            label = channel.name,
+            contentScale = ContentScale.Fit,
+            describe = false,
+            sizeHint = ImageSizeHint.Logo,
             modifier = Modifier
+                .fillMaxSize()
+                .padding(6.dp)
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(78.dp)
-                .glass(RoundedCornerShape(18.dp))
-        ) {
-            // Logo fills the whole tile, like the provider brand tiles.
-            // Fit keeps wide logos whole; their own background fills
-            // the card instead of a white plate inside glass.
-            RemoteImage(
-                url = channel.logo.ifBlank { null },
-                label = channel.name,
-                contentScale = ContentScale.Fit,
-                describe = false,
-                sizeHint = ImageSizeHint.Logo,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(4.dp)
-            )
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(CinemaRed)
-            )
-        }
-        Spacer(Modifier.height(8.dp))
+                .height(36.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0xD9000000))
+                    )
+                )
+        )
         Text(
             text = channel.name,
-            color = Color(0xFFE8EAF0),
-            fontSize = 12.5.sp,
+            color = Color.White,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 8.dp, end = 8.dp, bottom = 6.dp)
+        )
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(CinemaRed)
         )
     }
 }
 
 @Composable
-private fun CategoryGlassTile(category: LiveCategory, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.width(128.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun CategoryTile(category: LiveCategory, onClick: () -> Unit) {
+    // Provider logo fills the tile; name overlays the bottom gradient.
+    FocusSurface(
+        onClick = onClick,
+        shape = RoundedCornerShape(4.dp),
+        containerColor = Color(0xFF141414),
+        focusedContainerColor = Color(0xFF1E1E1E),
+        ringColor = Color.White,
+        modifier = Modifier
+            .width(144.dp)
+            .height(92.dp)
     ) {
-        // Disney+ brand tile: the provider logo fills the whole tile.
-        // No white plate — logos carry their own background, and
-        // transparent ones sit straight on the glass.
-        FocusSurface(
-            onClick = onClick,
-            shape = RoundedCornerShape(16.dp),
-            containerColor = Color(0xFF14141B),
-            focusedContainerColor = Color(0xFF1E1E28),
-            restingBorderColor = Color(0x3DFFFFFF),
-            ringColor = Color.White,
+        RemoteImage(
+            url = category.logo.ifBlank { null },
+            label = category.name,
+            contentScale = ContentScale.Fit,
+            describe = false,
+            sizeHint = ImageSizeHint.Logo,
             modifier = Modifier
+                .fillMaxSize()
+                .padding(6.dp)
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(92.dp)
-        ) {
-            RemoteImage(
-                url = category.logo.ifBlank { null },
-                label = category.name,
-                contentScale = ContentScale.Fit,
-                describe = false,
-                sizeHint = ImageSizeHint.Logo,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(4.dp)
-            )
-            // Glass sheen over the brand art.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0x26FFFFFF), Color.Transparent, Color(0x33000000))
-                        )
+                .height(36.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0xD9000000))
                     )
-            )
-        }
-        Spacer(Modifier.height(8.dp))
+                )
+        )
         Text(
             text = category.name,
-            color = Color(0xFFE8EAF0),
-            fontSize = 13.sp,
+            color = Color.White,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 8.dp, end = 8.dp, bottom = 6.dp)
         )
     }
 }

@@ -2,7 +2,6 @@ package com.streambd.iptv.ui.screens.vod
 
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ThumbUp
@@ -327,7 +326,7 @@ fun TmdbDetailsScreen(
                         modifier = Modifier
                             .width(180.dp)
                             .height(270.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(4.dp))
                             .background(scheme.surfaceContainerHigh)
                     ) {
                         RemoteImage(
@@ -661,14 +660,14 @@ private fun DetailsInfo(
                     val item = moreLike[index]
                     Column(
                         modifier = Modifier
-                            .width(112.dp)
+                            .width(88.dp)
                             .clickable { onMoreLikeClick(item) }
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(112.dp)
-                                .height(168.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .width(88.dp)
+                                .height(132.dp)
+                                .clip(RoundedCornerShape(4.dp))
                                 .background(scheme.surfaceContainerHigh)
                         ) {
                             RemoteImage(
@@ -681,7 +680,7 @@ private fun DetailsInfo(
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = item.displayTitle,
                             color = scheme.onSurfaceVariant,
@@ -739,21 +738,6 @@ private fun DetailsActionRow(media: TmdbMedia) {
                         )
                     }
                 }
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(3.dp)
-                    .background(Color(0xFFE50914))
-            )
-            Box(
-                modifier = Modifier
-                    .weight(2f)
-                    .height(1.dp)
-                    .background(Color(0x33FFFFFF))
             )
         }
     }

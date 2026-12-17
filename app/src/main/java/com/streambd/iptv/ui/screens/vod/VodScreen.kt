@@ -522,22 +522,17 @@ private fun PlayzVodHeroSlider(
     LaunchedEffect(items.size) {
         if (items.size <= 1) return@LaunchedEffect
         while (true) {
-            delay(4000)
+            delay(3500)
             val next = (pagerState.currentPage + 1) % items.size
             pagerState.animateScrollToPage(next)
         }
     }
 
-    // Figma reference hero: maroon wash behind a big portrait poster card,
-    // genre dot-line, then equal Play / My List buttons.
+    // Top 10 slider: plain black, centre card larger, auto-slides.
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF57101E), Color(0xFF2A0810), Color.Transparent)
-                )
-            )
+            .background(Color.Black)
             .padding(top = 8.dp, bottom = 4.dp)
     ) {
         Column(
@@ -565,8 +560,8 @@ private fun PlayzVodHeroSlider(
                             scaleY = scale
                             alpha = 1f - (pageOffset * 0.35f)
                         }
-                        .clip(RoundedCornerShape(18.dp))
-                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(4.dp))
+                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(4.dp))
                         .clickable { onItemClick(media) }
                 ) {
                     RemoteImage(
@@ -968,7 +963,7 @@ private fun VodHomeToolbar(isTv: Boolean, onMenuClick: (() -> Unit)?, onSearch: 
                 Spacer(Modifier.width(8.dp))
             }
             Text(
-                text = "Movies & Shows",
+                text = "Movies",
                 color = Color.White,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -991,7 +986,7 @@ private fun VodHomeToolbar(isTv: Boolean, onMenuClick: (() -> Unit)?, onSearch: 
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Movies & Shows",
+                text = "Movies",
                 color = PlayzTextPrimary,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold

@@ -263,7 +263,11 @@ private fun MainTabContent(
                     },
                     onOpenEvents = { showAllEvents = true },
                     onOpenMovies = { onSelectTab(MainTab.Media) },
-                    onOpenLiveTv = { onSelectTab(MainTab.LiveTv) }
+                    onOpenLiveTv = { onSelectTab(MainTab.LiveTv) },
+                    onOpenProvider = { provider ->
+                        tmdbViewModel.selectProvider(provider)
+                        navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
+                    }
                 )
             }
         }
@@ -277,21 +281,25 @@ private fun MainTabContent(
             navController = navController,
             onMenuClick = null
         )
-        MainTab.Stream -> StreamScreen(
-            mainViewModel = mainViewModel,
-            tmdbViewModel = tmdbViewModel,
-            navController = navController,
-            onMenuClick = null
-        )
+        // "More" tab: Network Stream opens from inside it (no Stream tab).
         MainTab.Settings -> {
             val addonSyncState by mainViewModel.addonSyncState.collectAsStateWithLifecycle()
-            SettingsScreen(
+            var showNetworkStream by rememberSaveable { mutableStateOf(false) }
+            BackHandler(enabled = showNetworkStream) { showNetworkStream = false }
+            if (showNetworkStream) {
+                StreamScreen(
+                    mainViewModel = mainViewModel,
+                    tmdbViewModel = tmdbViewModel,
+                    navController = navController,
+                    onMenuClick = null
+                )
+            } else SettingsScreen(
                 isTvModeEnabled = isTvModeEnabled,
                 isPortraitPlayerEnabled = isPortraitPlayerEnabled,
                 hasUpdateAvailable = hasUpdateAvailable,
                 addonSyncState = addonSyncState,
                 onSyncAddons = mainViewModel::syncAddons,
-                onOpenNetworkStream = { onSelectTab(MainTab.Stream) },
+                onOpenNetworkStream = { showNetworkStream = true },
                 onMenuItem = onMenuItem,
                 onOpenAdmin = onOpenAdmin
             )

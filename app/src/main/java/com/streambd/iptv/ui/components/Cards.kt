@@ -117,7 +117,7 @@ fun ChannelCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(4.dp)
 
     FocusSurface(
         onClick = onClick,
@@ -147,7 +147,7 @@ fun ChannelCard(
                 fallbackColor = PlayzTextSecondary,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = if (showTitle) 34.dp else 8.dp)
+                    .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = if (showTitle) 30.dp else 6.dp)
             )
             if (showTitle) {
                 Box(
@@ -211,7 +211,7 @@ fun PosterCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val posterShape = RoundedCornerShape(10.dp)
+    val posterShape = RoundedCornerShape(4.dp)
 
     Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
         FocusSurface(

@@ -1,6 +1,5 @@
 package com.streambd.iptv.ui.screens.main
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -87,7 +86,7 @@ import com.streambd.iptv.ui.viewmodels.AddonSyncState
 private const val ADMIN_PIN = "1624"
 
 private val SettingCardBorder = Color(0xFF263349)
-private val SettingCardShape = RoundedCornerShape(14.dp)
+private val SettingCardShape = RoundedCornerShape(4.dp)
 
 /**
  * Exact PlayZ TV Settings Tab (`fragment_settings.xml` — Screenshots 12 & 13):
@@ -129,7 +128,7 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Settings",
+                text = "More",
                 color = Color.White,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -145,17 +144,14 @@ fun SettingsScreen(
                 top = 12.dp,
                 bottom = d.bottomBarClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             item(key = "profile_card") {
                 // App profile header: red avatar tile + name + version.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0x14FFFFFF))
-                        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(24.dp))
-                        .padding(20.dp),
+                        .padding(horizontal = 4.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -242,7 +238,6 @@ fun SettingsScreen(
             item(key = "set_telegram") {
                 PlayzSettingNavCard(
                     icon = Icons.AutoMirrored.Filled.Send,
-                    iconTint = Color(0xFF29B6F6),
                     title = "Join Channel",
                     onClick = { onMenuItem(AppMenuItem.JoinUs) }
                 )
@@ -357,9 +352,9 @@ fun SettingsScreen(
                     onClick = { onMenuItem(AppMenuItem.Exit) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = SettingCardShape,
-                    containerColor = PlayzCardBg,
+                    containerColor = Color.Transparent,
                     focusedContainerColor = PlayzLiveRed.copy(alpha = 0.22f),
-                    restingBorderColor = SettingCardBorder,
+                    restingBorderColor = Color.Transparent,
                     ringColor = PlayzLiveRed,
                     focusScale = 1f,
                     contentAlignment = Alignment.CenterStart,
@@ -529,9 +524,9 @@ private fun SyncAddonsCard(state: AddonSyncState, onClick: () -> Unit) {
         role = Role.Button,
         modifier = Modifier.fillMaxWidth(),
         shape = SettingCardShape,
-        containerColor = PlayzCardBg,
+        containerColor = Color.Transparent,
         focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = SettingCardBorder,
+        restingBorderColor = Color.Transparent,
         ringColor = PlayzPrimary,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
@@ -576,29 +571,15 @@ private fun SyncAddonsCard(state: AddonSyncState, onClick: () -> Unit) {
     }
 }
 
-/** iOS-style colored icon tile for settings rows. */
+/** Plain settings row icon (approved design: no coloured tiles). */
 @Composable
-private fun SettingIconTile(icon: ImageVector, title: String, tint: Color = Color.White) {
-    val palette = listOf(
-        Color(0xFF3A5BFE), Color(0xFF00B48C), Color(0xFFFF9628),
-        Color(0xFFA050FF), Color(0xFFFFC828), Color(0xFF28AAE6),
-        Color(0xFFE50914), Color(0xFF00897B)
+private fun SettingIconTile(icon: ImageVector) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = Color(0xFFB3B3B3),
+        modifier = Modifier.size(24.dp)
     )
-    val bg = palette[(title.hashCode() and 0x7FFFFFFF) % palette.size]
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(bg),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(21.dp)
-        )
-    }
 }
 
 @Composable
@@ -606,16 +587,15 @@ private fun PlayzSettingNavCard(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    iconTint: Color = Color(0xFFE8EAF0)
+    modifier: Modifier = Modifier
 ) {
     FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = SettingCardShape,
-        containerColor = PlayzCardBg,
+        containerColor = Color.Transparent,
         focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = SettingCardBorder,
+        restingBorderColor = Color.Transparent,
         ringColor = PlayzPrimary,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
@@ -627,7 +607,7 @@ private fun PlayzSettingNavCard(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SettingIconTile(icon = icon, title = title)
+            SettingIconTile(icon = icon)
             Spacer(Modifier.width(16.dp))
             Text(
                 text = title,
@@ -660,9 +640,9 @@ private fun PlayzSettingSwitchCard(
         onClick = { onCheckedChange(!checked) },
         modifier = Modifier.fillMaxWidth(),
         shape = SettingCardShape,
-        containerColor = PlayzCardBg,
+        containerColor = Color.Transparent,
         focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = SettingCardBorder,
+        restingBorderColor = Color.Transparent,
         ringColor = PlayzPrimary,
         focusScale = 1f,
         contentAlignment = Alignment.CenterStart,
@@ -674,7 +654,7 @@ private fun PlayzSettingSwitchCard(
                 .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SettingIconTile(icon = icon, title = title)
+            SettingIconTile(icon = icon)
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(

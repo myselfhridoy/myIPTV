@@ -24,7 +24,7 @@ data class Dimens(
     val minTouchTarget: Dp,
     val focusScale: Float,
     val focusBorderWidth: Dp,
-    /** Bottom padding so scrollable lists glide cleanly above the PlayZ TV Floating Pill Nav. */
+    /** Bottom padding so scrollable lists clear the plain 56dp bottom bar. */
     val bottomBarClearance: Dp
 )
 
@@ -38,7 +38,7 @@ val MobileDimens = Dimens(
     minTouchTarget = 48.dp,
     focusScale = 1.0f,
     focusBorderWidth = 1.5.dp,
-    bottomBarClearance = 96.dp
+    bottomBarClearance = 72.dp
 )
 
 val TabletDimens = Dimens(
