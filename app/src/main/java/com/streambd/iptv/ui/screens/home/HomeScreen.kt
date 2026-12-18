@@ -111,16 +111,18 @@ fun HomeScreen(
     val d = AppTheme.dimens
     val isTv = LocalDeviceProfile.current.isTv
 
-    // Cinematic home: hide the phone status bar so the billboard is
-    // truly full-bleed. Swipe from the top brings it back transiently.
+    // Status bar stays visible on Home (only the player hides it).
+    // Re-assert show() here: a previous version hid it from this
+    // screen, which made the status-bar inset 0 so the header drew
+    // at the very top and the transient bar overlapped it on swipe.
     val view = LocalView.current
     DisposableEffect(view) {
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         controller?.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller?.hide(WindowInsetsCompat.Type.statusBars())
-        onDispose { /* status bar stays hidden app-wide (MainActivity) */ }
+            WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+        controller?.show(WindowInsetsCompat.Type.statusBars())
+        onDispose { }
     }
 
     val heroItems = remember(trending) {
