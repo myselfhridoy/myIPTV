@@ -85,7 +85,6 @@ import com.streambd.iptv.ui.viewmodels.AddonSyncState
 
 private const val ADMIN_PIN = "1624"
 
-private val SettingCardBorder = Color(0xFF263349)
 private val SettingCardShape = RoundedCornerShape(4.dp)
 
 /**
@@ -272,12 +271,12 @@ fun SettingsScreen(
                 )
             }
 
-            // PlayZ Update App Card: normal dark card normally; highlighted teal-blue + "New" ONLY when update exists!
+            // Update App row: plain like the other rows; highlighted teal-blue + "New" ONLY when update exists!
             item(key = "set_update") {
-                val cardBg = if (hasUpdateAvailable) Color(0xFF0E2B3A) else PlayzCardBg
-                val cardBorder = if (hasUpdateAvailable) Color(0xFF28859A) else SettingCardBorder
+                val cardBg = if (hasUpdateAvailable) Color(0xFF0E2B3A) else Color.Transparent
+                val cardBorder = if (hasUpdateAvailable) Color(0xFF28859A) else Color.Transparent
                 val accentColor = if (hasUpdateAvailable) PlayzPrimary else PlayzTextPrimary
-                val iconTint = if (hasUpdateAvailable) PlayzPrimary else Color(0xFFB0BEC5)
+                val iconTint = if (hasUpdateAvailable) PlayzPrimary else Color(0xFFB3B3B3)
                 val chevronTint = if (hasUpdateAvailable) PlayzPrimary else PlayzTextSecondary
 
                 FocusSurface(
@@ -302,7 +301,7 @@ fun SettingsScreen(
                             imageVector = Icons.Filled.Refresh,
                             contentDescription = null,
                             tint = iconTint,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                         Spacer(Modifier.width(16.dp))
                         Text(

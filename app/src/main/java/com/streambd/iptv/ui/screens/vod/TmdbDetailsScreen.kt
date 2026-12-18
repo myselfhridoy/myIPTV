@@ -301,6 +301,7 @@ fun TmdbDetailsScreen(
                     totalSeasons = totalSeasons,
                     certification = certification,
                     wide = false,
+                    showPoster = true,
                     isCompact = isCompact,
                     validSeasons = validSeasons,
                     effectiveSeason = effectiveSeason,
@@ -499,6 +500,7 @@ private fun DetailsInfo(
     totalSeasons: Int?,
     certification: String? = null,
     wide: Boolean,
+    showPoster: Boolean = false,
     isCompact: Boolean,
     validSeasons: List<TmdbSeason>,
     effectiveSeason: Int?,
@@ -516,8 +518,29 @@ private fun DetailsInfo(
     val showSelectors = !media.isMovie && validSeasons.isNotEmpty()
 
     Column(modifier = modifier) {
-        Text(
-            text = media.displayTitle,
+        if (showPoster) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .width(88.dp)
+                        .height(132.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(scheme.surfaceContainerHigh)
+                ) {
+                    RemoteImage(
+                        url = media.posterUrlCompact.ifEmpty { media.posterUrl },
+                        label = media.displayTitle,
+                        contentScale = ContentScale.Crop,
+                        describe = false,
+                        sizeHint = ImageSizeHint.Poster,
+                        allowRgb565 = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = media.displayTitle,
             color = scheme.onBackground,
             style = when {
                 isCompact -> MaterialTheme.typography.headlineSmall
@@ -552,6 +575,46 @@ private fun DetailsInfo(
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
+        }
+                }
+            }
+        } else {
+            Text(
+                text = media.displayTitle,
+                color = scheme.onBackground,
+                style = when {
+                    isCompact -> MaterialTheme.typography.headlineSmall
+                    wide -> MaterialTheme.typography.headlineLarge
+                    else -> MaterialTheme.typography.headlineMedium
+                },
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }
+            )
+
+            if (!tagline.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "“$tagline”",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontStyle = FontStyle.Italic
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons, certification = certification)
+
+            if (!genres.isNullOrEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = genres.joinToString("  •  ") { it.name },
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
 
         Spacer(Modifier.height(24.dp))

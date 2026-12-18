@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
@@ -212,7 +213,16 @@ class MainActivity : ComponentActivity() {
 
             StreamBDPlayerTheme {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    // Content starts below the status bar on every screen.
+                    // Edge-to-edge is enforced on Android 15+, so without
+                    // this the UI draws behind the status bar. In the
+                    // player the bars are hidden, the inset is 0, and
+                    // playback stays full-screen. Child headers that also
+                    // call statusBarsPadding() get the consumed inset (0),
+                    // so there is no double padding.
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     AppNavigation(
