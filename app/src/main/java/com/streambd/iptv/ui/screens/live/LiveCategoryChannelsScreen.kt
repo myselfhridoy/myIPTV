@@ -153,7 +153,7 @@ fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavContr
                     .height(130.dp)
                     .background(Color(0xFF0E0E13))
             ) {
-                selectedCategory.logo.takeIf { it.isNotBlank() }?.let { logo ->
+                selectedCategory?.logo?.takeIf { it.isNotBlank() }?.let { logo ->
                     RemoteImage(
                         url = logo,
                         label = categoryName,
