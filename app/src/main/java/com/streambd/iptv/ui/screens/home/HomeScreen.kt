@@ -83,6 +83,8 @@ import com.streambd.iptv.ui.screens.providers.ProviderHubSection
 import com.streambd.iptv.ui.viewmodels.LiveEventsViewModel
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
+import com.streambd.iptv.utils.MyListStore
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * Approved home (Movie App mobile set / Google TV TV set):
@@ -297,7 +299,10 @@ private fun HeroBillboard(
     val reduceMotion = LocalDeviceProfile.current.reduceMotion
     var heroIndex by rememberSaveable { mutableStateOf(0) }
     val media = items.getOrNull(heroIndex % items.size.coerceAtLeast(1))
-    var inMyList by rememberSaveable(media?.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val myList by MyListStore.items.collectAsStateWithLifecycle()
+    LaunchedEffect(context) { MyListStore.ensureLoaded(context) }
+    val inMyList = media?.let { m -> myList.any { it.id == m.id && it.isMovie == m.isMovie } } ?: false
 
     // Netflix billboard rotation: crossfade to the next title every 8s.
     LaunchedEffect(items.size, reduceMotion) {
@@ -457,7 +462,7 @@ private fun HeroBillboard(
                         }
                         // Dark My List pill.
                         FocusSurface(
-                            onClick = { inMyList = !inMyList },
+                            onClick = { media?.let { MyListStore.toggle(context, it) } },
                             shape = RoundedCornerShape(999.dp),
                             containerColor = Color(0xCC1A1A1A),
                             focusedContainerColor = Color(0xFF2B2B2B),

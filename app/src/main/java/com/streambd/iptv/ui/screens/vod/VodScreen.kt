@@ -3,7 +3,6 @@ package com.streambd.iptv.ui.screens.vod
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -32,65 +30,53 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
 import com.streambd.iptv.data.catalog.ProviderCatalogManager.ProviderDef
 import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.M3TonalIconButton
 import com.streambd.iptv.ui.components.awaitFocus
-import com.streambd.iptv.ui.components.AppSearchField
 import com.streambd.iptv.ui.components.AppTopBar
 import com.streambd.iptv.ui.components.CategoryChip
 import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.ErrorState
 import com.streambd.iptv.ui.components.InlineRetryNotice
-import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.ImageSizeHint
+import com.streambd.iptv.ui.components.BackdropCard
 import com.streambd.iptv.ui.components.PosterCard
+import com.streambd.iptv.ui.components.ScreenHeader
+import com.streambd.iptv.ui.components.Top10PosterCard
 import com.streambd.iptv.ui.components.PosterCardSkeleton
 import com.streambd.iptv.ui.components.RemoteImage
 import com.streambd.iptv.ui.components.SectionHeader
@@ -99,14 +85,9 @@ import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.screens.providers.ProviderHubSection
 import com.streambd.iptv.ui.theme.AppTheme
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
-import com.streambd.iptv.ui.theme.PlayzCardBg
-import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzPrimary
-import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
-import com.streambd.iptv.ui.theme.PlayzTextPrimary
-import com.streambd.iptv.ui.theme.PlayzTextSecondary
-import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.viewmodels.TmdbViewModel
+import com.streambd.iptv.utils.MyListStore
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -121,10 +102,13 @@ private fun TmdbMedia.ratingText(): String? =
     vote_average?.takeIf { it > 0 }?.let { String.format(Locale.US, "%.1f", it) }
 
 /**
- * PlayZ TV Midnight Navy Cinema / VOD Screen:
- *  • Flat `#1E2638` PlayZ Toolbar + Midnight Glass gradient canvas (`PlayzAppGlassBrush`)
- *  • Featured Backdrop Carousel Card with `#3A5BFE` indicator pills & Royal Blue Play CTA
- *  • PlayZ Outlined Genre Pills (`CustomChipStyle`) + Bordered Poster Shelves (`#3A5BFE` View All)
+ * Movies screen, restructured (not just recoloured):
+ *  • Mobile: two-line header (Movies + subtitle + search), filter chip
+ *    row, inset 16:9 backdrop hero card with Play / My List and dots
+ *    inside, OTT Platform rings, numbered Top 10 rail, poster rails.
+ *  • TV: OTT Platform circles lead, then 16:9 backdrop rails with the
+ *    title below, genre portrait cards, poster rails — all focusable.
+ * Search lives on the unified Search route, not embedded here.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -143,20 +127,13 @@ fun VodScreen(
     val banglaMovies by viewModel.banglaMovies.collectAsStateWithLifecycle()
     val banglaTv by viewModel.banglaTv.collectAsStateWithLifecycle()
 
-    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val isHomeLoading by viewModel.isHomeLoading.collectAsStateWithLifecycle()
     val homeLoadError by viewModel.homeLoadError.collectAsStateWithLifecycle()
-    val isSearchLoading by viewModel.isSearchLoading.collectAsStateWithLifecycle()
-    val searchError by viewModel.searchError.collectAsStateWithLifecycle()
 
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
     var viewAllRowKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val firstCardRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    val context = LocalContext.current
     val device = LocalDeviceProfile.current
     val isTV = device.isTv
     val lowEnd = device.isLowEndDevice
@@ -223,43 +200,21 @@ fun VodScreen(
         navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true }
     }
 
+    val openSearch: () -> Unit = {
+        navController.navigate(Routes.SEARCH) { launchSingleTop = true }
+    }
+
     val openProvider: (ProviderDef) -> Unit = { provider ->
         viewModel.selectProvider(provider)
         navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
     }
 
-    val clearSearch: () -> Unit = {
-        searchQuery = ""
-        searchOpen = false
-        viewModel.search("", context)
+    BackHandler(enabled = viewAllRowKey != null) {
+        viewAllRowKey = null
     }
 
-    var clearSearchAfterNav by remember { mutableStateOf(false) }
-    val currentClearSearch by rememberUpdatedState(clearSearch)
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && clearSearchAfterNav) {
-                clearSearchAfterNav = false
-                currentClearSearch()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    BackHandler(enabled = searchOpen || viewAllRowKey != null) {
-        when {
-            searchOpen -> {
-                clearSearch()
-                focusManager.clearFocus()
-            }
-            viewAllRowKey != null -> viewAllRowKey = null
-        }
-    }
-
-    LaunchedEffect(!searchOpen, allMediaRows.isNotEmpty(), isTV) {
-        if (isTV && !searchOpen && allMediaRows.isNotEmpty()) {
+    LaunchedEffect(allMediaRows.isNotEmpty(), isTV) {
+        if (isTV && allMediaRows.isNotEmpty()) {
             // pull-to-refresh / filter changes rebuild the rows, so a fixed
             // delay(250) + one-shot request regularly missed the target and the
             // VOD home came back with no focus ring.
@@ -273,70 +228,6 @@ fun VodScreen(
             .background(PlayzAppGlassBrush)
     ) {
         when {
-            searchOpen -> {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(PlayzToolbar)
-                            .statusBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FocusSurface(
-                            onClick = { clearSearch() },
-                            modifier = Modifier.size(38.dp),
-                            shape = CircleShape,
-                            containerColor = Color.Transparent,
-                            focusedContainerColor = PlayzPrimary,
-                            ringColor = Color.White,
-                            showRing = false,
-                            focusScale = 1f
-                        ) { _ ->
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Close search",
-                                tint = Color.White,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Box(modifier = Modifier.weight(1f)) {
-                            AppSearchField(
-                                query = searchQuery,
-                                onQueryChange = { q ->
-                                    searchQuery = q
-                                    viewModel.search(q, context)
-                                },
-                                placeholder = "Search movies & TV shows…",
-                                autoFocus = true
-                            )
-                        }
-                    }
-
-                    if (searchQuery.isBlank()) {
-                        EmptyState(
-                            title = "Search Movies & Shows",
-                            message = "Type a movie, series, or actor name to explore.",
-                            icon = Icons.Filled.Search
-                        )
-                    } else {
-                        SearchResultsGrid(
-                            query = searchQuery,
-                            results = searchResults,
-                            isLoading = isSearchLoading,
-                            hasError = searchError,
-                            onRetry = { viewModel.search(searchQuery, context) },
-                            isMobilePortrait = isMobilePortrait,
-                            onClickItem = { media ->
-                                clearSearchAfterNav = true
-                                handleItemClick(media)
-                            }
-                        )
-                    }
-                }
-            }
-
             activeViewAllRow != null -> {
                 Column(modifier = Modifier.fillMaxSize()) {
                     AppTopBar(
@@ -346,7 +237,7 @@ fun VodScreen(
                         M3TonalIconButton(
                             icon = Icons.Filled.Search,
                             contentDescription = "Search",
-                            onClick = { searchOpen = true },
+                            onClick = openSearch,
                             size = 38.dp,
                             iconSize = 21.dp,
                             containerColor = Color.Transparent,
@@ -388,21 +279,24 @@ fun VodScreen(
                 isTv = isTV,
                 isMobilePortrait = isMobilePortrait,
                 cardWidth = cardWidth,
-                onMenuClick = onMenuClick,
-                onSearch = { searchOpen = true },
+                onSearch = openSearch,
                 onProviderClick = openProvider
             )
 
             !isTV -> {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    VodHomeToolbar(isTv = false, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
+                    ScreenHeader(
+                        title = "Movies",
+                        subtitle = "Top 10 in Bangladesh Today",
+                        onSearch = openSearch
+                    )
                     if (isHomeLoading && allMediaRows.isNotEmpty()) {
                         LinearProgressIndicator(color = PlayzPrimary, modifier = Modifier.fillMaxWidth().height(3.dp))
                     }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 10.dp, bottom = d.bottomBarClearance)
+                        contentPadding = PaddingValues(top = 2.dp, bottom = d.bottomBarClearance)
                     ) {
                         if (homeLoadError && allMediaRows.isNotEmpty()) {
                             item(key = "home_partial_error") {
@@ -414,21 +308,66 @@ fun VodScreen(
                                 VodHomeUnavailable(hasError = homeLoadError, onRetry = { viewModel.refreshHome() })
                             }
                         }
+                        if (filterGroups.isNotEmpty()) {
+                            item(key = "filter_chips") {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(filterGroups, key = { it }) { group ->
+                                        CategoryChip(
+                                            label = group,
+                                            selected = selectedFilter == group,
+                                            onClick = { selectedFilter = group }
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                            }
+                        }
                         if (heroItems.isNotEmpty()) {
-                            item(key = "playz_vod_hero") {
+                            item(key = "vod_hero") {
                                 PlayzVodHeroSlider(
                                     items = heroItems,
-                                    isMobilePortrait = isMobilePortrait,
                                     onItemClick = handleItemClick
                                 )
-                                Spacer(Modifier.height(16.dp))
+                                Spacer(Modifier.height(18.dp))
                             }
                         }
 
-                        // Provider hub — circular brand tiles, below the hero slider
+                        // OTT Platform rings, below the hero card
                         item(key = "provider_hub") {
                             ProviderHubSection(onProviderClick = openProvider)
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(14.dp))
+                        }
+
+                        if (heroItems.isNotEmpty() && selectedFilter == "All") {
+                            item(key = "top10") {
+                                Column {
+                                    SectionHeader(
+                                        title = "Top 10 in Bangladesh Today",
+                                        actionLabel = "See All",
+                                        onAction = { viewAllRowKey = allMediaRows.firstOrNull()?.key }
+                                    )
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        itemsIndexed(
+                                            items = heroItems.take(10),
+                                            key = { _, media -> "top10_${media.id}" }
+                                        ) { index, media ->
+                                            Top10PosterCard(
+                                                rank = index + 1,
+                                                title = media.displayTitle,
+                                                imageUrl = media.posterUrlCompact.ifEmpty { media.posterUrl },
+                                                onClick = { handleItemClick(media) }
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
+                            }
                         }
 
                         items(items = visibleRows, key = { it.key }) { row ->
@@ -447,14 +386,19 @@ fun VodScreen(
             }
 
             else -> {
-                // Android TV non-lazy crash-proof rows
+                // Android TV: OTT circles lead, backdrop rails, genre cards.
+                // Non-lazy rows with caps, as before, for low-end boxes.
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = 36.dp)
                 ) {
-                    VodHomeToolbar(isTv = true, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
+                    ScreenHeader(
+                        title = "Movies",
+                        subtitle = "Top 10 in Bangladesh Today",
+                        onSearch = openSearch
+                    )
                     if (isHomeLoading && allMediaRows.isNotEmpty()) {
                         LinearProgressIndicator(color = PlayzPrimary, modifier = Modifier.fillMaxWidth().height(3.dp))
                     }
@@ -465,44 +409,60 @@ fun VodScreen(
                         VodHomeUnavailable(hasError = homeLoadError, onRetry = { viewModel.refreshHome() })
                     }
 
-                    if (heroItems.isNotEmpty()) {
+                    // OTT Platform circles first on TV (Google TV layout)
+                    ProviderHubSection(
+                        onProviderClick = openProvider,
+                        modifier = Modifier.padding(horizontal = d.screenPaddingH - 16.dp, vertical = 4.dp)
+                    )
+                    Spacer(Modifier.height(14.dp))
+
+                    if (filterGroups.isNotEmpty()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
                                 .focusGroup()
-                                .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                .padding(horizontal = d.screenPaddingH, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            heroItems.take(4).forEachIndexed { idx, media ->
-                                TvHeroCard(
-                                    media = media,
-                                    width = 400.dp,
-                                    height = 224.dp,
-                                    focusRequester = if (idx == 0) firstCardRequester else null,
-                                    onClick = { handleItemClick(media) }
+                            filterGroups.forEach { group ->
+                                CategoryChip(
+                                    label = group,
+                                    selected = selectedFilter == group,
+                                    onClick = { selectedFilter = group }
                                 )
                             }
                         }
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(10.dp))
                     }
 
-                    // Provider hub — circular brand tiles, below the hero slider
-                    ProviderHubSection(
-                        onProviderClick = openProvider,
-                        modifier = Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-
                     visibleRows.forEachIndexed { index, row ->
-                        TvMediaSection(
-                            title = row.title,
-                            mediaList = row.list,
-                            firstCardRequester = if (index == 0 && heroItems.isEmpty()) firstCardRequester else null,
-                            cardWidth = cardWidth,
-                            onClick = handleItemClick
-                        )
+                        if (index % 2 == 0) {
+                            TvBackdropSection(
+                                title = row.title,
+                                mediaList = row.list.take(12),
+                                firstCardRequester = if (index == 0) firstCardRequester else null,
+                                onClick = handleItemClick
+                            )
+                        } else {
+                            TvMediaSection(
+                                title = row.title,
+                                mediaList = row.list,
+                                firstCardRequester = null,
+                                cardWidth = cardWidth,
+                                onClick = handleItemClick
+                            )
+                        }
                         Spacer(Modifier.height(20.dp))
+
+                        // Genre portrait cards after the first backdrop rail
+                        if (index == 0 && filterGroups.size > 1) {
+                            TvGenreSection(
+                                rows = allMediaRows,
+                                onSelectGroup = { selectedFilter = it }
+                            )
+                            Spacer(Modifier.height(20.dp))
+                        }
                     }
                 }
             }
@@ -514,243 +474,42 @@ fun VodScreen(
 @Composable
 private fun PlayzVodHeroSlider(
     items: List<TmdbMedia>,
-    isMobilePortrait: Boolean,
     onItemClick: (TmdbMedia) -> Unit
 ) {
     val pagerState = rememberPagerState(pageCount = { items.size })
+    val context = LocalContext.current
+    val myList by MyListStore.items.collectAsStateWithLifecycle()
+    LaunchedEffect(context) { MyListStore.ensureLoaded(context) }
 
-    // Auto-slide every 3.5s, but pause while the user is swiping so the
-    // slider never fights a manual swipe.
+    // Auto-slide every 4s, pausing while the user is swiping.
     LaunchedEffect(items.size, pagerState.isScrollInProgress) {
         if (items.size <= 1 || pagerState.isScrollInProgress) return@LaunchedEffect
         while (true) {
-            delay(3500)
+            delay(4000)
             if (pagerState.isScrollInProgress) break
-            val next = (pagerState.currentPage + 1) % items.size
-            pagerState.animateScrollToPage(next)
+            pagerState.animateScrollToPage((pagerState.currentPage + 1) % items.size)
         }
     }
 
-    // Top 10 slider: plain black, centre card larger, auto-slides.
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.Black)
-            .padding(top = 8.dp, bottom = 4.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+    // Inset 16:9 backdrop card: title/meta bottom-left, Play + My List
+    // pills, page dots inside the card bottom-right.
+    HorizontalPager(
+        state = pagerState,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        pageSpacing = 12.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) { page ->
+        val media = items[page]
+        val inList = myList.any { it.id == media.id && it.isMovie == media.isMovie }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(4.dp))
+                .clickable { onItemClick(media) }
         ) {
-            HorizontalPager(
-                state = pagerState,
-                contentPadding = PaddingValues(horizontal = 30.dp),
-                pageSpacing = 14.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) { page ->
-                val media = items[page]
-                val imageUrl = media.posterUrl.ifEmpty { media.backdropUrl }
-                val pageOffset = kotlin.math.abs(
-                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                ).coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(0.80f)
-                        .graphicsLayer {
-                            val scale = 1f - (pageOffset * 0.10f)
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = 1f - (pageOffset * 0.35f)
-                        }
-                        .clip(RoundedCornerShape(4.dp))
-                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(4.dp))
-                        .clickable { onItemClick(media) }
-                ) {
-                    RemoteImage(
-                        url = imageUrl,
-                        label = media.displayTitle,
-                        contentScale = ContentScale.Crop,
-                        describe = false,
-                        sizeHint = ImageSizeHint.Poster,
-                        allowRgb565 = true,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    // Top 10 rank pill
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(12.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFFE50914))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "#${page + 1} in Bangladesh Today",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(150.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color(0xF2000000))
-                                )
-                            )
-                    )
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = media.displayTitle,
-                            color = Color.White,
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
-                        val meta = listOfNotNull(
-                            if (media.isMovie) "Movie" else "Series",
-                            media.displayDate.take(4).takeIf { it.length == 4 },
-                            media.ratingText()?.let { "★ $it" }
-                        ).joinToString("  •  ")
-                        if (meta.isNotBlank()) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = meta,
-                                color = Color(0xFFD8D8DE),
-                                fontSize = 11.sp,
-                                maxLines = 1
-                            )
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(42.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color.White)
-                                    .clickable { onItemClick(media) },
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.Black,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "Play",
-                                    color = Color.Black,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            var inList by remember(media.id) { mutableStateOf(false) }
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(42.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFF2B2B2B))
-                                    .clickable { inList = !inList },
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (inList) Icons.Filled.Check else Icons.Filled.Add,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "My List",
-                                    color = Color.White,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (items.size > 1) {
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(items.size) { index ->
-                        val selected = index == pagerState.currentPage
-                        Box(
-                            modifier = Modifier
-                                .height(6.dp)
-                                .width(if (selected) 20.dp else 6.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(
-                                    if (selected) Color(0xFFE50914)
-                                    else Color(0x55FFFFFF)
-                                )
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TvHeroCard(
-    media: TmdbMedia,
-    width: Dp,
-    height: Dp,
-    onClick: () -> Unit,
-    focusRequester: FocusRequester? = null
-) {
-    val shape = RoundedCornerShape(12.dp)
-    val scrim = remember {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0f to Color.Transparent,
-                0.45f to Color(0x400A0A0E),
-                1f to Color(0xEE0A0A0E)
-            )
-        )
-    }
-
-    FocusSurface(
-        onClick = onClick,
-        modifier = Modifier
-            .width(width)
-            .height(height),
-        shape = shape,
-        containerColor = PlayzCardBg,
-        focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = PlayzCardStroke,
-        ringColor = PlayzPrimary,
-        focusRequester = focusRequester
-    ) { _ ->
-        Box(modifier = Modifier.fillMaxSize()) {
             RemoteImage(
-                url = media.backdropUrlCompact.ifEmpty { media.backdropUrl.ifEmpty { media.posterUrl } },
+                url = media.backdropUrl.ifEmpty { media.posterUrl },
                 label = media.displayTitle,
                 contentScale = ContentScale.Crop,
                 describe = false,
@@ -760,41 +519,184 @@ private fun TvHeroCard(
             )
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .drawBehind { drawRect(scrim) }
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xE6000000))
+                        )
+                    )
             )
-            Row(
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
             ) {
                 Text(
                     text = media.displayTitle,
                     color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.width(12.dp))
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(PlayzPrimary),
-                    contentAlignment = Alignment.Center
+                val meta = listOfNotNull(
+                    "#${page + 1} in Bangladesh Today",
+                    media.ratingText()?.let { "★ $it" },
+                    media.displayDate.take(4).takeIf { it.length == 4 }
+                ).joinToString("  •  ")
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = meta,
+                    color = Color(0xFFD8D8DE),
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Open",
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFFE50914))
+                            .clickable { onItemClick(media) }
+                            .padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Play",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xCC1A1A1A))
+                            .clickable { MyListStore.toggle(context, media) }
+                            .padding(horizontal = 18.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (inList) Icons.Filled.Check else Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "My List",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (items.size > 1) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            repeat(items.size) { index ->
+                                val selected = index == pagerState.currentPage
+                                Box(
+                                    modifier = Modifier
+                                        .height(5.dp)
+                                        .width(if (selected) 16.dp else 5.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(
+                                            if (selected) Color(0xFFE50914)
+                                            else Color(0x66FFFFFF)
+                                        )
+                                )
+                            }
+                        }
+                    }
                 }
+            }
+        }
+    }
+}
+
+/** TV rail of 16:9 backdrop cards, title below the artwork. */
+@Composable
+private fun TvBackdropSection(
+    title: String,
+    mediaList: List<TmdbMedia>,
+    firstCardRequester: FocusRequester?,
+    onClick: (TmdbMedia) -> Unit
+) {
+    val d = AppTheme.dimens
+    Column {
+        SectionHeader(title = title)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .focusGroup()
+                .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            mediaList.forEachIndexed { idx, media ->
+                BackdropCard(
+                    title = media.displayTitle,
+                    imageUrl = media.backdropUrlCompact.ifEmpty { media.backdropUrl.ifEmpty { media.posterUrl } },
+                    subtitle = listOfNotNull(
+                        media.displayDate.take(4).takeIf { it.length == 4 },
+                        media.ratingText()?.let { "★ $it" }
+                    ).joinToString("  •  ").ifBlank { null },
+                    focusRequester = if (idx == 0) firstCardRequester else null,
+                    modifier = Modifier.width(300.dp),
+                    onClick = { onClick(media) }
+                )
+            }
+        }
+    }
+}
+
+/** TV "Browse by genre": portrait cards, one per real row group. */
+@Composable
+private fun TvGenreSection(
+    rows: List<MediaRow>,
+    onSelectGroup: (String) -> Unit
+) {
+    val d = AppTheme.dimens
+    val groups = rows.groupBy { it.group }
+    if (groups.size <= 1) return
+    Column {
+        SectionHeader(title = "Browse by genre")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .focusGroup()
+                .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            groups.forEach { (group, groupRows) ->
+                val representative = groupRows.firstOrNull()?.list?.firstOrNull()
+                PosterCard(
+                    title = group,
+                    imageUrl = representative?.posterUrlCompact?.ifEmpty { representative.posterUrl },
+                    modifier = Modifier.width(150.dp),
+                    onClick = { onSelectGroup(group) }
+                )
             }
         }
     }
@@ -872,150 +774,6 @@ private fun TvMediaSection(
 }
 
 @Composable
-private fun SearchResultsGrid(
-    query: String,
-    results: List<TmdbMedia>,
-    isLoading: Boolean,
-    hasError: Boolean,
-    onRetry: () -> Unit,
-    isMobilePortrait: Boolean,
-    onClickItem: (TmdbMedia) -> Unit
-) {
-    val d = AppTheme.dimens
-    val columns = if (isMobilePortrait) GridCells.Fixed(3)
-    else GridCells.Adaptive(minSize = d.posterCardWidth)
-
-    when {
-        isLoading && results.isEmpty() -> {
-            LazyVerticalGrid(
-                columns = columns,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                userScrollEnabled = false
-            ) {
-                items(9) { PosterCardSkeleton() }
-            }
-        }
-
-        hasError -> {
-            ErrorState(
-                title = "Search unavailable",
-                message = "Could not search right now. Check your connection and try again.",
-                onRetry = onRetry
-            )
-        }
-
-        results.isEmpty() -> {
-            EmptyState(
-                title = "No results for \"$query\"",
-                message = "Try searching with a different title.",
-                icon = Icons.Filled.Search
-            )
-        }
-
-        else -> {
-            LazyVerticalGrid(
-                columns = columns,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = 8.dp,
-                    bottom = d.bottomBarClearance
-                ),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                gridItemsIndexed(
-                    items = results,
-                    key = { idx, media -> "sr_${media.id}_$idx" }
-                ) { _, media ->
-                    PosterCard(
-                        title = media.displayTitle,
-                        imageUrl = media.posterUrlCompact.ifEmpty { media.posterUrl },
-                        rating = media.ratingText(),
-                        onClick = { onClickItem(media) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** The same real home header is visible during and after loading. */
-@Composable
-private fun VodHomeToolbar(isTv: Boolean, onMenuClick: (() -> Unit)?, onSearch: () -> Unit) {
-    val d = AppTheme.dimens
-    if (!isTv) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PlayzToolbar)
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onMenuClick != null) {
-                Box(
-                    modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onMenuClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = Color.White, modifier = Modifier.size(22.dp))
-                }
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(
-                text = "Movies",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-            M3TonalIconButton(
-                icon = Icons.Filled.Search,
-                contentDescription = "Search movies",
-                onClick = onSearch,
-                size = 38.dp,
-                iconSize = 21.dp,
-                containerColor = Color.Transparent,
-                contentColor = Color.White
-            )
-        }
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = d.screenPaddingH, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Movies",
-                color = PlayzTextPrimary,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            FocusSurface(
-                onClick = onSearch,
-                shape = RoundedCornerShape(10.dp),
-                containerColor = PlayzCardBg,
-                focusedContainerColor = PlayzPrimary,
-                restingBorderColor = PlayzCardStroke,
-                ringColor = PlayzPrimary
-            ) { _ ->
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Search", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun VodHomeUnavailable(hasError: Boolean, onRetry: () -> Unit) {
     val modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp)
     if (hasError) {
@@ -1041,20 +799,21 @@ private fun VodSkeleton(
     isTv: Boolean,
     isMobilePortrait: Boolean,
     cardWidth: Dp,
-    onMenuClick: (() -> Unit)?,
     onSearch: () -> Unit,
     onProviderClick: (ProviderDef) -> Unit
 ) {
     val d = AppTheme.dimens
     Column(modifier = Modifier.fillMaxSize()) {
-        if (!isTv) VodHomeToolbar(isTv = false, onMenuClick = onMenuClick, onSearch = onSearch)
+        ScreenHeader(
+            title = "Movies",
+            subtitle = "Top 10 in Bangladesh Today",
+            onSearch = onSearch
+        )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = if (isTv) 0.dp else 10.dp, bottom = d.bottomBarClearance)
         ) {
-            if (isTv) {
-                item(key = "loading_toolbar") { VodHomeToolbar(isTv = true, onMenuClick = onMenuClick, onSearch = onSearch) }
-            } else {
+            if (!isTv) {
                 // In the loaded mobile layout, filters precede the hero.
                 item(key = "loading_filters") {
                     LazyRow(
@@ -1076,13 +835,13 @@ private fun VodSkeleton(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         userScrollEnabled = false
                     ) {
-                        items(3) { ShimmerBox(Modifier.width(400.dp).height(224.dp), RoundedCornerShape(12.dp)) }
+                        items(3) { ShimmerBox(Modifier.width(300.dp).height(169.dp), RoundedCornerShape(4.dp)) }
                     }
                 } else {
                     ShimmerBox(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                            .height(if (isMobilePortrait) 216.dp else 250.dp),
-                        shape = RoundedCornerShape(12.dp)
+                            .aspectRatio(16f / 9f),
+                        shape = RoundedCornerShape(4.dp)
                     )
                 }
                 Spacer(Modifier.height(16.dp))

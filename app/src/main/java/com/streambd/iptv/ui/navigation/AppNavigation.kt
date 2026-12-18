@@ -3,8 +3,8 @@ package com.streambd.iptv.ui.navigation
 import android.content.Intent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.AudioAttributes
@@ -47,6 +47,7 @@ object Routes {
     const val PLAYLISTS = "playlists"
     const val PLAYLIST_CHANNELS = "playlist_channels/{title}/{url}"
     const val ADMIN_CONVERTER = "admin_converter"
+    const val SEARCH = "search"
 }
 
 @UnstableApi
@@ -236,6 +237,9 @@ fun AppNavigation(
                 val title = backStackEntry.arguments?.getString("title") ?: "Playlist"
                 val url = backStackEntry.arguments?.getString("url") ?: ""
                 PlaylistChannelsScreen(title, url, playlistChannelsViewModel, mainViewModel, navController)
+            }
+            composable(Routes.SEARCH) {
+                com.streambd.iptv.ui.screens.search.SearchScreen(mainViewModel, tmdbViewModel, navController)
             }
             composable(Routes.ADMIN_CONVERTER) {
                 com.streambd.iptv.ui.screens.admin.AdminConverterScreen(navController)

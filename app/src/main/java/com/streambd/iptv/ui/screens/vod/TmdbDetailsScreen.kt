@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -69,9 +70,10 @@ import com.streambd.iptv.data.models.TmdbSeason
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppButton
 import com.streambd.iptv.ui.components.CategoryChip
+import com.streambd.iptv.ui.components.FocusSurface
+import com.streambd.iptv.utils.MyListStore
 import com.streambd.iptv.ui.components.ImageSizeHint
 import com.streambd.iptv.ui.components.M3TonalIconButton
-import com.streambd.iptv.ui.components.M3TonalLabel
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
 import com.streambd.iptv.ui.components.PremiumOptionRow
 import com.streambd.iptv.ui.components.RemoteImage
@@ -183,7 +185,7 @@ fun TmdbDetailsScreen(
     }
 
     val bg = scheme.background
-    val backdropAspect = 16f / 10f
+    val backdropAspect = 16f / 9f
 
     val onPlay: () -> Unit = {
         if (!m.isMovie && effectiveSeason != null) {
@@ -288,7 +290,7 @@ fun TmdbDetailsScreen(
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(backdropAspect * 1.18f)
+                        .aspectRatio(backdropAspect)
                 )
                 DetailsInfo(
                     modifier = Modifier
@@ -301,7 +303,6 @@ fun TmdbDetailsScreen(
                     totalSeasons = totalSeasons,
                     certification = certification,
                     wide = false,
-                    showPoster = true,
                     isCompact = isCompact,
                     validSeasons = validSeasons,
                     effectiveSeason = effectiveSeason,
@@ -323,24 +324,6 @@ fun TmdbDetailsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = if (isTv) 48.dp else 32.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .width(180.dp)
-                            .height(270.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(scheme.surfaceContainerHigh)
-                    ) {
-                        RemoteImage(
-                            url = m.posterUrlCompact.ifEmpty { m.posterUrl },
-                            label = m.displayTitle,
-                            contentScale = ContentScale.Crop,
-                            describe = false,
-                            sizeHint = ImageSizeHint.Poster,
-                            allowRgb565 = true,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(32.dp))
                     DetailsInfo(
                         modifier = Modifier.weight(1f),
                         media = m,
@@ -363,6 +346,37 @@ fun TmdbDetailsScreen(
                         moreLike = (if (m.isMovie) trendingMovies else trendingTv)
                             .filter { it.id != m.id }.take(12),
                         onMoreLikeClick = { tmdbViewModel.selectMedia(it) }
+                    )
+                }
+            }
+        }
+
+        // Centre play overlay on the backdrop (portrait / mobile).
+        if (isPortrait) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .aspectRatio(backdropAspect),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(72.dp)
+                        .height(72.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x66000000))
+                        .border(2.dp, Color.White, CircleShape)
+                        .clickable { onPlay() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = "Play",
+                        tint = Color.White,
+                        modifier = Modifier
+                            .width(36.dp)
+                            .height(36.dp)
                     )
                 }
             }
@@ -500,7 +514,6 @@ private fun DetailsInfo(
     totalSeasons: Int?,
     certification: String? = null,
     wide: Boolean,
-    showPoster: Boolean = false,
     isCompact: Boolean,
     validSeasons: List<TmdbSeason>,
     effectiveSeason: Int?,
@@ -515,37 +528,27 @@ private fun DetailsInfo(
     onMoreLikeClick: (TmdbMedia) -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val myList by MyListStore.items.collectAsStateWithLifecycle()
+    LaunchedEffect(context) { MyListStore.ensureLoaded(context) }
+    val inMyList = myList.any { it.id == media.id && it.isMovie == media.isMovie }
     val showSelectors = !media.isMovie && validSeasons.isNotEmpty()
 
     Column(modifier = modifier) {
-        if (showPoster) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .width(88.dp)
-                        .height(132.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(scheme.surfaceContainerHigh)
-                ) {
-                    RemoteImage(
-                        url = media.posterUrlCompact.ifEmpty { media.posterUrl },
-                        label = media.displayTitle,
-                        contentScale = ContentScale.Crop,
-                        describe = false,
-                        sizeHint = ImageSizeHint.Poster,
-                        allowRgb565 = true,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = media.displayTitle,
+        // Title: giant on TV/wide, plain bold on mobile. No thumbnail
+        // poster beside it (the backdrop carries the artwork).
+        Text(
+            text = media.displayTitle,
             color = scheme.onBackground,
-            style = when {
-                isCompact -> MaterialTheme.typography.headlineSmall
-                wide -> MaterialTheme.typography.headlineLarge
-                else -> MaterialTheme.typography.headlineMedium
+            fontSize = when {
+                wide -> 44.sp
+                isCompact -> 26.sp
+                else -> 30.sp
+            },
+            lineHeight = when {
+                wide -> 48.sp
+                isCompact -> 30.sp
+                else -> 34.sp
             },
             fontWeight = FontWeight.Bold,
             maxLines = 2,
@@ -563,73 +566,29 @@ private fun DetailsInfo(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
-
+        Spacer(Modifier.height(10.dp))
         MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons, certification = certification)
 
-        if (!genres.isNullOrEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            // Plain genre line, Netflix style — no chips.
-            Text(
-                text = genres.joinToString("  •  ") { it.name },
-                color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-                }
-            }
-        } else {
-            Text(
-                text = media.displayTitle,
-                color = scheme.onBackground,
-                style = when {
-                    isCompact -> MaterialTheme.typography.headlineSmall
-                    wide -> MaterialTheme.typography.headlineLarge
-                    else -> MaterialTheme.typography.headlineMedium
-                },
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() }
-            )
-
-            if (!tagline.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "“$tagline”",
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons, certification = certification)
-
-            if (!genres.isNullOrEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = genres.joinToString("  •  ") { it.name },
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(18.dp))
 
         if (wide) {
+            // TV: Play + My List paired, selectors beside them.
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 AppButton(
-                    text = "Play Now",
+                    text = "Play",
                     onClick = onPlay,
                     icon = Icons.Default.PlayArrow,
                     focusRequester = watchButtonFocusRequester,
                     modifier = playButtonModifier.focusProperties { up = backButtonFocusRequester }
+                )
+                AppButton(
+                    text = "My List",
+                    onClick = { MyListStore.toggle(context, media) },
+                    icon = if (inMyList) Icons.Default.Check else Icons.Default.Add,
+                    style = com.streambd.iptv.ui.components.AppButtonStyle.Secondary
                 )
                 if (showSelectors) {
                     SelectField(
@@ -678,31 +637,39 @@ private fun DetailsInfo(
             }
         }
 
-        // My List / Rate / Share right under Play, Netflix-style.
-        Spacer(Modifier.height(20.dp))
-        DetailsActionRow(media = media)
-
+        // Overview with no heading, above the action row.
         if (!media.overview.isNullOrEmpty()) {
-            Spacer(Modifier.height(24.dp))
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Overview",
-                    color = scheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = media.overview.orEmpty(),
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = media.overview.orEmpty(),
+                color = scheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
+        // Rating + genres as one plain line.
+        val ratingGenre = listOfNotNull(
+            media.vote_average?.takeIf { it > 0 }
+                ?.let { "★ " + String.format(Locale.US, "%.1f", it) },
+            genres?.takeIf { it.isNotEmpty() }?.joinToString("  •  ") { it.name }
+        ).joinToString("  •  ")
+        if (ratingGenre.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = ratingGenre,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+
+        // My List / Rate / Share under Play (My List already paired
+        // with Play on wide/TV, so it is not repeated there).
+        Spacer(Modifier.height(16.dp))
+        DetailsActionRow(media = media, includeMyList = !wide)
+
         if (moreLike.isNotEmpty()) {
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(26.dp))
             Text(
                 text = "More Like This",
                 color = scheme.onSurface,
@@ -715,35 +682,25 @@ private fun DetailsInfo(
             ) {
                 items(moreLike.size) { index ->
                     val item = moreLike[index]
-                    Column(
+                    // Larger posters, no title strip.
+                    FocusSurface(
+                        onClick = { onMoreLikeClick(item) },
                         modifier = Modifier
-                            .width(88.dp)
-                            .clickable { onMoreLikeClick(item) }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(88.dp)
-                                .height(132.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(scheme.surfaceContainerHigh)
-                        ) {
-                            RemoteImage(
-                                url = item.posterUrlCompact.ifEmpty { item.posterUrl },
-                                label = item.displayTitle,
-                                contentScale = ContentScale.Crop,
-                                describe = false,
-                                sizeHint = ImageSizeHint.Poster,
-                                allowRgb565 = true,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = item.displayTitle,
-                            color = scheme.onSurfaceVariant,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            .width(if (wide) 160.dp else 120.dp)
+                            .aspectRatio(2f / 3f),
+                        shape = RoundedCornerShape(4.dp),
+                        containerColor = scheme.surfaceContainerHigh,
+                        focusedContainerColor = scheme.surfaceContainerHigh,
+                        ringColor = Color.White
+                    ) { _ ->
+                        RemoteImage(
+                            url = item.posterUrlCompact.ifEmpty { item.posterUrl },
+                            label = item.displayTitle,
+                            contentScale = ContentScale.Crop,
+                            describe = false,
+                            sizeHint = ImageSizeHint.Poster,
+                            allowRgb565 = true,
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
@@ -755,47 +712,53 @@ private fun DetailsInfo(
 }
 
 @Composable
-private fun DetailsActionRow(media: TmdbMedia) {
+private fun DetailsActionRow(media: TmdbMedia, includeMyList: Boolean = true) {
     val context = LocalContext.current
-    var inMyList by remember(media.id) { mutableStateOf(false) }
-    var rated by remember(media.id) { mutableStateOf(false) }
+    val myList by MyListStore.items.collectAsStateWithLifecycle()
+    val ratedIds by MyListStore.ratedIds.collectAsStateWithLifecycle()
+    LaunchedEffect(context) { MyListStore.ensureLoaded(context) }
+    val inMyList = myList.any { it.id == media.id && it.isMovie == media.isMovie }
+    val rated = media.id in ratedIds
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth()) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        if (includeMyList) {
             DetailsAction(
                 icon = if (inMyList) Icons.Default.Check else Icons.Default.Add,
                 label = "My List",
                 active = inMyList,
                 modifier = Modifier.weight(1f),
-                onClick = { inMyList = !inMyList }
+                onClick = { MyListStore.toggle(context, media) }
             )
-            DetailsAction(
-                icon = Icons.Default.ThumbUp,
-                label = "Rate",
-                active = rated,
-                modifier = Modifier.weight(1f),
-                onClick = { rated = !rated }
-            )
-            DetailsAction(
-                icon = Icons.Default.Share,
-                label = "Share",
-                active = false,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(
-                            android.content.Intent.EXTRA_TEXT,
-                            "${media.displayTitle} (${media.displayDate.take(4)}) — StreamBD IPTV"
-                        )
-                    }
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent.createChooser(send, "Share")
-                        )
-                    }
+        }
+        DetailsAction(
+            icon = Icons.Default.ThumbUp,
+            label = "Rate",
+            active = rated,
+            modifier = Modifier.weight(1f),
+            onClick = { MyListStore.toggleRated(context, media) }
+        )
+        DetailsAction(
+            icon = Icons.Default.Share,
+            label = "Share",
+            active = false,
+            modifier = Modifier.weight(1f),
+            onClick = {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(
+                        android.content.Intent.EXTRA_TEXT,
+                        "${media.displayTitle} (${media.displayDate.take(4)}) — StreamBD IPTV"
+                    )
                 }
-            )
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent.createChooser(send, "Share")
+                    )
+                }
+            }
+        )
+        if (!includeMyList) {
+            Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -808,59 +771,61 @@ private fun DetailsAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Column(
-        modifier = modifier
-            .clickable { onClick() }
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (active) Color(0xFFE50914) else Color.White,
-            modifier = Modifier.height(24.dp)
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = label,
-            color = if (active) Color.White else Color(0xFFB3B3B3),
-            fontSize = 11.sp
-        )
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(4.dp),
+        containerColor = Color.Transparent,
+        focusedContainerColor = Color(0x33FFFFFF),
+        ringColor = Color.White,
+        focusScale = 1f,
+        contentAlignment = Alignment.Center,
+        propagateMinConstraints = true
+    ) { _ ->
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (active) Color(0xFFE50914) else Color.White,
+                modifier = Modifier.height(24.dp)
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = label,
+                color = if (active) Color.White else Color(0xFFB3B3B3),
+                fontSize = 11.sp
+            )
+        }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Plain meta line (no pills): year, boxed age certification only when
+ * TMDB really provides one, runtime / seasons, Movie or Series.
+ */
 @Composable
 private fun MetaRow(media: TmdbMedia, runtime: Int?, totalSeasons: Int?, certification: String? = null) {
     val scheme = MaterialTheme.colorScheme
-    val rating = media.vote_average?.takeIf { it > 0 }
-
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (rating != null) {
-            M3TonalLabel(
-                text = "★ " + String.format(Locale.US, "%.1f", rating),
-                containerColor = scheme.tertiaryContainer,
-                contentColor = scheme.onTertiaryContainer
-            )
-        }
         if (media.displayDate.length >= 4) {
-            M3TonalLabel(
+            Text(
                 text = media.displayDate.take(4),
-                containerColor = scheme.surfaceContainerHigh,
-                contentColor = scheme.onSurface
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
             )
         }
         if (!certification.isNullOrBlank()) {
-            // Netflix-style boxed age rating, e.g. PG-13 / TV-MA / 18
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(4.dp))
-                    .background(Color.Transparent)
                     .border(1.dp, Color(0xFF8C8C8C), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = certification,
@@ -870,23 +835,23 @@ private fun MetaRow(media: TmdbMedia, runtime: Int?, totalSeasons: Int?, certifi
                 )
             }
         }
-        if (media.isMovie && runtime != null && runtime > 0) {
-            M3TonalLabel(
-                text = "${runtime / 60}h ${runtime % 60}m",
-                containerColor = scheme.surfaceContainerHigh,
-                contentColor = scheme.onSurface
-            )
-        } else if (!media.isMovie && totalSeasons != null && totalSeasons > 0) {
-            M3TonalLabel(
-                text = "$totalSeasons Season${if (totalSeasons > 1) "s" else ""}",
-                containerColor = scheme.surfaceContainerHigh,
-                contentColor = scheme.onSurface
+        val duration = when {
+            media.isMovie && runtime != null && runtime > 0 -> "${runtime / 60}h ${runtime % 60}m"
+            !media.isMovie && totalSeasons != null && totalSeasons > 0 ->
+                "$totalSeasons Season${if (totalSeasons > 1) "s" else ""}"
+            else -> null
+        }
+        if (duration != null) {
+            Text(
+                text = duration,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
             )
         }
-        M3TonalLabel(
-            text = if (media.isMovie) "MOVIE" else "SERIES",
-            containerColor = scheme.primaryContainer,
-            contentColor = scheme.onPrimaryContainer
+        Text(
+            text = if (media.isMovie) "Movie" else "Series",
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 }

@@ -301,7 +301,14 @@ private fun MainTabContent(
                 onSyncAddons = mainViewModel::syncAddons,
                 onOpenNetworkStream = { showNetworkStream = true },
                 onMenuItem = onMenuItem,
-                onOpenAdmin = onOpenAdmin
+                onOpenAdmin = onOpenAdmin,
+                onOpenMedia = { media ->
+                    tmdbViewModel.selectMedia(media)
+                    navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true }
+                },
+                onOpenSearch = {
+                    navController.navigate(Routes.SEARCH) { launchSingleTop = true }
+                }
             )
         }
     }

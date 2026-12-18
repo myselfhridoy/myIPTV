@@ -15,9 +15,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,6 +48,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -53,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +75,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streambd.iptv.BuildConfig
+import com.streambd.iptv.data.models.TmdbMedia
+import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
+import com.streambd.iptv.ui.components.PosterCard
+import com.streambd.iptv.ui.components.ScreenHeader
+import com.streambd.iptv.utils.MyListStore
 import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.PremiumButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
@@ -80,7 +94,6 @@ import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
-import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.viewmodels.AddonSyncState
 
 private const val ADMIN_PIN = "1624"
@@ -88,11 +101,14 @@ private const val ADMIN_PIN = "1624"
 private val SettingCardShape = RoundedCornerShape(4.dp)
 
 /**
- * Exact PlayZ TV Settings Tab (`fragment_settings.xml` — Screenshots 12 & 13):
- *  • Flat `#1E2638` top toolbar (`Settings`)
- *  • Uppercase section eyebrows (`GENERAL`, `COMMUNITY`, `APP`)
- *  • Rounded `#121A27` bordered pill cards with icons, chevrons & `#3A5BFE` switches (TV D-pad ready)
- *  • Highlighted teal-blue `Update App` card with version badge + standalone red `Exit Application` card
+ * More tab, restructured:
+ *  • Two-line header (More + version subtitle + search)
+ *  • Profile header block, then the real My List poster rail
+ *    (persisted via MyListStore; honest empty text when empty)
+ *  • Settings as a grouped 2-column tile grid; switches, Sync Addons,
+ *    the plain Update App row, Exit and the hidden admin footer keep
+ *    their exact callbacks/behaviour.
+ *  • TV: two-pane — profile/My List left, settings grid right.
  */
 @Composable
 fun SettingsScreen(
@@ -103,7 +119,9 @@ fun SettingsScreen(
     onSyncAddons: () -> Unit,
     onOpenNetworkStream: () -> Unit,
     onMenuItem: (AppMenuItem) -> Unit,
-    onOpenAdmin: () -> Unit
+    onOpenAdmin: () -> Unit,
+    onOpenMedia: (TmdbMedia) -> Unit = {},
+    onOpenSearch: () -> Unit = {}
 ) {
     val d = AppTheme.dimens
     var tapCount by remember { mutableIntStateOf(0) }
@@ -112,309 +130,400 @@ fun SettingsScreen(
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
+    val isTv = LocalDeviceProfile.current.isTv
+    val myList by MyListStore.items.collectAsStateWithLifecycle()
+    LaunchedEffect(context) { MyListStore.ensureLoaded(context) }
+
+    // Profile block + real My List rail (shared by mobile and TV pane).
+    val profileContent: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(SettingCardShape)
+                    .background(PlayzCardBg)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .background(PlayzLiveRed),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "S",
+                        color = Color.White,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "StreamBD IPTV",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Version ${BuildConfig.VERSION_NAME} · Live TV · Movies · Sports",
+                        color = PlayzTextSecondary,
+                        fontSize = 12.5.sp
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "My List",
+                color = PlayzTextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 2.dp, bottom = 10.dp)
+            )
+            if (myList.isEmpty()) {
+                Text(
+                    text = "Titles you add with + My List will appear here.",
+                    color = PlayzTextSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(start = 2.dp, bottom = 4.dp)
+                )
+            } else if (isTv) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    myList.forEach { media ->
+                        PosterCard(
+                            title = media.displayTitle,
+                            imageUrl = media.posterUrlCompact.ifEmpty { media.posterUrl },
+                            modifier = Modifier.width(120.dp),
+                            onClick = { onOpenMedia(media) }
+                        )
+                    }
+                }
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(items = myList, key = { "${it.id}_${it.isMovie}" }) { media ->
+                        PosterCard(
+                            title = media.displayTitle,
+                            imageUrl = media.posterUrlCompact.ifEmpty { media.posterUrl },
+                            modifier = Modifier.width(104.dp),
+                            onClick = { onOpenMedia(media) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Settings as a grouped 2-column tile grid (switches keep callbacks).
+    fun LazyListScope.settingsItems() {
+        item(key = "hdr_general") { SettingsSectionHeader("GENERAL") }
+        item(key = "row_general") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SettingTile(
+                    icon = Icons.Filled.PlayCircleOutline,
+                    title = "Network Stream",
+                    onClick = onOpenNetworkStream,
+                    modifier = Modifier.weight(1f).initialFocus()
+                )
+                SettingTile(
+                    icon = Icons.Filled.PlaylistAdd,
+                    title = "Playlists",
+                    onClick = { onMenuItem(AppMenuItem.Playlists) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        item(key = "set_sync_addons") {
+            SyncAddonsCard(state = addonSyncState, onClick = onSyncAddons)
+            Spacer(Modifier.height(10.dp))
+        }
+        item(key = "row_switches") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SettingSwitchTile(
+                    icon = Icons.Outlined.StayCurrentPortrait,
+                    title = "Portrait Playback",
+                    subtitle = "Channels below video",
+                    checked = isPortraitPlayerEnabled,
+                    onCheckedChange = { onMenuItem(AppMenuItem.PortraitPlayer) },
+                    modifier = Modifier.weight(1f)
+                )
+                SettingSwitchTile(
+                    icon = Icons.Filled.LiveTv,
+                    title = "TV Mode",
+                    subtitle = "Fullscreen live on open",
+                    checked = isTvModeEnabled,
+                    onCheckedChange = { onMenuItem(AppMenuItem.TvMode) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        item(key = "hdr_community") {
+            Spacer(Modifier.height(10.dp))
+            SettingsSectionHeader("COMMUNITY")
+        }
+        item(key = "row_community") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SettingTile(
+                    icon = Icons.AutoMirrored.Filled.Send,
+                    title = "Join Channel",
+                    onClick = { onMenuItem(AppMenuItem.JoinUs) },
+                    modifier = Modifier.weight(1f)
+                )
+                SettingTile(
+                    icon = Icons.Outlined.Notifications,
+                    title = "Notice & Updates",
+                    onClick = { onMenuItem(AppMenuItem.Notice) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        item(key = "hdr_app") {
+            Spacer(Modifier.height(10.dp))
+            SettingsSectionHeader("APP")
+        }
+        item(key = "row_app") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SettingTile(
+                    icon = Icons.Outlined.Copyright,
+                    title = "Copyright",
+                    subtitle = "Information",
+                    onClick = { onMenuItem(AppMenuItem.Copyright) },
+                    modifier = Modifier.weight(1f)
+                )
+                SettingTile(
+                    icon = Icons.Outlined.Share,
+                    title = "Share",
+                    subtitle = "With friends",
+                    onClick = { onMenuItem(AppMenuItem.Share) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        // Update App row: plain like the other rows; highlighted teal-blue + "New" ONLY when update exists!
+        item(key = "set_update") {
+            val cardBg = if (hasUpdateAvailable) Color(0xFF0E2B3A) else Color.Transparent
+            val cardBorder = if (hasUpdateAvailable) Color(0xFF28859A) else Color.Transparent
+            val accentColor = if (hasUpdateAvailable) PlayzPrimary else PlayzTextPrimary
+            val iconTint = if (hasUpdateAvailable) PlayzPrimary else Color(0xFFB3B3B3)
+            val chevronTint = if (hasUpdateAvailable) PlayzPrimary else PlayzTextSecondary
+
+            FocusSurface(
+                onClick = { onMenuItem(AppMenuItem.CheckUpdate) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = SettingCardShape,
+                containerColor = cardBg,
+                focusedContainerColor = if (hasUpdateAvailable) Color(0xFF154354) else PlayzTabActiveGlow,
+                restingBorderColor = cardBorder,
+                ringColor = PlayzPrimary,
+                focusScale = 1f,
+                contentAlignment = Alignment.CenterStart,
+                propagateMinConstraints = true
+            ) { _ ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        text = "Update App",
+                        color = accentColor,
+                        fontSize = 15.sp,
+                        fontWeight = if (hasUpdateAvailable) FontWeight.SemiBold else FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (hasUpdateAvailable) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(Color(0xFF154354))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "New",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    } else {
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            color = PlayzTextSecondary,
+                            fontSize = 12.sp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = chevronTint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+
+        // Signature PlayZ Standalone Red Exit Card (Screenshot 13)
+        item(key = "set_exit") {
+            Spacer(Modifier.height(4.dp))
+            FocusSurface(
+                onClick = { onMenuItem(AppMenuItem.Exit) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = SettingCardShape,
+                containerColor = Color.Transparent,
+                focusedContainerColor = PlayzLiveRed.copy(alpha = 0.22f),
+                restingBorderColor = Color.Transparent,
+                ringColor = PlayzLiveRed,
+                focusScale = 1f,
+                contentAlignment = Alignment.CenterStart,
+                propagateMinConstraints = true
+            ) { _ ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ExitToApp,
+                        contentDescription = null,
+                        tint = PlayzLiveRed,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        text = "Exit Application",
+                        color = PlayzLiveRed,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // Hidden 10-tap Admin PIN trigger on version footer (PIN: 1624)
+        item(key = "version_footer") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 8.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        val now = System.currentTimeMillis()
+                        tapCount = if (now - lastTapMs < 2000L) tapCount + 1 else 1
+                        lastTapMs = now
+                        if (tapCount >= 10) {
+                            tapCount = 0
+                            pinInput = ""
+                            pinError = false
+                            showAdminPinDialog = true
+                        }
+                    }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "StreamBD • v${BuildConfig.VERSION_NAME}",
+                    color = PlayzTextSecondary.copy(alpha = 0.7f),
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(PlayzAppGlassBrush)
     ) {
-        // PlayZ Flat `#1E2638` Top Toolbar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PlayzToolbar)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "More",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-        }
+        ScreenHeader(
+            title = "More",
+            subtitle = "StreamBD · v${BuildConfig.VERSION_NAME}",
+            onSearch = onOpenSearch
+        )
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = 12.dp,
-                bottom = d.bottomBarClearance
-            ),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            item(key = "profile_card") {
-                // App profile header: red avatar tile + name + version.
-                Row(
+        if (isTv) {
+            // TV two-pane: profile + My List left, settings grid right.
+            Row(modifier = Modifier.fillMaxSize()) {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .weight(0.38f)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 34.dp, end = 12.dp, top = 12.dp, bottom = 36.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(PlayzLiveRed),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "S",
-                            color = Color.White,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text(
-                            text = "StreamBD IPTV",
-                            color = Color.White,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Version ${BuildConfig.VERSION_NAME} · Live TV · Movies · Sports",
-                            color = PlayzTextSecondary,
-                            fontSize = 12.5.sp
-                        )
-                    }
+                    profileContent()
                 }
-            }
-
-            item(key = "hdr_general") {
-                SettingsSectionHeader("GENERAL")
-            }
-
-            item(key = "set_stream") {
-                PlayzSettingNavCard(
-                    icon = Icons.Filled.PlayCircleOutline,
-                    title = "Network Stream",
-                    onClick = onOpenNetworkStream,
-                    modifier = Modifier.initialFocus()
-                )
-            }
-
-            item(key = "set_playlists") {
-                PlayzSettingNavCard(
-                    icon = Icons.Filled.PlaylistAdd,
-                    title = "Playlists",
-                    onClick = { onMenuItem(AppMenuItem.Playlists) }
-                )
-            }
-
-            item(key = "set_sync_addons") {
-                SyncAddonsCard(state = addonSyncState, onClick = onSyncAddons)
-            }
-
-            item(key = "set_portrait") {
-                PlayzSettingSwitchCard(
-                    icon = Icons.Outlined.StayCurrentPortrait,
-                    title = "Portrait Playback",
-                    subtitle = "Show channels & servers below video in portrait",
-                    checked = isPortraitPlayerEnabled,
-                    onCheckedChange = { onMenuItem(AppMenuItem.PortraitPlayer) }
-                )
-            }
-
-            item(key = "set_tvmode") {
-                PlayzSettingSwitchCard(
-                    icon = Icons.Filled.LiveTv,
-                    title = "TV Mode",
-                    subtitle = "Open directly into fullscreen live channel playback",
-                    checked = isTvModeEnabled,
-                    onCheckedChange = { onMenuItem(AppMenuItem.TvMode) }
-                )
-            }
-
-            item(key = "hdr_community") {
-                Spacer(Modifier.height(4.dp))
-                SettingsSectionHeader("COMMUNITY")
-            }
-
-            item(key = "set_telegram") {
-                PlayzSettingNavCard(
-                    icon = Icons.AutoMirrored.Filled.Send,
-                    title = "Join Channel",
-                    onClick = { onMenuItem(AppMenuItem.JoinUs) }
-                )
-            }
-
-            item(key = "set_notice") {
-                PlayzSettingNavCard(
-                    icon = Icons.Outlined.Notifications,
-                    title = "Notice & Updates",
-                    onClick = { onMenuItem(AppMenuItem.Notice) }
-                )
-            }
-
-            item(key = "hdr_app") {
-                Spacer(Modifier.height(4.dp))
-                SettingsSectionHeader("APP")
-            }
-
-            item(key = "set_copyright") {
-                PlayzSettingNavCard(
-                    icon = Icons.Outlined.Copyright,
-                    title = "Copyright Information",
-                    onClick = { onMenuItem(AppMenuItem.Copyright) }
-                )
-            }
-
-            item(key = "set_share") {
-                PlayzSettingNavCard(
-                    icon = Icons.Outlined.Share,
-                    title = "Share With Friends",
-                    onClick = { onMenuItem(AppMenuItem.Share) }
-                )
-            }
-
-            // Update App row: plain like the other rows; highlighted teal-blue + "New" ONLY when update exists!
-            item(key = "set_update") {
-                val cardBg = if (hasUpdateAvailable) Color(0xFF0E2B3A) else Color.Transparent
-                val cardBorder = if (hasUpdateAvailable) Color(0xFF28859A) else Color.Transparent
-                val accentColor = if (hasUpdateAvailable) PlayzPrimary else PlayzTextPrimary
-                val iconTint = if (hasUpdateAvailable) PlayzPrimary else Color(0xFFB3B3B3)
-                val chevronTint = if (hasUpdateAvailable) PlayzPrimary else PlayzTextSecondary
-
-                FocusSurface(
-                    onClick = { onMenuItem(AppMenuItem.CheckUpdate) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = SettingCardShape,
-                    containerColor = cardBg,
-                    focusedContainerColor = if (hasUpdateAvailable) Color(0xFF154354) else PlayzTabActiveGlow,
-                    restingBorderColor = cardBorder,
-                    ringColor = PlayzPrimary,
-                    focusScale = 1f,
-                    contentAlignment = Alignment.CenterStart,
-                    propagateMinConstraints = true
-                ) { _ ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(Modifier.width(16.dp))
-                        Text(
-                            text = "Update App",
-                            color = accentColor,
-                            fontSize = 15.sp,
-                            fontWeight = if (hasUpdateAvailable) FontWeight.SemiBold else FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (hasUpdateAvailable) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(100.dp))
-                                    .background(Color(0xFF154354))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "New",
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                        } else {
-                            Text(
-                                text = "v${BuildConfig.VERSION_NAME}",
-                                color = PlayzTextSecondary,
-                                fontSize = 12.sp
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = chevronTint,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
-
-            // Signature PlayZ Standalone Red Exit Card (Screenshot 13)
-            item(key = "set_exit") {
-                Spacer(Modifier.height(4.dp))
-                FocusSurface(
-                    onClick = { onMenuItem(AppMenuItem.Exit) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = SettingCardShape,
-                    containerColor = Color.Transparent,
-                    focusedContainerColor = PlayzLiveRed.copy(alpha = 0.22f),
-                    restingBorderColor = Color.Transparent,
-                    ringColor = PlayzLiveRed,
-                    focusScale = 1f,
-                    contentAlignment = Alignment.CenterStart,
-                    propagateMinConstraints = true
-                ) { _ ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ExitToApp,
-                            contentDescription = null,
-                            tint = PlayzLiveRed,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(Modifier.width(16.dp))
-                        Text(
-                            text = "Exit Application",
-                            color = PlayzLiveRed,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            // Hidden 10-tap Admin PIN trigger on version footer (PIN: 1624)
-            item(key = "version_footer") {
-                Box(
+                LazyColumn(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 8.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            val now = System.currentTimeMillis()
-                            tapCount = if (now - lastTapMs < 2000L) tapCount + 1 else 1
-                            lastTapMs = now
-                            if (tapCount >= 10) {
-                                tapCount = 0
-                                pinInput = ""
-                                pinError = false
-                                showAdminPinDialog = true
-                            }
-                        }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
+                        .weight(0.62f)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 34.dp,
+                        top = 12.dp,
+                        bottom = 36.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = "StreamBD • v${BuildConfig.VERSION_NAME}",
-                        color = PlayzTextSecondary.copy(alpha = 0.7f),
-                        fontSize = 12.sp
-                    )
+                    settingsItems()
                 }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = 8.dp,
+                    bottom = d.bottomBarClearance
+                ),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                item(key = "profile_block") {
+                    profileContent()
+                    Spacer(Modifier.height(18.dp))
+                }
+                settingsItems()
             }
         }
     }
+
 
     if (showAdminPinDialog) {
         val verifyPin: () -> Unit = {
@@ -581,89 +690,54 @@ private fun SettingIconTile(icon: ImageVector) {
     )
 }
 
+/** One tile in the 2-column settings grid: icon, title, optional subtitle. */
 @Composable
-private fun PlayzSettingNavCard(
+private fun SettingTile(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subtitle: String? = null
 ) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.height(104.dp),
         shape = SettingCardShape,
-        containerColor = Color.Transparent,
+        containerColor = PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = Color.Transparent,
-        ringColor = PlayzPrimary,
-        focusScale = 1f,
-        contentAlignment = Alignment.CenterStart,
+        restingBorderColor = PlayzCardStroke,
+        ringColor = Color.White,
+        contentAlignment = Alignment.TopStart,
         propagateMinConstraints = true
     ) { _ ->
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .padding(14.dp)
         ) {
-            SettingIconTile(icon = icon)
-            Spacer(Modifier.width(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SettingIconTile(icon = icon)
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = PlayzTextSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.weight(1f))
             Text(
                 text = title,
                 color = PlayzTextPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                overflow = TextOverflow.Ellipsis
             )
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = PlayzTextSecondary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayzSettingSwitchCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    FocusSurface(
-        onClick = { onCheckedChange(!checked) },
-        modifier = Modifier.fillMaxWidth(),
-        shape = SettingCardShape,
-        containerColor = Color.Transparent,
-        focusedContainerColor = PlayzTabActiveGlow,
-        restingBorderColor = Color.Transparent,
-        ringColor = PlayzPrimary,
-        focusScale = 1f,
-        contentAlignment = Alignment.CenterStart,
-        propagateMinConstraints = true
-    ) { _ ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SettingIconTile(icon = icon)
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = PlayzTextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     color = PlayzTextSecondary,
@@ -672,17 +746,69 @@ private fun PlayzSettingSwitchCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.width(12.dp))
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = PlayzPrimary,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFF475569),
-                    uncheckedBorderColor = Color.Transparent
+        }
+    }
+}
+
+/** Switch tile in the 2-column grid; whole tile toggles, switch shows state. */
+@Composable
+private fun SettingSwitchTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FocusSurface(
+        onClick = { onCheckedChange(!checked) },
+        modifier = modifier.height(118.dp),
+        shape = SettingCardShape,
+        containerColor = PlayzCardBg,
+        focusedContainerColor = PlayzTabActiveGlow,
+        restingBorderColor = PlayzCardStroke,
+        ringColor = Color.White,
+        contentAlignment = Alignment.TopStart,
+        propagateMinConstraints = true
+    ) { _ ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SettingIconTile(icon = icon)
+                Spacer(Modifier.weight(1f))
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = PlayzPrimary,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedTrackColor = Color(0xFF475569),
+                        uncheckedBorderColor = Color.Transparent
+                    )
                 )
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = title,
+                color = PlayzTextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                color = PlayzTextSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
