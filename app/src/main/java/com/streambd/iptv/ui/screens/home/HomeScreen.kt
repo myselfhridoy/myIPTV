@@ -440,7 +440,8 @@ private fun HeroBillboard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isTv) 430.dp else 430.dp)
+                .height(430.dp)
+                .clip(RoundedCornerShape(0.dp))
         ) {
             Crossfade(
                 targetState = media,
