@@ -465,10 +465,19 @@ private fun HeroBillboard(
                     )
                 }
             }
+            // Hero overlay: clear at the top, smoothly into black at
+            // the bottom so the title sits on a clean fade (no band).
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(CinemaHeroFadeBrush)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.45f to Color.Transparent,
+                            0.75f to Color(0x99000000),
+                            1f to Color.Black
+                        )
+                    )
             )
 
             Column(
