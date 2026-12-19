@@ -267,6 +267,9 @@ private fun MainTabContent(
                     onOpenProvider = { provider ->
                         tmdbViewModel.selectProvider(provider)
                         navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
+                    },
+                    onOpenSearch = {
+                        navController.navigate(Routes.SEARCH) { launchSingleTop = true }
                     }
                 )
             }

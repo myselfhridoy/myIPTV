@@ -33,6 +33,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import android.app.Activity
@@ -103,7 +106,8 @@ fun HomeScreen(
     onOpenEvents: () -> Unit,
     onOpenMovies: () -> Unit,
     onOpenLiveTv: () -> Unit,
-    onOpenProvider: (ProviderDef) -> Unit = {}
+    onOpenProvider: (ProviderDef) -> Unit = {},
+    onOpenSearch: () -> Unit = {}
 ) {
     val trending by tmdbViewModel.trendingMovies.collectAsStateWithLifecycle()
     val trendingTv by tmdbViewModel.trendingTv.collectAsStateWithLifecycle()
@@ -171,7 +175,8 @@ fun HomeScreen(
                     onPlay = onOpenMedia,
                     onOpenMovies = onOpenMovies,
                     onOpenLiveTv = onOpenLiveTv,
-                    onOpenEvents = onOpenEvents
+                    onOpenEvents = onOpenEvents,
+                    onOpenSearch = onOpenSearch
                 )
             }
 
@@ -179,6 +184,7 @@ fun HomeScreen(
                 item(key = "channels_header") {
                     SectionHeader(
                         title = "Live Channels",
+                        subtitle = "Watch live TV channels",
                         liveDot = true,
                         actionLabel = "See all",
                         onAction = onOpenLiveTv
@@ -205,6 +211,7 @@ fun HomeScreen(
                 item(key = "events_header") {
                     SectionHeader(
                         title = "Live & Upcoming",
+                        subtitle = "Matches and events",
                         liveDot = true,
                         actionLabel = "See all",
                         onAction = onOpenEvents
@@ -226,7 +233,7 @@ fun HomeScreen(
 
             if (trendingTv.isNotEmpty()) {
                 item(key = "top10_header") {
-                    SectionHeader("Top 10 in Bangladesh Today")
+                    SectionHeader("Top 10 in Bangladesh Today", subtitle = "Most watched right now")
                 }
                 item(key = "top10_rail") {
                     LazyRow(
@@ -268,7 +275,7 @@ fun HomeScreen(
 
             if (trending.isNotEmpty()) {
                 item(key = "trending_header") {
-                    SectionHeader("Trending Now", actionLabel = "See all", onAction = onOpenMovies)
+                    SectionHeader("Trending Now", subtitle = "Most watched right now", actionLabel = "All", onAction = onOpenMovies)
                 }
                 item(key = "trending_rail") {
                     PosterRail(items = trending.take(15), onClick = onOpenMedia)
@@ -277,7 +284,7 @@ fun HomeScreen(
 
             if (trendingTv.isNotEmpty()) {
                 item(key = "popular_header") {
-                    SectionHeader("Popular Shows", actionLabel = "See all", onAction = onOpenMovies)
+                    SectionHeader("Popular Shows", subtitle = "Series everyone is watching", actionLabel = "All", onAction = onOpenMovies)
                 }
                 item(key = "popular_rail") {
                     PosterRail(items = trendingTv.take(15), onClick = onOpenMedia)
@@ -294,7 +301,8 @@ private fun HeroBillboard(
     onPlay: (TmdbMedia) -> Unit,
     onOpenMovies: () -> Unit,
     onOpenLiveTv: () -> Unit,
-    onOpenEvents: () -> Unit
+    onOpenEvents: () -> Unit,
+    onOpenSearch: () -> Unit = {}
 ) {
     val reduceMotion = LocalDeviceProfile.current.reduceMotion
     var heroIndex by rememberSaveable { mutableStateOf(0) }
@@ -340,32 +348,99 @@ private fun HeroBillboard(
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Plain header: just "Home" (no greeting, no wordmark).
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Home",
-                color = Color.White,
-                fontSize = if (isTv) 28.sp else 24.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.weight(1f))
-            if (!isTv) {
-                HeroTab("Movies", onOpenMovies)
-                HeroTab("Live TV", onOpenLiveTv)
-                HeroTab("Sports", onOpenEvents)
+        if (isTv) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Home",
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        } else {
+            // Reference header: logo box + search bar with Search pill.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF14141B))
+                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "S",
+                        color = CinemaRed,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF14141B))
+                        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(14.dp))
+                        .clickable { onOpenSearch() }
+                        .padding(start = 14.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = Color(0xFF9AA0AE),
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = media?.displayTitle ?: "Search movies, shows, channels",
+                        color = Color(0xFFB9BDC9),
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF23232E))
+                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text("Search", color = Color.White, fontSize = 14.sp)
+                    }
+                }
+            }
+            // Text tabs with underline on the selected one.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                HeroTextTab("Trending", selected = true) { }
+                HeroTextTab("Movies", selected = false, onClick = onOpenMovies)
+                HeroTextTab("Series", selected = false, onClick = onOpenMovies)
+                HeroTextTab("Live TV", selected = false, onClick = onOpenLiveTv)
+                HeroTextTab("Sports", selected = false, onClick = onOpenEvents)
             }
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (isTv) 0.dp else 16.dp)
-                .height(if (isTv) 430.dp else 240.dp)
-                .clip(RoundedCornerShape(if (isTv) 0.dp else 4.dp))
+                .height(if (isTv) 430.dp else 430.dp)
         ) {
             Crossfade(
                 targetState = media,
@@ -398,102 +473,25 @@ private fun HeroBillboard(
 
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 20.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
                     .alpha(titleProgress)
-                    .graphicsLayer { translationY = (1f - titleProgress) * 36f },
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .graphicsLayer { translationY = (1f - titleProgress) * 36f }
             ) {
                 if (media != null) {
                     Text(
                         text = media.displayTitle,
                         color = Color.White,
-                        fontSize = if (isTv) 44.sp else 24.sp,
-                        lineHeight = if (isTv) 48.sp else 28.sp,
+                        fontSize = if (isTv) 44.sp else 30.sp,
+                        lineHeight = if (isTv) 48.sp else 34.sp,
                         fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(8.dp))
-                    val year = media.displayDate.take(4)
-                    val rating = media.vote_average?.let { "Rating %.1f".format(it) }
-                    Text(
-                        text = listOfNotNull(
-                            if (media.isMovie) "Movie" else "TV Show",
-                            year.ifBlank { null },
-                            rating
-                        ).joinToString("  ·  "),
-                        color = GlassTextSecondary,
-                        fontSize = 14.sp
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Play pill: red on mobile, white on TV.
-                        FocusSurface(
-                            onClick = { media?.let(onPlay) },
-                            shape = RoundedCornerShape(999.dp),
-                            containerColor = if (isTv) Color.White else CinemaRed,
-                            focusedContainerColor = if (isTv) Color.White else CinemaRed,
-                            ringColor = CinemaRed,
-                            modifier = Modifier
-                                .width(140.dp)
-                                .height(46.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    Icons.Filled.PlayArrow,
-                                    contentDescription = null,
-                                    tint = if (isTv) Color.Black else Color.White,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "Play",
-                                    color = if (isTv) Color.Black else Color.White,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        // Dark My List pill.
-                        FocusSurface(
-                            onClick = { media?.let { MyListStore.toggle(context, it) } },
-                            shape = RoundedCornerShape(999.dp),
-                            containerColor = Color(0xCC1A1A1A),
-                            focusedContainerColor = Color(0xFF2B2B2B),
-                            ringColor = Color.White,
-                            modifier = Modifier
-                                .width(140.dp)
-                                .height(46.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    if (inMyList) Icons.Filled.Check else Icons.Filled.Add,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "My List",
-                                    color = Color.White,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
                     if (items.size > 1) {
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items.forEachIndexed { index, _ ->
                                 val active = index == (heroIndex % items.size)
                                 Box(
@@ -501,7 +499,7 @@ private fun HeroBillboard(
                                         .size(width = if (active) 22.dp else 7.dp, height = 4.dp)
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(
-                                            if (active) CinemaRed else Color(0x66FFFFFF)
+                                            if (active) Color.White else Color(0x66FFFFFF)
                                         )
                                 )
                             }
@@ -512,8 +510,7 @@ private fun HeroBillboard(
                         text = "Home",
                         color = Color.White,
                         fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp
+                        fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -524,6 +521,110 @@ private fun HeroBillboard(
                 }
             }
         }
+        // Reference info card under the hero: poster thumb, title,
+        // rating line, bookmark and a white circle play button.
+        if (media != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF101016))
+                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(18.dp))
+                    .clickable { onPlay(media) }
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(54.dp)
+                        .height(76.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF1A1A22))
+                ) {
+                    RemoteImage(
+                        url = media.posterUrlCompact.ifBlank { media.posterUrl },
+                        label = media.displayTitle,
+                        contentScale = ContentScale.Crop,
+                        describe = false,
+                        sizeHint = ImageSizeHint.Poster,
+                        allowRgb565 = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = media.displayTitle,
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val year = media.displayDate.take(4)
+                    val rating = media.vote_average?.takeIf { it > 0 }
+                    Text(
+                        text = listOfNotNull(
+                            rating?.let { "★ %.1f".format(it) },
+                            year.ifBlank { null },
+                            if (media.isMovie) "Movie" else "Series"
+                        ).joinToString("  •  "),
+                        color = Color(0xFFB9BDC9),
+                        fontSize = 13.sp,
+                        maxLines = 1
+                    )
+                }
+                Icon(
+                    if (inMyList) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                    contentDescription = "My List",
+                    tint = if (inMyList) CinemaRed else Color.White,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clickable { MyListStore.toggle(context, media) }
+                )
+                Spacer(Modifier.width(14.dp))
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .clickable { onPlay(media) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        contentDescription = "Play",
+                        tint = Color.Black,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroTextTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Color.White else Color(0xFFB9BDC9),
+            fontSize = 17.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
+        Spacer(Modifier.height(6.dp))
+        Box(
+            Modifier
+                .width(28.dp)
+                .height(3.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (selected) Color.White else Color.Transparent)
+        )
     }
 }
 
@@ -568,7 +669,8 @@ private fun SectionHeader(
     title: String,
     liveDot: Boolean = false,
     actionLabel: String? = null,
-    onAction: (() -> Unit)? = null
+    onAction: (() -> Unit)? = null,
+    subtitle: String? = null
 ) {
     Row(
         modifier = Modifier
@@ -585,23 +687,33 @@ private fun SectionHeader(
             )
             Spacer(Modifier.width(8.dp))
         }
-        Text(
-            text = title,
-            color = Color.White,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = Color(0xFF9AA0AE),
+                    fontSize = 13.sp
+                )
+            }
+        }
         if (actionLabel != null && onAction != null) {
             Text(
-                text = actionLabel,
-                color = CinemaRed,
+                text = "All  ›",
+                color = Color.White,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xFF14141B))
+                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(999.dp))
                     .clickable(onClick = onAction)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
     }
@@ -617,7 +729,7 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
             Column(modifier = Modifier.width(118.dp).staggerIn(index)) {
                 FocusSurface(
                     onClick = { onClick(media) },
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(12.dp),
                     containerColor = Color(0xFF1A1A22),
                     focusedContainerColor = Color(0xFF23232E),
                     restingBorderColor = Color(0x2EFFFFFF),
@@ -635,19 +747,30 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
                         allowRgb565 = true,
                         modifier = Modifier.fillMaxSize()
                     )
-                    val rating = media.vote_average
-                    if (rating != null && rating > 0) {
-                        Text(
-                            text = "★ %.1f".format(rating),
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                    val year = media.displayDate.take(4).toIntOrNull() ?: 0
+                    if (year >= 2025) {
+                        Row(
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
+                                .align(Alignment.TopStart)
                                 .padding(6.dp)
-                                .background(Color(0x99000000), RoundedCornerShape(4.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+                                .background(Color(0xCC000000), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(CinemaRed)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "NEW",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -659,6 +782,17 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val rating = media.vote_average
+                if (rating != null && rating > 0) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "★ %.1f".format(rating) +
+                            media.displayDate.take(4).let { if (it.isNotBlank()) "  •  $it" else "" },
+                        color = Color(0xFF9AA0AE),
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
