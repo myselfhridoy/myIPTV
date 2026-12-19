@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -372,8 +373,8 @@ private fun HeroBillboard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF14141B))
                         .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
@@ -389,8 +390,8 @@ private fun HeroBillboard(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .background(Color(0xFF14141B))
                         .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(14.dp))
                         .clickable { onOpenSearch() }
@@ -440,7 +441,7 @@ private fun HeroBillboard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(430.dp)
+                .height(470.dp)
                 .clip(RoundedCornerShape(0.dp))
         ) {
             Crossfade(
@@ -537,7 +538,8 @@ private fun HeroBillboard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp)
+                    .offset(y = (-28).dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xFF101016))
                     .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(18.dp))
@@ -624,7 +626,7 @@ private fun HeroTextTab(label: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             text = label,
             color = if (selected) Color.White else Color(0xFFB9BDC9),
-            fontSize = 17.sp,
+            fontSize = 18.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
         Spacer(Modifier.height(6.dp))
@@ -701,7 +703,7 @@ private fun SectionHeader(
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 22.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
             )
             if (subtitle != null) {
