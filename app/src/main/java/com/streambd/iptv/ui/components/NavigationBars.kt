@@ -27,8 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -38,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streambd.iptv.ui.navigation.MainTab
+import com.streambd.iptv.ui.theme.CinemaRed
 import com.streambd.iptv.ui.theme.PlayzNavBorder
 import com.streambd.iptv.ui.theme.PlayzNavInactive
 import com.streambd.iptv.ui.theme.PlayzPrimary
@@ -45,10 +44,9 @@ import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /**
- * Exact PlayZ TV 5-Tab Floating Frosted-Glass Capsule Bottom Navigation Bar:
- *  • Floating `#172030` pill capsule (`40dp` corners, `1dp` `#26354D` border)
- *  • Active tab highlighted in circular/oval `#1F54A7E8` glow container with `#3A5BFE` icon & label
- *  • Inactive tabs in crisp `#8A9BB5` outline icons + compact `10sp` labels
+ * Plain bottom navigation (approved design, Google TV measurements):
+ * 56dp black bar, 24dp icons, 12sp labels, red selected / grey rest,
+ * hairline top divider. No floating capsule, no glass.
  */
 @Composable
 fun AppBottomBar(
@@ -56,37 +54,32 @@ fun AppBottomBar(
     onSelected: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val capsuleShape = RoundedCornerShape(40.dp)
-
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(Color.Black)
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp, top = 4.dp),
-        contentAlignment = Alignment.Center
     ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color(0xFF262626))
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(66.dp)
-                .shadow(elevation = 16.dp, shape = capsuleShape, clip = false)
-                .clip(capsuleShape)
-                .background(Color(0xF2182132))
-                .border(1.dp, PlayzNavBorder, capsuleShape)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+                .height(56.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             MainTab.entries.forEach { tab ->
                 val isSelected = tab == selected
-                val tint = if (isSelected) PlayzPrimary else PlayzNavInactive
-
-                Box(
+                val tint = if (isSelected) CinemaRed else Color(0xFF9AA0AE)
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(32.dp))
-                        .background(if (isSelected) PlayzTabActiveGlow else Color.Transparent)
                         .semantics { this.selected = isSelected }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -94,28 +87,23 @@ fun AppBottomBar(
                             role = Role.Tab,
                             onClick = { onSelected(tab) }
                         ),
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = tab.title,
-                            tint = tint,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = tab.title,
-                            color = tint,
-                            fontSize = 10.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Icon(
+                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                        contentDescription = tab.title,
+                        tint = tint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Text(
+                        text = tab.title,
+                        color = tint,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -136,7 +124,7 @@ fun AppNavigationRail(
             .fillMaxHeight()
             .background(PlayzToolbar)
             .border(width = 1.dp, color = PlayzNavBorder)
-            .padding(vertical = 18.dp, horizontal = 8.dp),
+            .padding(vertical = 20.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -182,7 +170,7 @@ fun AppNavigationRail(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
@@ -191,7 +179,7 @@ fun AppNavigationRail(
                         tint = tint,
                         modifier = Modifier.size(22.dp)
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = tab.title,
                         color = tint,

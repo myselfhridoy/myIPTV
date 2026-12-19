@@ -8,7 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,10 +39,10 @@ fun PlaylistChannelsScreen(
     mainViewModel: MainViewModel,
     navController: NavController
 ) {
-    val isLoading by viewModel.isLoading.collectAsState()
-    val allGroups by viewModel.groups.collectAsState()
-    val selectedGroup by viewModel.selectedGroup.collectAsState()
-    val channels by viewModel.displayedChannels.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val allGroups by viewModel.groups.collectAsStateWithLifecycle()
+    val selectedGroup by viewModel.selectedGroup.collectAsStateWithLifecycle()
+    val channels by viewModel.displayedChannels.collectAsStateWithLifecycle()
 
     var isGroupsModalExpanded by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }

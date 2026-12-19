@@ -595,7 +595,7 @@ private fun LargeOutputDisplay(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 6.dp),
+                .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -651,7 +651,7 @@ private fun LargeOutputDisplay(
                 .height(height)
                 .background(Color(0xFF0F131A), RoundedCornerShape(8.dp))
                 .border(1.dp, Color.DarkGray, RoundedCornerShape(8.dp))
-                .padding(10.dp)
+                .padding(12.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             SelectionContainer {
@@ -707,7 +707,7 @@ private fun CopyRow(
             .height(height)
             .background(Color(0xFF0F131A), RoundedCornerShape(8.dp))
             .border(1.dp, Color.DarkGray, RoundedCornerShape(8.dp))
-            .padding(10.dp)
+            .padding(12.dp)
             .verticalScroll(rememberScrollState())
     ) {
         SelectionContainer {

@@ -19,7 +19,6 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- WebView Sniffer (TX3 Mini) -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Storage: write only needed up to API 28; read is legacy (scoped up to 32) -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"

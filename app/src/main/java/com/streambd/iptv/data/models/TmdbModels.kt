@@ -81,7 +81,38 @@ data class TmdbMovieDetails(
     val runtime: Int? = null,
     val tagline: String? = null,
     val genres: List<TmdbGenre> = emptyList(),
-    val status: String? = null
+    val status: String? = null,
+    val release_dates: TmdbReleaseDates? = null
+) {
+    /** Age certification (e.g. PG-13, 18), US first, else any country. */
+    val certification: String?
+        get() {
+            val results = release_dates?.results.orEmpty()
+            val ordered = results.sortedByDescending { it.iso_3166_1 == "US" }
+            return ordered.firstNotNullOfOrNull { country ->
+                country.release_dates.firstOrNull { !it.certification.isNullOrBlank() }
+                    ?.certification
+            }
+        }
+}
+
+@Immutable
+@Serializable
+data class TmdbReleaseDates(
+    val results: List<TmdbReleaseDateCountry> = emptyList()
+)
+
+@Immutable
+@Serializable
+data class TmdbReleaseDateCountry(
+    val iso_3166_1: String = "",
+    val release_dates: List<TmdbReleaseDateEntry> = emptyList()
+)
+
+@Immutable
+@Serializable
+data class TmdbReleaseDateEntry(
+    val certification: String? = null
 )
 
 @Immutable
@@ -94,7 +125,29 @@ data class TmdbTvShowDetails(
     val seasons: List<TmdbSeason> = emptyList(),
     val tagline: String? = null,
     val genres: List<TmdbGenre> = emptyList(),
-    val status: String? = null
+    val status: String? = null,
+    val content_ratings: TmdbContentRatings? = null
+) {
+    /** Age rating (e.g. TV-MA, TV-PG), US first, else any country. */
+    val certification: String?
+        get() {
+            val results = content_ratings?.results.orEmpty()
+            val ordered = results.sortedByDescending { it.iso_3166_1 == "US" }
+            return ordered.firstNotNullOfOrNull { it.rating?.takeIf { r -> r.isNotBlank() } }
+        }
+}
+
+@Immutable
+@Serializable
+data class TmdbContentRatings(
+    val results: List<TmdbContentRatingEntry> = emptyList()
+)
+
+@Immutable
+@Serializable
+data class TmdbContentRatingEntry(
+    val iso_3166_1: String = "",
+    val rating: String? = null
 )
 
 @Immutable
