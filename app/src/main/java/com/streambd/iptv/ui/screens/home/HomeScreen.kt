@@ -363,69 +363,11 @@ private fun HeroBillboard(
                     fontWeight = FontWeight.Bold
                 )
             }
-        } else {
-            // Search bar with Search pill.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF14141B))
-                        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(14.dp))
-                        .clickable { onOpenSearch() }
-                        .padding(start = 14.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = Color(0xFF9AA0AE),
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = media?.displayTitle ?: "Search movies, shows, channels",
-                        color = Color(0xFFB9BDC9),
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF23232E))
-                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text("Search", color = Color.White, fontSize = 14.sp)
-                    }
-                }
-            }
-            // Text tabs with underline on the selected one.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                HeroTextTab("Trending", selected = true) { }
-                HeroTextTab("Movies", selected = false, onClick = onOpenMovies)
-                HeroTextTab("Series", selected = false, onClick = onOpenMovies)
-                HeroTextTab("Live TV", selected = false, onClick = onOpenLiveTv)
-                HeroTextTab("Sports", selected = false, onClick = onOpenEvents)
-            }
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isTv) 430.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.48f).dp.coerceIn(340.dp, 440.dp))
+                .height(if (isTv) 430.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.56f).dp.coerceIn(400.dp, 520.dp))
                 .clip(RoundedCornerShape(0.dp))
         ) {
             Crossfade(
@@ -465,6 +407,80 @@ private fun HeroBillboard(
                         )
                     )
             )
+
+            if (!isTv) {
+                // Hero runs behind the search box and text tabs.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color(0xB3000000),
+                                1f to Color.Transparent
+                            )
+                        )
+                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                // Search bar with Search pill.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF14141B))
+                            .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(14.dp))
+                            .clickable { onOpenSearch() }
+                            .padding(start = 14.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = Color(0xFF9AA0AE),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = media?.displayTitle ?: "Search movies, shows, channels",
+                            color = Color(0xFFB9BDC9),
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF23232E))
+                                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text("Search", color = Color.White, fontSize = 14.sp)
+                        }
+                    }
+                }
+                // Text tabs with underline on the selected one.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    HeroTextTab("Trending", selected = true) { }
+                    HeroTextTab("Movies", selected = false, onClick = onOpenMovies)
+                    HeroTextTab("Series", selected = false, onClick = onOpenMovies)
+                    HeroTextTab("Live TV", selected = false, onClick = onOpenLiveTv)
+                    HeroTextTab("Sports", selected = false, onClick = onOpenEvents)
+                }
+                }
+            }
 
             Column(
                 modifier = Modifier
