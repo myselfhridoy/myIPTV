@@ -373,7 +373,7 @@ private fun HeroBillboard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF14141B))
                         .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp)),
@@ -390,7 +390,7 @@ private fun HeroBillboard(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(56.dp)
+                        .height(48.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color(0xFF14141B))
                         .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(14.dp))
@@ -441,7 +441,7 @@ private fun HeroBillboard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isTv) 430.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.65f).dp.coerceIn(460.dp, 700.dp))
+                .height(if (isTv) 430.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.48f).dp.coerceIn(340.dp, 440.dp))
                 .clip(RoundedCornerShape(0.dp))
         ) {
             Crossfade(
@@ -549,8 +549,8 @@ private fun HeroBillboard(
             ) {
                 Box(
                     modifier = Modifier
-                        .width(54.dp)
-                        .height(76.dp)
+                        .width(46.dp)
+                        .height(64.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF1A1A22))
                 ) {
@@ -599,7 +599,7 @@ private fun HeroBillboard(
                 Spacer(Modifier.width(14.dp))
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(Color.White)
                         .clickable { onPlay(media) },
@@ -703,7 +703,7 @@ private fun SectionHeader(
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
             if (subtitle != null) {
@@ -738,7 +738,7 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         itemsIndexed(items, key = { _, m -> m.id }) { index, media ->
-            Column(modifier = Modifier.width(100.dp).staggerIn(index)) {
+            Column(modifier = Modifier.width(92.dp).staggerIn(index)) {
                 FocusSurface(
                     onClick = { onClick(media) },
                     shape = RoundedCornerShape(12.dp),
