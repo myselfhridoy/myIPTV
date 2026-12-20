@@ -67,10 +67,10 @@ fun AppBottomBar(
         Row(
             modifier = Modifier
                 .width((screenWidth - 32.dp).coerceIn(320.dp, 390.dp))
-                .height(68.dp)
-                .clip(RoundedCornerShape(30.dp))
+                .height(60.dp)
+                .clip(RoundedCornerShape(26.dp))
                 .background(Color(0xE61A1A1A))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(30.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
                 .padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
@@ -81,7 +81,7 @@ fun AppBottomBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(64.dp)
+                        .height(56.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(
                             if (isSelected) Color.White.copy(alpha = 0.14f)
@@ -102,7 +102,7 @@ fun AppBottomBar(
                         imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                         contentDescription = tab.title,
                         tint = tint,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
