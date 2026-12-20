@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -44,9 +45,10 @@ import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /**
- * Plain bottom navigation (approved design, Google TV measurements):
- * 56dp black bar, 24dp icons, 12sp labels, red selected / grey rest,
- * hairline top divider. No floating capsule, no glass.
+ * Floating capsule bottom navigation, JellyCine measurements
+ * (design credit: JellyCine, GPL-3.0): 68dp bar, 30dp radius,
+ * width screen-32dp coerced 320-390dp, 24dp icons, 9sp labels,
+ * selected pill radius 12dp.
  */
 @Composable
 fun AppBottomBar(
@@ -54,39 +56,45 @@ fun AppBottomBar(
     onSelected: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.Black)
             .navigationBarsPadding()
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(Color(0xFF262626))
-        )
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
+                .width((screenWidth - 32.dp).coerceIn(320.dp, 390.dp))
+                .height(68.dp)
+                .clip(RoundedCornerShape(30.dp))
+                .background(Color(0xE61A1A1A))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(30.dp))
+                .padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             MainTab.entries.forEach { tab ->
                 val isSelected = tab == selected
-                val tint = if (isSelected) CinemaRed else Color(0xFF9AA0AE)
+                val tint = if (isSelected) Color.White else Color(0xFF9E9E9E)
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
+                        .height(64.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (isSelected) Color.White.copy(alpha = 0.14f)
+                            else Color.Transparent
+                        )
                         .semantics { this.selected = isSelected }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Tab,
                             onClick = { onSelected(tab) }
-                        ),
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -96,10 +104,11 @@ fun AppBottomBar(
                         tint = tint,
                         modifier = Modifier.size(24.dp)
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = tab.title,
                         color = tint,
-                        fontSize = 12.sp,
+                        fontSize = 9.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

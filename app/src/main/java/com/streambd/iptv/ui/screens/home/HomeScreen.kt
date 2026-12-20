@@ -441,7 +441,7 @@ private fun HeroBillboard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(470.dp)
+                .height(if (isTv) 430.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.76f).dp.coerceIn(520.dp, 820.dp))
                 .clip(RoundedCornerShape(0.dp))
         ) {
             Crossfade(
@@ -703,7 +703,7 @@ private fun SectionHeader(
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 24.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
             if (subtitle != null) {
@@ -738,7 +738,7 @@ private fun PosterRail(items: List<TmdbMedia>, onClick: (TmdbMedia) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         itemsIndexed(items, key = { _, m -> m.id }) { index, media ->
-            Column(modifier = Modifier.width(118.dp).staggerIn(index)) {
+            Column(modifier = Modifier.width(112.dp).staggerIn(index)) {
                 FocusSurface(
                     onClick = { onClick(media) },
                     shape = RoundedCornerShape(12.dp),
