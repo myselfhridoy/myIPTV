@@ -364,29 +364,13 @@ private fun HeroBillboard(
                 )
             }
         } else {
-            // Reference header: logo box + search bar with Search pill.
+            // Search bar with Search pill.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF14141B))
-                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "S",
-                        color = CinemaRed,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
                 Row(
                     modifier = Modifier
                         .weight(1f)
