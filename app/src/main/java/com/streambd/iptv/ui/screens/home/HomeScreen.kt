@@ -540,17 +540,17 @@ private fun HeroBillboard(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .offset(y = (-28).dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFF101016))
-                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(18.dp))
+                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(10.dp))
                     .clickable { onPlay(media) }
-                    .padding(10.dp),
+                    .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .width(38.dp)
-                        .height(54.dp)
+                        .width(32.dp)
+                        .height(46.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF1A1A22))
                 ) {
@@ -569,7 +569,7 @@ private fun HeroBillboard(
                     Text(
                         text = media.displayTitle,
                         color = Color.White,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -584,7 +584,7 @@ private fun HeroBillboard(
                             if (media.isMovie) "Movie" else "Series"
                         ).joinToString("  •  "),
                         color = Color(0xFFB9BDC9),
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         maxLines = 1
                     )
                 }
@@ -593,13 +593,13 @@ private fun HeroBillboard(
                     contentDescription = "My List",
                     tint = if (inMyList) CinemaRed else Color.White,
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(20.dp)
                         .clickable { MyListStore.toggle(context, media) }
                 )
                 Spacer(Modifier.width(10.dp))
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .background(Color.White)
                         .clickable { onPlay(media) },
@@ -609,8 +609,30 @@ private fun HeroBillboard(
                         Icons.Filled.PlayArrow,
                         contentDescription = "Play",
                         tint = Color.Black,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(20.dp)
                     )
+                }
+
+                val nextMedia = items.getOrNull((heroIndex + 1) % items.size.coerceAtLeast(1))
+                if (nextMedia != null && items.size > 1) {
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(26.dp)
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF1A1A22))
+                    ) {
+                        RemoteImage(
+                            url = nextMedia.posterUrlCompact.ifBlank { nextMedia.posterUrl },
+                            label = nextMedia.displayTitle,
+                            contentScale = ContentScale.Crop,
+                            describe = false,
+                            sizeHint = ImageSizeHint.Poster,
+                            allowRgb565 = true,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
         }
