@@ -407,13 +407,8 @@ fun VodScreen(
                             }
                         }
 
-                        // Provider hub — circular brand tiles, below the hero slider
-                        item(key = "provider_hub") {
-                            ProviderHubSection(onProviderClick = openProvider)
-                            Spacer(Modifier.height(8.dp))
-                        }
-
-                        items(items = allMediaRows, key = { it.key }) { row ->
+                        // Let viewers discover actual titles before browsing services.
+                        itemsIndexed(items = allMediaRows, key = { _, row -> row.key }) { index, row ->
                             LazyMediaSection(
                                 title = row.title,
                                 mediaList = row.list,
@@ -423,6 +418,10 @@ fun VodScreen(
                                 onClick = handleItemClick
                             )
                             Spacer(Modifier.height(14.dp))
+                            if (index == 1) {
+                                ProviderHubSection(onProviderClick = openProvider)
+                                Spacer(Modifier.height(8.dp))
+                            }
                         }
                     }
                 }
@@ -479,13 +478,6 @@ fun VodScreen(
                         Spacer(Modifier.height(14.dp))
                     }
 
-                    // Provider hub — circular brand tiles, below the hero slider
-                    ProviderHubSection(
-                        onProviderClick = openProvider,
-                        modifier = Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp)
-                    )
-                    Spacer(Modifier.height(10.dp))
-
                     allMediaRows.forEachIndexed { index, row ->
                         TvMediaSection(
                             title = row.title,
@@ -495,6 +487,13 @@ fun VodScreen(
                             onClick = handleItemClick
                         )
                         Spacer(Modifier.height(18.dp))
+                        if (index == 1) {
+                            ProviderHubSection(
+                                onProviderClick = openProvider,
+                                modifier = Modifier.padding(horizontal = d.screenPaddingH, vertical = 4.dp)
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
                     }
                 }
             }
