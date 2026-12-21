@@ -486,7 +486,7 @@ fun VodScreen(
                     )
                     Spacer(Modifier.height(10.dp))
 
-                    visibleRows.forEachIndexed { index, row ->
+                    allMediaRows.forEachIndexed { index, row ->
                         TvMediaSection(
                             title = row.title,
                             mediaList = row.list,
