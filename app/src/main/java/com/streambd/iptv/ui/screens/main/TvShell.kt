@@ -71,7 +71,7 @@ private val RailCollapsedWidth = 76.dp
 private val RailExpandedWidth = 236.dp
 
 /**
- * PlayZ TV Midnight Navy Glass Collapsible Navigation Rail for Android TV.
+ * StreamPlay 6.0 cinematic collapsible navigation rail for Android TV.
  */
 @Composable
 fun TvShell(
@@ -197,7 +197,7 @@ fun TvShell(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.LiveTv,
-                        contentDescription = "StreamBD",
+                        contentDescription = "StreamPlay",
                         tint = Color.White,
                         modifier = Modifier.size(22.dp)
                     )
@@ -206,12 +206,19 @@ fun TvShell(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "StreamBD",
+                            text = "StreamPlay",
                             color = PlayzTextPrimary,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "CINEMATIC IPTV",
+                            color = Color(0xFFFFB4C2),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                         Text(
                             text = "v${BuildConfig.VERSION_NAME}",
