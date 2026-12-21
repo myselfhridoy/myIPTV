@@ -548,7 +548,7 @@ private fun PlayzVodHeroSlider(
     isMobilePortrait: Boolean,
     onItemClick: (TmdbMedia) -> Unit
 ) {
-    val heroHeight = if (isMobilePortrait) 216.dp else 250.dp
+    val heroHeight = if (isMobilePortrait) 226.dp else 260.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
@@ -580,8 +580,8 @@ private fun PlayzVodHeroSlider(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(heroHeight)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, PlayzCardStroke, RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(18.dp))
+                .border(1.dp, PlayzPrimary.copy(alpha = 0.42f), RoundedCornerShape(18.dp))
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -611,13 +611,29 @@ private fun PlayzVodHeroSlider(
                     .fillMaxSize()
                     .drawBehind { drawRect(bottomVignette) }
             )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(PlayzPrimary)
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "FEATURED",
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.1.sp
+                )
+            }
 
             val activeMedia = items.getOrNull(pagerState.currentPage) ?: items.first()
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(16.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -649,7 +665,7 @@ private fun PlayzVodHeroSlider(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(PlayzPrimary)
+                        .background(PlayzPrimary, CircleShape)
                         .clickable { onItemClick(activeMedia) },
                     contentAlignment = Alignment.Center
                 ) {
@@ -692,7 +708,7 @@ private fun TvHeroCard(
     onClick: () -> Unit,
     focusRequester: FocusRequester? = null
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(18.dp)
     val scrim = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
