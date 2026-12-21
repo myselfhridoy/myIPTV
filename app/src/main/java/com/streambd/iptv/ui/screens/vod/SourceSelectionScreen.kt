@@ -28,7 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,12 +77,12 @@ fun SourceSelectionScreen(
     navController: NavController
 ) {
     val context = LocalContext.current
-    val media by tmdbViewModel.selectedMedia.collectAsState()
-    val isResolving by mainViewModel.isResolvingStreams.collectAsState()
-    val streamsRaw by mainViewModel.availableStreams.collectAsState()
-    val selectedSeason by mainViewModel.selectedSeason.collectAsState()
-    val selectedEpisode by mainViewModel.selectedEpisode.collectAsState()
-    val vodSourcesRevision by mainViewModel.vodSourcesRevision.collectAsState()
+    val media by tmdbViewModel.selectedMedia.collectAsStateWithLifecycle()
+    val isResolving by mainViewModel.isResolvingStreams.collectAsStateWithLifecycle()
+    val streamsRaw by mainViewModel.availableStreams.collectAsStateWithLifecycle()
+    val selectedSeason by mainViewModel.selectedSeason.collectAsStateWithLifecycle()
+    val selectedEpisode by mainViewModel.selectedEpisode.collectAsStateWithLifecycle()
+    val vodSourcesRevision by mainViewModel.vodSourcesRevision.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
 
     var everHadMedia by remember { mutableStateOf(false) }
@@ -239,8 +239,8 @@ private fun StreamList(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = d.screenPaddingH, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+                .padding(horizontal = d.screenPaddingH, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = if (isResolving)
@@ -265,7 +265,7 @@ private fun StreamList(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 18.dp),
+                        .padding(vertical = 20.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
@@ -308,7 +308,7 @@ private fun StreamSourceCard(
         propagateMinConstraints = true
     ) { _ ->
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(

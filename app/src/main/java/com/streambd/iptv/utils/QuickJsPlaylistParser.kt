@@ -41,7 +41,7 @@ object QuickJsPlaylistParser {
     private const val TAG = "QuickJsParser"
     
     // Concurrency Limit
-    private val jsExecutionSemaphore = Semaphore(5)
+    private val jsExecutionSemaphore = Semaphore(2) // 2 x 32MB JS heap max; 5 x 64MB could OOM 1-2GB TV boxes
 
     // Security: Validate IPs to prevent SSRF
     // This DNS will be used by OkHttp for every request AND every automatic redirect
@@ -71,7 +71,9 @@ object QuickJsPlaylistParser {
         }
     }
     
-    private val memoryCookieJar = object : okhttp3.CookieJar {
+    /** In-memory cookie jar; one instance per playlist/addon namespace so
+     *  one source's session cookies are never visible to another source. */
+    private class MemoryCookieJar : okhttp3.CookieJar {
         private val store = mutableListOf<okhttp3.Cookie>()
 
         override fun saveFromResponse(url: okhttp3.HttpUrl, cookies: List<okhttp3.Cookie>) {
@@ -91,10 +93,36 @@ object QuickJsPlaylistParser {
         }
     }
 
+    // Bounded namespace -> jar map (namespace is a playlist URL, so an
+    // unbounded map would grow forever). Eldest entry is evicted past 32.
+    private val cookieJars = object : LinkedHashMap<String, MemoryCookieJar>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MemoryCookieJar>?): Boolean =
+            size > 32
+    }
+
+    private fun cookieJarFor(namespace: String): MemoryCookieJar =
+        synchronized(cookieJars) { cookieJars.getOrPut(namespace) { MemoryCookieJar() } }
+
+    /** Reads a fetch response body with a hard cap; oversized bodies throw
+     *  instead of OOM-crashing a low-RAM TV box. */
+    private fun readFetchBodyCapped(body: okhttp3.ResponseBody?): ByteArray {
+        if (body == null) return ByteArray(0)
+        val maxBytes = 16L * 1024 * 1024
+        if (body.contentLength() > maxBytes) {
+            throw IOException("Response too large (limit 16MB)")
+        }
+        val source = body.source()
+        source.request(maxBytes + 1)
+        if (source.buffer.size > maxBytes) {
+            throw IOException("Response too large (limit 16MB)")
+        }
+        return source.buffer.readByteArray()
+    }
+
     private val safeFetchClient by lazy {
         OkHttpClient.Builder()
             .dns(safeDns)
-            .cookieJar(memoryCookieJar)
+            .cookieJar(okhttp3.CookieJar.NO_COOKIES)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
@@ -110,14 +138,16 @@ object QuickJsPlaylistParser {
 
     suspend fun executeJsPlaylist(context: Context, jsCode: String, namespace: String = "live"): JsPlaylistResult = withContext(Dispatchers.IO) {
         jsExecutionSemaphore.withPermit {
-            // Overall timeout for execution (5 minutes). Because quickJs block is suspendable, this natively interrupts JS!
-            val result = withTimeoutOrNull(300000L) {
+            val cookieJar = cookieJarFor(namespace)
+            val fetchClient = safeFetchClient.newBuilder().cookieJar(cookieJar).build()
+            // Overall timeout for execution. Because quickJs block is suspendable, this natively interrupts JS!
+            val result = withTimeoutOrNull(90_000L) { // a stuck script must not hold resources for 5 minutes
                 var scriptResult: JsPlaylistResult? = null
                 
                 try {
                     quickJs {
-                        // 64MB memory limit to prevent OOM for large playlist processing
-                        memoryLimit = 64L * 1024L * 1024L
+                        // 32MB memory limit to prevent OOM for large playlist processing
+                        memoryLimit = 32L * 1024L * 1024L
                         
                         // Register simple synchronous functions
                         function("nativeLog") { args -> 
@@ -143,7 +173,7 @@ object QuickJsPlaylistParser {
                         function("nativeGetCookies") { args -> 
                             val str = args.getOrNull(0)?.toString() ?: return@function ""
                             val httpUrl = str.toHttpUrlOrNull() ?: return@function ""
-                            memoryCookieJar.loadForRequest(httpUrl).joinToString("; ") { "${it.name}=${it.value}" }
+                            cookieJar.loadForRequest(httpUrl).joinToString("; ") { "${it.name}=${it.value}" }
                         }
                         function("nativeSend") { args ->
                             val res = args.getOrNull(0) as? String
@@ -199,7 +229,7 @@ object QuickJsPlaylistParser {
                                 }
 
                                 // v2: per-request timeout override (1s..120s)
-                                val baseClient = if (omitCookies) safeFetchNoCookiesClient else safeFetchClient
+                                val baseClient = if (omitCookies) safeFetchNoCookiesClient else fetchClient
                                 val clientToUse = if (timeoutMs in 1000L..120000L) {
                                     baseClient.newBuilder()
                                         .connectTimeout(minOf(timeoutMs, 30_000L), TimeUnit.MILLISECONDS)
@@ -220,11 +250,13 @@ object QuickJsPlaylistParser {
                                         put("url", response.request.url.toString())
                                         put("headers", resHeaders)
                                         if (wantBase64) {
-                                            val bytes = response.body?.bytes() ?: ByteArray(0)
+                                            val bytes = readFetchBodyCapped(response.body)
                                             put("base64", Base64.encodeToString(bytes, Base64.NO_WRAP))
                                             put("body", "")
                                         } else {
-                                            put("body", response.body?.string() ?: "")
+                                            val charset = response.body?.contentType()
+                                                ?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+                                            put("body", String(readFetchBodyCapped(response.body), charset))
                                         }
                                     }
                                     resultObj.toString()
@@ -280,14 +312,14 @@ object QuickJsPlaylistParser {
                         function("__sbGetCookies") { args ->
                             val str = args.getOrNull(0)?.toString() ?: return@function ""
                             val httpUrl = str.toHttpUrlOrNull() ?: return@function ""
-                            memoryCookieJar.loadForRequest(httpUrl).joinToString("; ") { "${it.name}=${it.value}" }
+                            cookieJar.loadForRequest(httpUrl).joinToString("; ") { "${it.name}=${it.value}" }
                         }
                         function("__sbSetCookies") { args ->
                             val u = args.getOrNull(0)?.toString() ?: return@function false
                             val c = args.getOrNull(1)?.toString() ?: return@function false
                             val httpUrl = u.toHttpUrlOrNull() ?: return@function false
                             val cookie = AddonV2Runtime.parseSingleCookie(c, httpUrl) ?: return@function false
-                            memoryCookieJar.saveFromResponse(httpUrl, listOf(cookie))
+                            cookieJar.saveFromResponse(httpUrl, listOf(cookie))
                             true
                         }
                         function("__sbBtoa") { args ->

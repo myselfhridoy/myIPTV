@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
@@ -47,9 +48,14 @@ fun SplashScreen(onTimeout: () -> Unit) {
     }
 
     val alpha = remember { Animatable(0f) }
+    val scale = remember { Animatable(1.06f) }
 
     LaunchedEffect(Unit) {
-        alpha.animateTo(1f, animationSpec = tween(320, easing = FastOutSlowInEasing))
+        alpha.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
+    }
+    LaunchedEffect(Unit) {
+        // Netflix-style settle: artwork eases from a slight zoom to rest.
+        scale.animateTo(1f, animationSpec = tween(1400, easing = FastOutSlowInEasing))
     }
 
     LaunchedEffect(Unit) {
@@ -60,14 +66,18 @@ fun SplashScreen(onTimeout: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF1D1D1D))
+            .background(Color(0xFF050507))
     ) {
         Image(
             painter = painterResource(id = splashImage),
             contentDescription = "StreamBD Logo",
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(alpha.value),
+                .alpha(alpha.value)
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                },
             contentScale = ContentScale.Crop
         )
 

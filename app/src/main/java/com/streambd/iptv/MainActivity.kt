@@ -8,7 +8,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import coil.Coil
 import coil.ImageLoader
 import coil.disk.DiskCache
@@ -38,6 +44,16 @@ class MainActivity : ComponentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
     private val tmdbViewModel: TmdbViewModel by viewModels()
+    private val playlistChannelsViewModel: PlaylistChannelsViewModel by viewModels()
+
+    // Created through the ViewModelStore (not remember {}) so onCleared()
+    // runs and viewModelScope is cancelled with the Activity. A remember {}
+    // instance leaks its coroutines and loses state on recreation.
+    private val playlistViewModel: PlaylistViewModel by viewModels {
+        viewModelFactory {
+            initializer { PlaylistViewModel(applicationContext) }
+        }
+    }
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -46,6 +62,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Status bar stays visible on every screen; only the player
+        // hides system bars (see PlayerWindowEffect), restoring on exit.
+        // Explicitly show it here: merely removing the old hide call
+        // left the bar hidden/black-on-black on device, because the
+        // immersive transient-bars behaviour and light-bar appearance
+        // persisted. Force default behaviour + white icons on dark.
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            show(WindowInsetsCompat.Type.systemBars())
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
 
         // INSTALL CONSCRYPT FIRST — before any network client is created.
         try {
@@ -184,13 +213,18 @@ class MainActivity : ComponentActivity() {
 
             StreamBDPlayerTheme {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    // Content starts below the status bar on every screen.
+                    // Edge-to-edge is enforced on Android 15+, so without
+                    // this the UI draws behind the status bar. In the
+                    // player the bars are hidden, the inset is 0, and
+                    // playback stays full-screen. Child headers that also
+                    // call statusBarsPadding() get the consumed inset (0),
+                    // so there is no double padding.
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val playlistViewModel = remember { PlaylistViewModel(applicationContext) }
-                    val playlistChannelsViewModel =
-                        remember { PlaylistChannelsViewModel(application) }
-
                     AppNavigation(
                         mainViewModel = mainViewModel,
                         tmdbViewModel = tmdbViewModel,

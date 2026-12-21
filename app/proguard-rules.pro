@@ -150,3 +150,12 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# ── Strip verbose/debug/info logging from release builds ──
+# Stream URLs and headers can carry tokens; they must not reach logcat
+# in production. Warnings and errors are kept for diagnostics.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}

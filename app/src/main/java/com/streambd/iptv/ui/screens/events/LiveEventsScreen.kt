@@ -39,7 +39,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,8 +99,8 @@ fun LiveEventsScreen(
     navController: NavController,
     @Suppress("UNUSED_PARAMETER") onMenuClick: (() -> Unit)? = null
 ) {
-    val events by eventsViewModel.events.collectAsState()
-    val isLoading by eventsViewModel.isLoading.collectAsState()
+    val events by eventsViewModel.events.collectAsStateWithLifecycle()
+    val isLoading by eventsViewModel.isLoading.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
 
     val device = LocalDeviceProfile.current
@@ -217,7 +217,7 @@ fun LiveEventsScreen(
                     .fillMaxWidth()
                     .background(PlayzToolbar)
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -279,7 +279,7 @@ fun LiveEventsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(PlayzToolbar)
-                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
                 ) {
                     AppSearchField(
                         query = searchQuery,
@@ -339,7 +339,7 @@ fun LiveEventsScreen(
                         focusScale = 1f
                     ) { focused ->
                         Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -348,7 +348,7 @@ fun LiveEventsScreen(
                                 tint = if (focused) Color.White else iconTint,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = label,
                                 color = if (focused) Color.White else PlayzTextPrimary,
@@ -361,7 +361,7 @@ fun LiveEventsScreen(
                 }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
             // 4. Match Cards Feed
             when {
@@ -383,8 +383,8 @@ fun LiveEventsScreen(
                             top = 4.dp,
                             bottom = d.bottomBarClearance
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         gridItemsIndexed(
                             items = filteredEvents,
@@ -460,14 +460,14 @@ fun LiveEventsScreen(
                         color = PlayzTextPrimary,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp)
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)
                     )
 
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 440.dp)
-                            .padding(bottom = 14.dp)
+                            .padding(bottom = 16.dp)
                     ) {
                         itemsIndexed(
                             items = streams,
@@ -492,7 +492,7 @@ fun LiveEventsScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 24.dp, vertical = 15.dp),
+                                        .padding(horizontal = 24.dp, vertical = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -519,7 +519,7 @@ private fun PlayzEventsSkeleton(paddingH: Dp) {
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = paddingH, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         repeat(5) {
             ShimmerBox(

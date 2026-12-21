@@ -345,7 +345,7 @@ fun PlayerGlassActionPill(
     ) { focused ->
         val fg = if (focused || highlighted) Color(0xFF111318) else PlayerOnDark
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -355,7 +355,7 @@ fun PlayerGlassActionPill(
                 tint = fg,
                 modifier = Modifier.size(16.dp)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = label,
                 color = fg,
@@ -420,9 +420,9 @@ fun PlayerGestureHud(
             .width(58.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(PlayerToolbarSurface)
-            .padding(vertical = 14.dp),
+            .padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Icon(
             imageVector = icon,
@@ -470,7 +470,7 @@ fun PlayerSeekFeedbackPill(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
             .background(PlayerToolbarSurface)
-            .padding(horizontal = 22.dp, vertical = 14.dp)
+            .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         Icon(
             imageVector = if (isForward) Icons.Default.FastForward else Icons.Default.FastRewind,
@@ -602,7 +602,7 @@ fun FullscreenChannelDrawer(
                     .fillMaxSize()
                     .focusGroup(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 itemsIndexed(
                     items = entries,
@@ -635,7 +635,7 @@ fun FullscreenChannelDrawer(
                         }
 
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -652,11 +652,11 @@ fun FullscreenChannelDrawer(
                                     contentScale = ContentScale.Fit,
                                     describe = false,
                                     sizeHint = ImageSizeHint.Icon,
-                                    fallbackColor = Color(0xFF121A27),
+                                    fallbackColor = Color(0xFF14141B),
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = entry.title,
@@ -716,7 +716,7 @@ fun PlaybackErrorPanel(
                 .widthIn(max = 320.dp)
                 .clip(cardShape)
                 .background(PlayerToolbarSurface)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -726,7 +726,7 @@ fun PlaybackErrorPanel(
                     tint = scheme.error,
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = title,
                     color = PlayerOnDark,
@@ -743,7 +743,7 @@ fun PlaybackErrorPanel(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(
                     text = "Retry",
@@ -802,7 +802,7 @@ fun PlaybackErrorPanel(
             )
         }
         if (!cause.isNullOrBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = "Cause: $cause",
                 color = PlayerOnDarkSecondary,
@@ -811,7 +811,7 @@ fun PlaybackErrorPanel(
                 maxLines = 3
             )
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AppButton(
                 text = "Retry Stream",
@@ -846,7 +846,7 @@ fun ChannelInfoCard(
                 .size(54.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(Color(0xFF282C38))
-                .padding(6.dp),
+                .padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
             RemoteImage(
@@ -858,7 +858,7 @@ fun ChannelInfoCard(
                 modifier = Modifier.fillMaxSize()
             )
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(16.dp))
         Column {
             Text(
                 text = name,
@@ -888,7 +888,7 @@ fun ChannelNumberBadge(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(PlayerToolbarSurface)
-            .padding(horizontal = 22.dp, vertical = 10.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1061,7 +1061,7 @@ fun PlayerSeekBar(
                     }
                     .clip(RoundedCornerShape(8.dp))
                     .background(PlayerToolbarSurface)
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = formatPlayerTime(previewMs),
@@ -1124,7 +1124,7 @@ fun PlayerTimeline(
         } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -1142,7 +1142,7 @@ fun PlayerTimeline(
             }
         }
 
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
 
         if (hasDuration) {
             PlayerSeekBar(
@@ -1177,7 +1177,7 @@ fun PlayerTimeline(
             )
         }
 
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
 
         if (hasDuration) {
             Text(
@@ -1297,7 +1297,7 @@ fun PlayerLoadingIndicator(
                 }
             }
             if (onRetry != null || onVerify != null) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (onRetry != null) {
                         AppButton(

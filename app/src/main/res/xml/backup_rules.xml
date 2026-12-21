@@ -1,4 +1,6 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SharedPreferences can hold addon storage and playlist credentials;
+     keep them out of cloud backup entirely. -->
 <full-backup-content>
-    <include domain="sharedpref" path="."/>
+    <exclude domain="sharedpref" path="." />
 </full-backup-content>
