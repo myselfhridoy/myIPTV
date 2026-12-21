@@ -103,7 +103,9 @@ class TmdbViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _selectedSeasonDetails.value = null
+                if (_selectedMedia.value?.id == tvId && _selectedMedia.value?.isMovie == false) {
+                    _selectedSeasonDetails.value = null
+                }
             }
         }
     }
@@ -126,7 +128,9 @@ class TmdbViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _recommendations.value = emptyList()
+                if (_selectedMedia.value?.id == mediaId && _selectedMedia.value?.isMovie == isMovie) {
+                    _recommendations.value = emptyList()
+                }
             }
         }
     }
@@ -148,7 +152,9 @@ class TmdbViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _selectedCredits.value = null
+                if (_selectedMedia.value?.id == mediaId && _selectedMedia.value?.isMovie == isMovie) {
+                    _selectedCredits.value = null
+                }
             }
         }
     }
