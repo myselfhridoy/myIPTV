@@ -633,20 +633,32 @@ private fun PlayzVodHeroSlider(
                     .fillMaxSize()
                     .drawBehind { drawRect(bottomVignette) }
             )
-            Box(
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(12.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(PlayzPrimary)
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "FEATURED",
-                    color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.1.sp
+                if (onMenuClick != null) {
+                    Icon(
+                        imageVector = Icons.Filled.Menu,
+                        contentDescription = "Open menu",
+                        tint = Color.White,
+                        modifier = Modifier.size(25.dp).clickable(onClick = onMenuClick)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("STREAMPLAY", color = PlayzPrimary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.2.sp)
+                    Text("Discover", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                }
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = "Search movies",
+                    tint = Color.White,
+                    modifier = Modifier.size(25.dp).clickable(onClick = onSearch)
                 )
             }
 
@@ -662,9 +674,9 @@ private fun PlayzVodHeroSlider(
                     Text(
                         text = activeMedia.displayTitle,
                         color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     val meta = listOfNotNull(
@@ -685,18 +697,17 @@ private fun PlayzVodHeroSlider(
                 Spacer(Modifier.width(10.dp))
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(PlayzPrimary, CircleShape)
-                        .clickable { onItemClick(activeMedia) },
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(PlayzPrimary)
+                        .clickable { onItemClick(activeMedia) }
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Play",
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Explore", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
                 }
             }
         }
