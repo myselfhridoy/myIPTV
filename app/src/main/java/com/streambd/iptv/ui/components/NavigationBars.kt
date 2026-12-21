@@ -45,10 +45,10 @@ import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzToolbar
 
 /**
- * Exact PlayZ TV 5-Tab Floating Frosted-Glass Capsule Bottom Navigation Bar:
- *  • Floating `#172030` pill capsule (`40dp` corners, `1dp` `#26354D` border)
- *  • Active tab highlighted in circular/oval `#1F54A7E8` glow container with `#3A5BFE` icon & label
- *  • Inactive tabs in crisp `#8A9BB5` outline icons + compact `10sp` labels
+ * StreamPlay 6.0 cinematic floating navigation:
+ *  • Deep charcoal capsule with a subtle neutral border
+ *  • Selected destination uses a restrained StreamPlay-red highlight
+ *  • Large touch targets and clear labels remain accessible on phones
  */
 @Composable
 fun AppBottomBar(
@@ -71,7 +71,7 @@ fun AppBottomBar(
                 .height(66.dp)
                 .shadow(elevation = 16.dp, shape = capsuleShape, clip = false)
                 .clip(capsuleShape)
-                .background(Color(0xF2182132))
+                .background(PlayzToolbar.copy(alpha = 0.97f))
                 .border(1.dp, PlayzNavBorder, capsuleShape)
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -96,10 +96,12 @@ fun AppBottomBar(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
+                    Box(modifier = Modifier.fillMaxHeight()) {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
                         Icon(
                             imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = tab.title,
@@ -115,6 +117,18 @@ fun AppBottomBar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        }
+                        if (isSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 3.dp)
+                                    .width(18.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(PlayzPrimary)
+                            )
+                        }
                     }
                 }
             }
@@ -122,7 +136,7 @@ fun AppBottomBar(
     }
 }
 
-/** PlayZ TV Midnight Navy Navigation Rail for tablets & wide landscape. */
+/** StreamPlay cinematic navigation rail for tablets & wide landscape. */
 @Composable
 fun AppNavigationRail(
     selected: MainTab,
