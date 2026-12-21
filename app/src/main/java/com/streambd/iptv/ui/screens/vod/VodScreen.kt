@@ -116,10 +116,8 @@ private fun TmdbMedia.ratingText(): String? =
     vote_average?.takeIf { it > 0 }?.let { String.format(Locale.US, "%.1f", it) }
 
 /**
- * PlayZ TV Midnight Navy Cinema / VOD Screen:
- *  • Flat `#1E2638` PlayZ Toolbar + Midnight Glass gradient canvas (`PlayzAppGlassBrush`)
- *  • Featured Backdrop Carousel Card with `#3A5BFE` indicator pills & Royal Blue Play CTA
- *  • PlayZ Outlined Genre Pills (`CustomChipStyle`) + Bordered Poster Shelves (`#3A5BFE` View All)
+ * StreamPlay 6.0 Movies & Series discovery screen.
+ * Retains TMDB data, search, provider hub, category filters and detail navigation.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -390,7 +388,17 @@ fun VodScreen(
 
             !isTV -> {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    VodHomeToolbar(isTv = false, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
+                    Column {
+                        VodHomeToolbar(isTv = false, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
+                        Text(
+                            text = "MOVIES  •  SERIES  •  ENTERTAINMENT",
+                            modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 8.dp),
+                            color = Color(0xFFFFB4C2),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.3.sp
+                        )
+                    }
                     if (isHomeLoading && allMediaRows.isNotEmpty()) {
                         LinearProgressIndicator(color = PlayzPrimary, modifier = Modifier.fillMaxWidth().height(3.dp))
                     }
@@ -467,7 +475,17 @@ fun VodScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = 36.dp)
                 ) {
-                    VodHomeToolbar(isTv = true, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
+                    Column {
+                        VodHomeToolbar(isTv = true, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
+                        Text(
+                            text = "MOVIES  •  SERIES  •  ENTERTAINMENT",
+                            modifier = Modifier.padding(start = 20.dp, top = 2.dp, bottom = 8.dp),
+                            color = Color(0xFFFFB4C2),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp
+                        )
+                    }
                     if (isHomeLoading && allMediaRows.isNotEmpty()) {
                         LinearProgressIndicator(color = PlayzPrimary, modifier = Modifier.fillMaxWidth().height(3.dp))
                     }
