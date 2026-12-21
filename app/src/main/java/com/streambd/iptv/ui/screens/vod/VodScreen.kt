@@ -377,7 +377,7 @@ fun VodScreen(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 10.dp, bottom = d.bottomBarClearance)
+                        contentPadding = PaddingValues(top = 0.dp, bottom = d.bottomBarClearance)
                     ) {
                         if (heroItems.isEmpty()) {
                             item(key = "vod_compact_toolbar") {
