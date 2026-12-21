@@ -674,60 +674,70 @@ private fun PlayzCategoryCard(
     FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
         containerColor = PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
         restingBorderColor = PlayzCardStroke,
         ringColor = PlayzPrimary,
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(if (hasLogo) PlayzWhite else badgeBg)
-                    .border(1.dp, PlayzCardStroke, CircleShape),
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(badgeBg.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (hasLogo) {
                     RemoteImage(
-                        url = category.logo,
-                        label = category.name,
-                        contentScale = ContentScale.Crop,
-                        describe = false,
-                        sizeHint = ImageSizeHint.Logo,
-                        fallbackColor = Color(0xFF121A27),
-                        modifier = Modifier.fillMaxSize()
+                        imageUrl = category.logo.orEmpty(),
+                        contentDescription = category.name,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(7.dp),
+                        contentScale = ContentScale.Fit,
+                        sizeHint = ImageSizeHint.LOGO
                     )
                 } else {
-                    Text(
-                        text = category.name.trim().take(2).uppercase(),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                    Icon(
+                        imageVector = Icons.Filled.Tv,
+                        contentDescription = null,
+                        tint = badgeBg,
+                        modifier = Modifier.size(27.dp)
                     )
                 }
             }
-
-            Spacer(Modifier.height(10.dp))
-
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = category.name,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "WATCH CHANNELS",
+                    color = PlayzTextSecondary,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             Text(
-                text = category.name,
-                color = PlayzTextPrimary,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Normal,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
+                text = "›",
+                color = PlayzPrimary,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.Light
             )
         }
     }
