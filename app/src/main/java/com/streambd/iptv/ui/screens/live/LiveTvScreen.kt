@@ -81,14 +81,8 @@ import com.streambd.iptv.ui.theme.PlayzWhite
 import com.streambd.iptv.ui.viewmodels.MainViewModel
 
 /**
- * Exact PlayZ TV Categories & Channels Flow (Screenshots 5, 6, 7, 8, 9, 10, 11):
- *  • Root state (`selectedCategoryName == null`):
- *      - Top bar: `Categories` + Refresh + Search
- *      - **3-Column PlayZ Category Grid** (Screenshot 5: `#121A27` bordered cards with large circular logo + centered title)
- *  • Category opened (`selectedCategoryName != null` — keeps floating capsule bottom bar visible just like Screenshots 7–10!):
- *      - Top bar: `← CategoryName` + Refresh + Search
- *      - Exact PlayZ **`☰ Choose` + horizontal pill group chips** (solid `#3A5BFE` active pill + Screenshot 11 searchable Choose dialog!)
- *      - **4-Column PlayZ Channel Grid** (Screenshots 7–10: compact bordered cards with circular white logo + name)
+ * StreamPlay 6.0 Live TV categories and channels.
+ * Preserves channel loading, search, group filters, playback and remote focus behaviour.
  */
 @Composable
 fun LiveTvScreen(
@@ -294,15 +288,26 @@ fun LiveTvScreen(
                     Spacer(Modifier.width(4.dp))
                 }
 
-                Text(
-                    text = selectedCategoryName ?: "Categories",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "STREAMPLAY",
+                        color = PlayzPrimary,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.6.sp
+                    )
+                    Text(
+                        text = selectedCategoryName ?: "Live TV",
+                        color = Color.White,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 FocusSurface(
                     onClick = retryActive,
