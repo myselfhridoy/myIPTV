@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +49,8 @@ import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.AppTopBar
 import com.streambd.iptv.ui.components.EmptyState
 import com.streambd.iptv.ui.components.FocusSurface
+import com.streambd.iptv.ui.components.ImageSizeHint
+import com.streambd.iptv.ui.components.RemoteImage
 import com.streambd.iptv.ui.components.M3TonalIconButton
 import com.streambd.iptv.ui.components.M3TonalLabel
 import com.streambd.iptv.ui.components.ShimmerBox
@@ -147,6 +150,59 @@ fun SourceSelectionScreen(
                 )
             }
         )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(scheme.surfaceContainerLow)
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RemoteImage(
+                url = m.backdropUrlCompact.ifEmpty { m.posterUrlCompact.ifEmpty { m.posterUrl } },
+                label = m.displayTitle,
+                contentScale = ContentScale.Crop,
+                describe = false,
+                sizeHint = ImageSizeHint.Poster,
+                modifier = Modifier
+                    .size(width = 76.dp, height = 104.dp)
+                    .clip(RoundedCornerShape(14.dp))
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (m.isMovie) "MOVIE • READY TO WATCH" else "SERIES • SELECT SOURCE",
+                    color = PlayzPrimary,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = m.displayTitle,
+                    color = scheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!m.isMovie && selectedSeason != null && selectedEpisode != null) {
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = "Season $selectedSeason  ·  Episode $selectedEpisode",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = "Choose a source to start playback",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
 
         when {
             isResolving && streams.isEmpty() -> SourcesSkeleton()
