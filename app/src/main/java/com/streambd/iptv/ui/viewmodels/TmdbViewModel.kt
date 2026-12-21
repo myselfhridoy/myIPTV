@@ -88,11 +88,13 @@ class TmdbViewModel : ViewModel() {
 
     fun fetchSeasonDetails(tvId: Int, seasonNumber: Int) {
         seasonDetailsJob?.cancel()
+        _selectedSeasonDetails.value = null
         seasonDetailsJob = viewModelScope.launch {
             try {
-                _selectedSeasonDetails.value = tmdbApiService.getTvSeasonDetails(
-                    tvId, seasonNumber, apiKey
-                )
+                val details = tmdbApiService.getTvSeasonDetails(tvId, seasonNumber, apiKey)
+                if (_selectedMedia.value?.id == tvId && _selectedMedia.value?.isMovie == false) {
+                    _selectedSeasonDetails.value = details
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -103,6 +105,7 @@ class TmdbViewModel : ViewModel() {
 
     fun fetchRecommendations(mediaId: Int, isMovie: Boolean) {
         recommendationsJob?.cancel()
+        _recommendations.value = emptyList()
         recommendationsJob = viewModelScope.launch {
             try {
                 val response = if (isMovie) {
@@ -110,9 +113,11 @@ class TmdbViewModel : ViewModel() {
                 } else {
                     tmdbApiService.getTvRecommendations(mediaId, apiKey)
                 }
-                _recommendations.value = response.results
-                    .filter { it.poster_path != null && it.adult != true }
-                    .map { it.copy(media_type = if (isMovie) "movie" else "tv") }
+                if (_selectedMedia.value?.id == mediaId && _selectedMedia.value?.isMovie == isMovie) {
+                    _recommendations.value = response.results
+                        .filter { it.poster_path != null && it.adult != true }
+                        .map { it.copy(media_type = if (isMovie) "movie" else "tv") }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -389,15 +394,23 @@ class TmdbViewModel : ViewModel() {
     }
 
     fun selectMedia(media: TmdbMedia) {
+        seasonDetailsJob?.cancel()
+        recommendationsJob?.cancel()
         _selectedMedia.value = media
         _selectedTvDetails.value = null
         _selectedMovieDetails.value = null
+        _selectedSeasonDetails.value = null
+        _recommendations.value = emptyList()
     }
 
     fun clearSelectedMedia() {
+        seasonDetailsJob?.cancel()
+        recommendationsJob?.cancel()
         _selectedMedia.value = null
         _selectedTvDetails.value = null
         _selectedMovieDetails.value = null
+        _selectedSeasonDetails.value = null
+        _recommendations.value = emptyList()
     }
 
     fun fetchTvDetails(tvId: Int) {
