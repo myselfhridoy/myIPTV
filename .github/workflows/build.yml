@@ -2,21 +2,13 @@ name: Android Build
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/streamplay-premium-ui" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
   contents: write
-  # NOTE: do NOT add a "workflows" key here - it is NOT a valid GITHUB_TOKEN
-  # scope, and GitHub rejects the entire workflow file at parse time
-  # ("Unexpected value 'workflows'"), disabling every run.
-  # GITHUB_TOKEN can never push .github/workflows/* changes (structural
-  # limit) - workflow files must be updated by a human (web editor or local
-  # git push), and patch zips must never contain workflow files.
-  # contents: write is what lets the bot commit patch zips and publish the
-  # GitHub Releases that carry the APKs.
 
 jobs:
   build:
@@ -29,30 +21,22 @@ jobs:
     - name: Apply uploaded patch zip(s)
       if: github.ref == 'refs/heads/main'
       run: |
-        # Accepts the legacy "streambd_redesign_files.zip" OR a generic
-        # "patch.zip" at the repo root (Add file -> Upload files -> commit).
-        # Commit message is derived from the zip name(s) + UTC timestamp
-        # instead of a hardcoded one, so history tells what each patch did.
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         applied=""
         for zip in streambd_redesign_files.zip patch.zip; do
           if [ -f "$zip" ]; then
-            echo "Applying $zip ..."
             unzip -o "$zip"
             rm -f "$zip"
             applied="$applied ${zip%.zip}"
           fi
         done
         if [ -z "$applied" ]; then
-          echo "No patch zip found in repo root - nothing to apply."
+          echo "No patch zip found - nothing to apply."
           exit 0
         fi
         git add -A
-        if git diff --cached --quiet; then
-          echo "Patch zip(s) contained no code changes - skipping commit."
-          exit 0
-        fi
+        if git diff --cached --quiet; then exit 0; fi
         git commit -m "Apply patch zip:${applied} - $(date -u '+%Y-%m-%d %H:%M') UTC"
         git push origin HEAD:main
 
@@ -62,10 +46,9 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Set up Gradle (dependency + build caching)
+    - name: Set up Gradle
       uses: gradle/actions/setup-gradle@v4
       with:
-        # main may update the cache; PRs/branches only read it (fork safety)
         cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
     - name: Grant execute permission for gradlew
@@ -74,12 +57,10 @@ jobs:
     - name: Build Debug APK
       run: ./gradlew assembleDebug
 
-    - name: Build Release APK (unsigned - signed in the next step)
+    - name: Build Release APK (unsigned)
       id: build_release
       continue-on-error: true
       run: |
-        # -x lintVitalRelease: skip the fatal-lint pass in CI to save
-        # ~30-90s; lint is not a gate anywhere else in this workflow anyway.
         ./gradlew assembleRelease -x lintVitalRelease
         if [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
           echo "built=true" >> "$GITHUB_OUTPUT"
@@ -110,9 +91,7 @@ jobs:
             echo 'app/build/outputs/apk/debug/app-debug.apk'
           fi
           signed='${{ steps.sign_app.outputs.signedReleaseFile }}'
-          if [ -n "$signed" ] && [ -f "$signed" ]; then
-            echo "$signed"
-          fi
+          if [ -n "$signed" ] && [ -f "$signed" ]; then echo "$signed"; fi
           echo 'EOF'
         } >> "$GITHUB_OUTPUT"
 
@@ -132,15 +111,15 @@ jobs:
         retention-days: 30
 
     - name: Publish GitHub Release with direct APK links
-      if: steps.apk_list.outputs.files != '' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch')
+      if: steps.apk_list.outputs.files != '' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
       uses: softprops/action-gh-release@v2
       with:
         tag_name: build-${{ github.run_number }}
         name: Build #${{ github.run_number }}
         body: |
           Auto-built from `${{ github.sha }}`.
-          - **app-debug.apk** - debug build (always included)
-          - **app-release-signed.apk** - signed release build (when keystore secrets are configured)
+          - **app-debug.apk** - debug build
+          - **app-release-signed.apk** - signed release build (if keystore secrets exist)
         files: ${{ steps.apk_list.outputs.files }}
         make_latest: true
         fail_on_unmatched_files: false
