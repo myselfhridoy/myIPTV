@@ -359,28 +359,27 @@ fun TmdbDetailsScreen(
                     )
                 }
             }
-        }
-
-        if (!m.isMovie && selectedSeasonObj != null) {
-            val episodeItems = seasonDetails?.takeIf { it.season_number == selectedSeasonObj.season_number }?.episodes.orEmpty()
-            Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp)) {
-                Text("Season " + selectedSeasonObj.season_number + " · Episodes", color = scheme.onBackground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 8.dp))
-                if (episodeItems.isEmpty()) {
-                    Text("Episode information is not available right now.", color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp))
-                } else {
-                    LazyRow(contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(episodeItems, key = { it.id }) { ep ->
-                            FocusSurface(onClick = { localEpisode = ep.episode_number; mainViewModel.setVodSelection(m.id, selectedSeasonObj.season_number, ep.episode_number) }, shape = RoundedCornerShape(14.dp), containerColor = scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.03f else 1f, modifier = Modifier.width(if (isTv) 280.dp else 238.dp)) {
-                                Column {
-                                    Box(Modifier.fillMaxWidth().height(if (isTv) 132.dp else 112.dp).background(scheme.surfaceContainerHighest)) {
-                                        if (ep.stillUrl.isNotBlank()) RemoteImage(url = ep.stillUrl, label = ep.name ?: "Episode", contentScale = ContentScale.Crop, describe = false, sizeHint = ImageSizeHint.Backdrop, modifier = Modifier.fillMaxSize())
-                                        Text("E" + ep.episode_number, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xCC000000)).padding(5.dp))
-                                    }
-                                    Column(Modifier.padding(12.dp)) {
-                                        Text(ep.name?.takeIf { it.isNotBlank() } ?: ("Episode " + ep.episode_number), color = scheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        val meta = listOfNotNull(ep.runtime?.takeIf { it > 0 }?.let { it.toString() + " min" }, ep.air_date?.takeIf { it.length >= 4 }?.take(4)).joinToString(" · ")
-                                        if (meta.isNotBlank()) Text(meta, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                                        if (!ep.overview.isNullOrBlank()) Text(ep.overview, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+            if (!m.isMovie && selectedSeasonObj != null) {
+                val episodeItems = seasonDetails?.takeIf { it.season_number == selectedSeasonObj.season_number }?.episodes.orEmpty()
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp)) {
+                    Text("Season " + selectedSeasonObj.season_number + " · Episodes", color = scheme.onBackground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 8.dp))
+                    if (episodeItems.isEmpty()) {
+                        Text("Episode information is not available right now.", color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp))
+                    } else {
+                        LazyRow(contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(episodeItems, key = { it.id }) { ep ->
+                                FocusSurface(onClick = { localEpisode = ep.episode_number; mainViewModel.setVodSelection(m.id, selectedSeasonObj.season_number, ep.episode_number) }, shape = RoundedCornerShape(14.dp), containerColor = scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.03f else 1f, modifier = Modifier.width(if (isTv) 280.dp else 238.dp)) {
+                                    Column {
+                                        Box(Modifier.fillMaxWidth().height(if (isTv) 132.dp else 112.dp).background(scheme.surfaceContainerHighest)) {
+                                            if (ep.stillUrl.isNotBlank()) RemoteImage(url = ep.stillUrl, label = ep.name ?: "Episode", contentScale = ContentScale.Crop, describe = false, sizeHint = ImageSizeHint.Backdrop, modifier = Modifier.fillMaxSize())
+                                            Text("E" + ep.episode_number, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xCC000000)).padding(5.dp))
+                                        }
+                                        Column(Modifier.padding(12.dp)) {
+                                            Text(ep.name?.takeIf { it.isNotBlank() } ?: ("Episode " + ep.episode_number), color = scheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            val meta = listOfNotNull(ep.runtime?.takeIf { it > 0 }?.let { it.toString() + " min" }, ep.air_date?.takeIf { it.length >= 4 }?.take(4)).joinToString(" · ")
+                                            if (meta.isNotBlank()) Text(meta, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                            if (!ep.overview.isNullOrBlank()) Text(ep.overview, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+                                        }
                                     }
                                 }
                             }
@@ -388,22 +387,24 @@ fun TmdbDetailsScreen(
                     }
                 }
             }
-        }
-        if (recommendations.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-                Text("More Like This", color = scheme.onBackground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(recommendations.filterNot { it.id == m.id }, key = { it.media_type + "_" + it.id }) { item ->
-                        FocusSurface(onClick = { tmdbViewModel.selectMedia(item); navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true } }, shape = RoundedCornerShape(12.dp), containerColor = scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.04f else 1f, modifier = Modifier.width(if (isTv) 148.dp else 116.dp)) {
-                            Column {
-                                Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(scheme.surfaceContainerHighest)) { RemoteImage(url = item.posterUrlCompact.ifEmpty { item.posterUrl }, label = item.displayTitle, contentScale = ContentScale.Crop, describe = false, sizeHint = ImageSizeHint.Poster, modifier = Modifier.fillMaxSize()) }
-                                Text(item.displayTitle, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(9.dp))
+            if (recommendations.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                    Text("More Like This", color = scheme.onBackground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(recommendations.filterNot { it.id == m.id }, key = { it.media_type + "_" + it.id }) { item ->
+                            FocusSurface(onClick = { tmdbViewModel.selectMedia(item); navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true } }, shape = RoundedCornerShape(12.dp), containerColor = scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.04f else 1f, modifier = Modifier.width(if (isTv) 148.dp else 116.dp)) {
+                                Column {
+                                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(scheme.surfaceContainerHighest)) { RemoteImage(url = item.posterUrlCompact.ifEmpty { item.posterUrl }, label = item.displayTitle, contentScale = ContentScale.Crop, describe = false, sizeHint = ImageSizeHint.Poster, modifier = Modifier.fillMaxSize()) }
+                                    Text(item.displayTitle, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(9.dp))
+                                }
                             }
                         }
                     }
                 }
             }
+    
         }
+
         // High-contrast dark tonal back pill over backdrop art
         M3TonalIconButton(
             icon = Icons.AutoMirrored.Filled.ArrowBack,
