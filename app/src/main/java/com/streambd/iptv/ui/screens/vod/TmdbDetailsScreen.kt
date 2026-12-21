@@ -170,7 +170,8 @@ fun TmdbDetailsScreen(
     }
 
     val bg = scheme.background
-    val backdropAspect = 16f / 10f
+    // Portrait details use a tall, cinematic artwork stage; landscape keeps a wide backdrop.
+    val backdropAspect = if (isPortrait) 0.82f else 16f / 10f
 
     val onPlay: () -> Unit = {
         if (!m.isMovie && effectiveSeason != null) {
@@ -275,12 +276,13 @@ fun TmdbDetailsScreen(
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(backdropAspect * 1.18f)
+                        .aspectRatio(backdropAspect * 0.78f)
                 )
                 DetailsInfo(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 20.dp)
+                        .offset(y = (-8).dp),
                     media = m,
                     genres = genres,
                     tagline = tagline,
@@ -511,7 +513,7 @@ private fun DetailsInfo(
                 )
             }
             Text(
-                text = "STREAMPLAY ORIGINAL DISCOVERY",
+                text = if (media.isMovie) "MOVIE DETAILS" else "SERIES DETAILS",
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
