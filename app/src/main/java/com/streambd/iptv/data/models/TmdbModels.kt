@@ -130,3 +130,32 @@ data class TmdbEpisode(
     val stillUrl: String
         get() = still_path?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty()
 }
+
+
+@Immutable
+@Serializable
+data class TmdbCredits(
+    val cast: List<TmdbCastMember> = emptyList(),
+    val crew: List<TmdbCrewMember> = emptyList()
+)
+
+@Immutable
+@Serializable
+data class TmdbCastMember(
+    val id: Int,
+    val name: String,
+    val character: String? = null,
+    val profile_path: String? = null
+) {
+    val profileUrl: String
+        get() = profile_path?.let { "https://image.tmdb.org/t/p/w185$it" }.orEmpty()
+}
+
+@Immutable
+@Serializable
+data class TmdbCrewMember(
+    val id: Int,
+    val name: String,
+    val job: String? = null,
+    val department: String? = null
+)
