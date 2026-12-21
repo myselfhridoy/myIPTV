@@ -68,6 +68,7 @@ import com.streambd.iptv.ui.components.PosterCard
 import com.streambd.iptv.ui.components.SectionHeader
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
