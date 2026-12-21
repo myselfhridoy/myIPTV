@@ -69,10 +69,8 @@ import com.streambd.iptv.ui.theme.PlayzToolbar
 import kotlinx.coroutines.launch
 
 /**
- * Exact PlayZ TV Mobile & Tablet Shell (`activity_main.xml`):
- *  • Midnight glass vertical gradient canvas (`bg_app_glass.xml`)
- *  • Phones float PlayZ TV's `#1E2638` pill bottom nav over the `bottom_blur_back` fade scrim
- *  • Tablets & landscape phones render PlayZ TV's left Navigation Rail
+ * StreamPlay 6.0 adaptive shell for phones and tablets.
+ * Keeps the existing navigation, drawer and device-adaptive content routing.
  */
 @Composable
 fun MobileShell(
@@ -180,7 +178,7 @@ private fun MobileDrawerSheet(
     var lastTapMs by remember { mutableLongStateOf(0L) }
 
     val cardGrad = remember {
-        Brush.linearGradient(listOf(Color(0xFF2D1D64), Color(0xFF1E4D9B)))
+        Brush.linearGradient(listOf(Color(0xFF3A101D), Color(0xFF171B25)))
     }
 
     ModalDrawerSheet(
@@ -197,7 +195,7 @@ private fun MobileDrawerSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 14.dp)
         ) {
-            // PlayZ TV Gradient Brand Card (`bg_gradient_card.xml`)
+            // StreamPlay cinematic brand card
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -241,11 +239,18 @@ private fun MobileDrawerSheet(
                             withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
                                 append("Stream")
                             }
-                            withStyle(SpanStyle(color = Color(0xFF8AB4FF), fontWeight = FontWeight.ExtraBold)) {
-                                append("BD")
+                            withStyle(SpanStyle(color = Color(0xFFFF315E), fontWeight = FontWeight.ExtraBold)) {
+                                append("Play")
                             }
                         },
                         fontSize = 20.sp
+                    )
+                    Text(
+                        text = "CINEMATIC IPTV",
+                        color = Color(0xFFFFB4C2),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp
                     )
                     Text(
                         text = "v${BuildConfig.VERSION_NAME}",
