@@ -532,96 +532,105 @@ private fun HeroBillboard(
                 }
             }
         }
-        // Reference info card under the hero: poster thumb, title,
-        // rating line, bookmark and a white circle play button.
+        // Info card under the hero, visibly smaller than the last build
+        // (54dp tall, 8dp corners, not full width). The next hero's cover
+        // peeks in from the right edge beside the card, outside it, and
+        // tapping the peek advances the hero to that title.
         if (media != null) {
+            val nextMedia = items.getOrNull((heroIndex + 1) % items.size.coerceAtLeast(1))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .offset(y = (-28).dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF101016))
-                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(10.dp))
-                    .clickable { onPlay(media) }
-                    .padding(8.dp),
+                    .padding(start = 16.dp)
+                    .offset(y = (-24).dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .width(32.dp)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF1A1A22))
+                        .weight(1f)
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF101016))
+                        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(8.dp))
+                        .clickable { onPlay(media) }
+                        .padding(horizontal = 7.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RemoteImage(
-                        url = media.posterUrlCompact.ifBlank { media.posterUrl },
-                        label = media.displayTitle,
-                        contentScale = ContentScale.Crop,
-                        describe = false,
-                        sizeHint = ImageSizeHint.Poster,
-                        allowRgb565 = true,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = media.displayTitle,
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    val year = media.displayDate.take(4)
-                    val rating = media.vote_average?.takeIf { it > 0 }
-                    Text(
-                        text = listOfNotNull(
-                            rating?.let { "★ %.1f".format(it) },
-                            year.ifBlank { null },
-                            if (media.isMovie) "Movie" else "Series"
-                        ).joinToString("  •  "),
-                        color = Color(0xFFB9BDC9),
-                        fontSize = 11.sp,
-                        maxLines = 1
-                    )
-                }
-                Icon(
-                    if (inMyList) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                    contentDescription = "My List",
-                    tint = if (inMyList) CinemaRed else Color.White,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clickable { MyListStore.toggle(context, media) }
-                )
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .clickable { onPlay(media) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Filled.PlayArrow,
-                        contentDescription = "Play",
-                        tint = Color.Black,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                val nextMedia = items.getOrNull((heroIndex + 1) % items.size.coerceAtLeast(1))
-                if (nextMedia != null && items.size > 1) {
-                    Spacer(Modifier.width(10.dp))
                     Box(
                         modifier = Modifier
-                            .width(26.dp)
-                            .height(38.dp)
+                            .width(27.dp)
+                            .height(40.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color(0xFF1A1A22))
+                    ) {
+                        RemoteImage(
+                            url = media.posterUrlCompact.ifBlank { media.posterUrl },
+                            label = media.displayTitle,
+                            contentScale = ContentScale.Crop,
+                            describe = false,
+                            sizeHint = ImageSizeHint.Poster,
+                            allowRgb565 = true,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Spacer(Modifier.width(9.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = media.displayTitle,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        val year = media.displayDate.take(4)
+                        val rating = media.vote_average?.takeIf { it > 0 }
+                        Text(
+                            text = listOfNotNull(
+                                rating?.let { "★ %.1f".format(it) },
+                                year.ifBlank { null },
+                                if (media.isMovie) "Movie" else "Series"
+                            ).joinToString("  •  "),
+                            color = Color(0xFFB9BDC9),
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                    }
+                    Icon(
+                        if (inMyList) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = "My List",
+                        tint = if (inMyList) CinemaRed else Color.White,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable { MyListStore.toggle(context, media) }
+                    )
+                    Spacer(Modifier.width(9.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .clickable { onPlay(media) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = "Play",
+                            tint = Color.Black,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                if (!isTv && nextMedia != null && items.size > 1) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(34.dp)
+                            .height(54.dp)
+                            .clip(RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp))
+                            .background(Color(0xFF1A1A22))
+                            .clickable { heroIndex = (heroIndex + 1) % items.size }
                     ) {
                         RemoteImage(
                             url = nextMedia.posterUrlCompact.ifBlank { nextMedia.posterUrl },
@@ -633,6 +642,8 @@ private fun HeroBillboard(
                             modifier = Modifier.fillMaxSize()
                         )
                     }
+                } else {
+                    Spacer(Modifier.width(16.dp))
                 }
             }
         }
