@@ -182,7 +182,7 @@ private fun ProviderTile(
 
             // Exclusive / Soon pill overlapping the top of the badge
             val pillText = if (provider.comingSoon) "Soon" else "Exclusive"
-            val pillBg = if (provider.comingSoon) Color(0xFF9AA4B2) else Color(0xFF3BE0F2)
+            val pillBg = if (provider.comingSoon) Color(0xFF687386) else PlayzPrimary
             Box(
                 modifier = Modifier
                     .offset(y = (-9).dp)
@@ -192,7 +192,7 @@ private fun ProviderTile(
             ) {
                 Text(
                     text = pillText,
-                    color = Color(0xFF0B1220),
+                    color = Color.White,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.SemiBold
                 )
