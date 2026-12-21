@@ -150,6 +150,37 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            item(key = "settings_intro") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF171D29))
+                        .padding(horizontal = 16.dp, vertical = 15.dp)
+                ) {
+                    Text(
+                        text = "YOUR STREAMPLAY",
+                        color = PlayzPrimary,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.5.sp
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = "Make the experience yours.",
+                        color = PlayzTextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "Manage playback, playlists and app preferences.",
+                        color = PlayzTextSecondary,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
             item(key = "hdr_general") {
                 SettingsSectionHeader("GENERAL")
             }
