@@ -495,30 +495,19 @@ private fun DetailsInfo(
     val showSelectors = !media.isMovie && validSeasons.isNotEmpty()
 
     Column(modifier = modifier) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 10.dp)
+        Box(
+            modifier = Modifier
+                .padding(bottom = 10.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color(0xFFE50914))
+                .padding(horizontal = 9.dp, vertical = 5.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFFE50914))
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = if (media.isMovie) "MOVIE" else "SERIES",
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
             Text(
-                text = if (media.isMovie) "MOVIE DETAILS" else "SERIES DETAILS",
-                color = scheme.onSurfaceVariant,
+                text = if (media.isMovie) "FILM" else "SERIES",
+                color = Color.White,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.1.sp
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.8.sp
             )
         }
         Text(
@@ -636,7 +625,7 @@ private fun DetailsInfo(
                     .padding(18.dp)
             ) {
                 Text(
-                    text = "Overview",
+                    text = if (media.isMovie) "About this movie" else "About this series",
                     color = scheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
