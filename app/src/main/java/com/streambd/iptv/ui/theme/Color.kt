@@ -6,48 +6,40 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /* =========================================================================
- * STREAMBD — EXACT PLAYZ TV MIDNIGHT GLASS DESIGN SYSTEM
- *
- * Extracted token-for-token from PlayZ TV (playztv.apk):
- *  • App Glass Gradient (bg_app_glass): #1A1F2F → #131A2A → #0E1524
- *  • Toolbar & Floating Nav Pill:       #1E2638 (border #1E3650)
- *  • Card / Event Background:           #121A27 (border #33FFFFFF)
- *  • Primary Royal Electric Blue:       #3A5BFE (app_color / primary_color)
- *  • Active Tab / Chip Halo:            #1F54A7E8 (tab_active_color)
- *  • Dialog Surface (bg_surface):       #17212B
- *  • Nav Inactive / Secondary Text:     #8A9BB5 / #94A3B8
- *  • Badge & Live Red:                  #F44336 / #FF4444
+ * STREAMPLAY 6.0 — CINEMATIC RED DESIGN SYSTEM
+ * Netflix-inspired red accent with a deep cinematic neutral foundation.
+ * Existing token names are retained to preserve compatibility.
  * ========================================================================= */
 
-val PlayzPrimary             = Color(0xFF3A5BFE)
-val PlayzPrimaryBright       = Color(0xFF5A7BFF)
-val PlayzBgTop               = Color(0xFF1A1F2F)
-val PlayzBgCenter            = Color(0xFF131A2A)
-val PlayzBgBottom            = Color(0xFF0E1524)
-val PlayzToolbar             = Color(0xFF1E2638)
-val PlayzNavBorder           = Color(0xFF1E3650)
-val PlayzCardBg              = Color(0xFF121A27)
-val PlayzSurface             = Color(0xFF17212B)
-val PlayzPlayerBg            = Color(0xFF141118)
+val PlayzPrimary             = Color(0xFFE50945)
+val PlayzPrimaryBright       = Color(0xFFFF315E)
+val PlayzBgTop               = Color(0xFF151922)
+val PlayzBgCenter            = Color(0xFF11141B)
+val PlayzBgBottom            = Color(0xFF0B0D12)
+val PlayzToolbar             = Color(0xFF151922)
+val PlayzNavBorder           = Color(0xFF303746)
+val PlayzCardBg              = Color(0xFF151922)
+val PlayzSurface             = Color(0xFF202633)
+val PlayzPlayerBg            = Color(0xFF08090D)
 val PlayzCardStroke          = Color(0x33FFFFFF)
-val PlayzTabActiveGlow       = Color(0x1F54A7E8)
-val PlayzNavInactive         = Color(0xFF8A9BB5)
-val PlayzTextPrimary         = Color(0xFFF8FAFC)
-val PlayzTextSecondary       = Color(0xFF94A3B8)
-val PlayzTextMuted           = Color(0xFF64748B)
-val PlayzLiveRed             = Color(0xFFF44336)
-val PlayzBadgeRed            = Color(0xFFF44336)
+val PlayzTabActiveGlow       = Color(0x33E50945)
+val PlayzNavInactive         = Color(0xFFA6ADBB)
+val PlayzTextPrimary         = Color(0xFFFFFFFF)
+val PlayzTextSecondary       = Color(0xFFA6ADBB)
+val PlayzTextMuted           = Color(0xFF697386)
+val PlayzLiveRed             = Color(0xFFE50945)
+val PlayzBadgeRed            = Color(0xFFE50945)
 val PlayzWhite               = Color(0xFFFFFFFF)
 val PlayzAmber               = Color(0xFFECD540)
-val PlayzBottomFadeMid       = Color(0x661C2533)
-val PlayzBottomFadeEnd       = Color(0xFF1C2533)
+val PlayzBottomFadeMid       = Color(0x9911141B)
+val PlayzBottomFadeEnd       = Color(0xFF0B0D12)
 
-/** Exact `bg_app_glass.xml` vertical linear gradient (#1A1F2F → #131A2A → #0E1524). */
+/** Cinematic vertical background gradient. */
 val PlayzAppGlassBrush: Brush = Brush.verticalGradient(
     colors = listOf(PlayzBgTop, PlayzBgCenter, PlayzBgBottom)
 )
 
-/** Exact `bottom_blur_back.xml` bottom scrim behind the floating pill nav. */
+/** Bottom scrim behind floating navigation. */
 val PlayzBottomScrimBrush: Brush = Brush.verticalGradient(
     colorStops = arrayOf(
         0.0f to Color.Transparent,
@@ -59,57 +51,49 @@ val PlayzBottomScrimBrush: Brush = Brush.verticalGradient(
 val ExpressiveDarkColorScheme = darkColorScheme(
     primary                  = PlayzPrimary,
     onPrimary                = Color(0xFFFFFFFF),
-    primaryContainer         = Color(0xFF1B2B65),
-    onPrimaryContainer       = Color(0xFFDCE4FF),
-
+    primaryContainer         = Color(0xFF4A1022),
+    onPrimaryContainer       = Color(0xFFFFD9E1),
     secondary                = PlayzNavInactive,
-    onSecondary              = Color(0xFF0E1524),
+    onSecondary              = Color(0xFF0B0D12),
     secondaryContainer       = PlayzToolbar,
     onSecondaryContainer     = PlayzTextPrimary,
-
     tertiary                 = PlayzAmber,
     onTertiary               = Color(0xFF1E1A00),
     tertiaryContainer        = Color(0xFF332D0C),
     onTertiaryContainer      = Color(0xFFFFF2A6),
-
     error                    = PlayzLiveRed,
     onError                  = Color(0xFFFFFFFF),
     errorContainer           = Color(0xFF4A1418),
     onErrorContainer         = Color(0xFFFFDAD9),
-
     background               = PlayzBgBottom,
     onBackground             = PlayzTextPrimary,
-
     surface                  = PlayzBgCenter,
     onSurface                = PlayzTextPrimary,
     surfaceVariant           = PlayzToolbar,
     onSurfaceVariant         = PlayzTextSecondary,
-
     surfaceContainerLowest   = PlayzBgBottom,
     surfaceContainerLow      = PlayzCardBg,
     surfaceContainer         = PlayzSurface,
     surfaceContainerHigh     = PlayzToolbar,
-    surfaceContainerHighest  = Color(0xFF263147),
-
-    outline                  = Color(0xFF3A4966),
+    surfaceContainerHighest  = Color(0xFF293140),
+    outline                  = Color(0xFF3A4352),
     outlineVariant           = PlayzCardStroke,
-
     inverseSurface           = PlayzTextPrimary,
     inverseOnSurface         = PlayzBgBottom,
     inversePrimary           = PlayzPrimaryBright,
     scrim                    = Color(0xFF000000)
 )
 
-/* Kept for symbol compatibility; Theme.kt uses PlayZ TV Midnight Dark. */
+/* Kept for symbol compatibility; the app uses the dark theme. */
 val ExpressiveLightColorScheme = lightColorScheme(
     primary                  = PlayzPrimary,
     onPrimary                = Color(0xFFFFFFFF),
-    primaryContainer         = Color(0xFFDCE4FF),
-    onPrimaryContainer       = Color(0xFF0F1F5C),
-    secondary                = Color(0xFF4E5B74),
+    primaryContainer         = Color(0xFFFFD9E1),
+    onPrimaryContainer       = Color(0xFF410012),
+    secondary                = Color(0xFF596170),
     onSecondary              = Color(0xFFFFFFFF),
-    secondaryContainer       = Color(0xFFE7ECF5),
-    onSecondaryContainer     = Color(0xFF121A27),
+    secondaryContainer       = Color(0xFFE5E8EF),
+    onSecondaryContainer     = Color(0xFF171B23),
     tertiary                 = Color(0xFFB38B00),
     onTertiary               = Color(0xFFFFFFFF),
     tertiaryContainer        = Color(0xFFFFF2C4),
@@ -118,37 +102,35 @@ val ExpressiveLightColorScheme = lightColorScheme(
     onError                  = Color(0xFFFFFFFF),
     errorContainer           = Color(0xFFFFDAD9),
     onErrorContainer         = Color(0xFF4A1418),
-    background               = Color(0xFFF5F7FB),
-    onBackground             = Color(0xFF0E1524),
+    background               = Color(0xFFF7F7F9),
+    onBackground             = Color(0xFF171B23),
     surface                  = Color(0xFFFFFFFF),
-    onSurface                = Color(0xFF0E1524),
-    surfaceVariant           = Color(0xFFE6ECF5),
-    onSurfaceVariant         = Color(0xFF56637A),
+    onSurface                = Color(0xFF171B23),
+    surfaceVariant           = Color(0xFFE8EAF0),
+    onSurfaceVariant         = Color(0xFF596170),
     surfaceContainerLowest   = Color(0xFFFFFFFF),
-    surfaceContainerLow      = Color(0xFFF8FAFC),
-    surfaceContainer         = Color(0xFFF1F4F9),
-    surfaceContainerHigh     = Color(0xFFE9EEF7),
-    surfaceContainerHighest  = Color(0xFFDFE6F2),
-    outline                  = Color(0xFF8A9BB5),
-    outlineVariant           = Color(0xFFD4DCEB),
+    surfaceContainerLow      = Color(0xFFF7F7F9),
+    surfaceContainer         = Color(0xFFF0F1F5),
+    surfaceContainerHigh     = Color(0xFFE8EAF0),
+    surfaceContainerHighest  = Color(0xFFDFE2E9),
+    outline                  = Color(0xFF858B98),
+    outlineVariant           = Color(0xFFD4D7DE),
     inverseSurface           = PlayzToolbar,
     inverseOnSurface         = PlayzTextPrimary,
     inversePrimary           = PlayzPrimaryBright,
     scrim                    = Color(0xFF000000)
 )
 
-/* =========================================================================
- * OVER-VIDEO PLAYER CONTROLS (Matches PlayZ TV player_controller.xml #6E000000)
- * ========================================================================= */
-val PlayerToolbarSurface     = Color(0xCC121A27)
-val PlayerButtonSurface      = Color(0xB81E2638)
+/* Over-video player controls. */
+val PlayerToolbarSurface     = Color(0xCC151922)
+val PlayerButtonSurface      = Color(0xB8202633)
 val PlayerButtonFocused      = Color(0xFFFFFFFF)
 val PlayerOnDark             = Color(0xFFFFFFFF)
 val PlayerOnDarkSecondary    = Color(0xFFCBD5E1)
 val PlayerScrimTop           = Color(0xA6000000)
 val PlayerScrimBottom        = Color(0xCC000000)
 
-/* Semantic highlights */
+/* Semantic highlights. */
 val SemanticLive             = PlayzLiveRed
 val SemanticRating           = PlayzAmber
 val SemanticSuccess          = Color(0xFF22C55E)
