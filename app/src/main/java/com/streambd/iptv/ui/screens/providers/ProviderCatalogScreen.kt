@@ -68,6 +68,7 @@ import com.streambd.iptv.ui.components.PosterCard
 import com.streambd.iptv.ui.components.SectionHeader
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.PlayzAppGlassBrush
+import com.streambd.iptv.ui.theme.PlayzCardBg
 import com.streambd.iptv.ui.theme.PlayzCardStroke
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
@@ -151,74 +152,66 @@ private fun ProviderTile(
     }
 
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(82.dp)
+            .width(124.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(PlayzCardBg)
+            .border(1.dp, PlayzCardStroke, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
+            .padding(10.dp),
+        horizontalAlignment = Alignment.Start
     ) {
-        Box(contentAlignment = Alignment.TopCenter) {
-            // Circular badge: bundled logo (circle-cropped) or gradient fallback
-            Box(
-                modifier = Modifier
-                    .size(width = 76.dp, height = 66.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(provider.gradStart), Color(provider.gradEnd))
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (logo != null) {
-                    Image(
-                        bitmap = logo.asImageBitmap(),
-                        contentDescription = provider.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(66.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(provider.gradStart), Color(provider.gradEnd))
                     )
-                } else {
-                    Text(
-                        text = provider.badgeText,
-                        color = Color.White,
-                        fontSize = badgeFontSize(provider.badgeText),
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 7.dp)
-                    )
-                }
-            }
-
-            // Exclusive / Soon pill overlapping the top of the badge
-            val pillText = if (provider.comingSoon) "Soon" else "Exclusive"
-            val pillBg = if (provider.comingSoon) Color(0xFF687386) else PlayzPrimary
-            Box(
-                modifier = Modifier
-                    .offset(y = (-9).dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(pillBg)
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
-            ) {
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (logo != null) {
+                Image(
+                    bitmap = logo.asImageBitmap(),
+                    contentDescription = provider.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp)
+                )
+            } else {
                 Text(
-                    text = pillText,
+                    text = provider.badgeText,
                     color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = badgeFontSize(provider.badgeText),
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 7.dp)
                 )
             }
         }
-
-        Spacer(Modifier.height(7.dp))
-
+        Spacer(Modifier.height(9.dp))
         Text(
             text = provider.name,
-            color = PlayzTextSecondary,
-            fontSize = 11.sp,
+            color = PlayzTextPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(86.dp)
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = if (provider.comingSoon) "COMING SOON" else "EXPLORE CATALOG",
+            color = if (provider.comingSoon) PlayzTextSecondary else PlayzPrimary,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.7.sp,
+            maxLines = 1
         )
     }
 }
