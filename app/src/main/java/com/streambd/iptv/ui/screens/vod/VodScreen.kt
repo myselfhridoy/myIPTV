@@ -396,6 +396,11 @@ fun VodScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 10.dp, bottom = d.bottomBarClearance)
                     ) {
+                        if (heroItems.isEmpty() || selectedFilter != "All") {
+                            item(key = "vod_compact_toolbar") {
+                                VodHomeToolbar(isTv = false, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
+                            }
+                        }
                         if (homeLoadError && allMediaRows.isNotEmpty()) {
                             item(key = "home_partial_error") {
                                 InlineRetryNotice("Some rows could not be loaded.", onRetry = { viewModel.refreshHome() })
