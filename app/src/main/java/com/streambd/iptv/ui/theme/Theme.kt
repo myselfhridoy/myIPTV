@@ -20,7 +20,7 @@ import com.streambd.iptv.ui.adaptive.FormFactor
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.adaptive.rememberDeviceProfile
 
-/** Always true in PlayZ TV Midnight Glass dark mode. */
+/** Always true in StreamPlay cinematic dark mode. */
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -30,10 +30,10 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /**
- * StreamBD — PlayZ TV Midnight Navy Glass Theme:
- *  • Midnight Glass gradient (#1A1F2F → #131A2A → #0E1524) + Royal Electric Blue (#3A5BFE)
- *  • Floating capsule bottom bar (#1E2638) + bordered cards (#121A27 / #33FFFFFF)
- *  • Unified Jost typography via both MaterialTheme.typography and LocalTextStyle
+ * StreamPlay 6.0 — Cinematic Red Theme:
+ *  • Cinematic charcoal gradient + signature StreamPlay red (#E50945)
+ *  • Dark floating navigation + subtle bordered cards
+ *  • Unified typography via both MaterialTheme.typography and LocalTextStyle
  */
 @Composable
 fun StreamBDPlayerTheme(content: @Composable () -> Unit) {
