@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.streambd.iptv.data.models.TmdbGenre
+import com.streambd.iptv.data.models.TmdbCastMember
 import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.data.models.TmdbSeason
 import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
@@ -92,6 +93,7 @@ fun TmdbDetailsScreen(
     val movieDetails by tmdbViewModel.selectedMovieDetails.collectAsState()
     val seasonDetails by tmdbViewModel.selectedSeasonDetails.collectAsState()
     val recommendations by tmdbViewModel.recommendations.collectAsState()
+    val credits by tmdbViewModel.selectedCredits.collectAsState()
 
     val device = LocalDeviceProfile.current
     val isTv = device.isTv
@@ -123,7 +125,10 @@ fun TmdbDetailsScreen(
 
     val m = media ?: return
 
-    LaunchedEffect(m.id, m.isMovie) { tmdbViewModel.fetchRecommendations(m.id, m.isMovie) }
+    LaunchedEffect(m.id, m.isMovie) {
+        tmdbViewModel.fetchRecommendations(m.id, m.isMovie)
+        tmdbViewModel.fetchCredits(m.id, m.isMovie)
+    }
 
     var playHasFocus by remember(mediaId) { mutableStateOf(false) }
     LaunchedEffect(mediaId, m, isTv) {
@@ -384,6 +389,27 @@ fun TmdbDetailsScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            val castItems = credits?.cast.orEmpty().filter { it.name.isNotBlank() }.take(12)
+            if (castItems.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp)) {
+                    Text(
+                        text = "Cast",
+                        color = scheme.onBackground,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp)
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(castItems, key = { it.id }) { person ->
+                            CastMemberCard(person = person, isTv = isTv)
                         }
                     }
                 }
@@ -698,6 +724,53 @@ private fun DetailsInfo(
         }
 
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+
+@Composable
+private fun CastMemberCard(person: TmdbCastMember, isTv: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.width(if (isTv) 112.dp else 92.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(3f / 4f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(scheme.surfaceContainerHigh)
+        ) {
+            if (person.profileUrl.isNotBlank()) {
+                RemoteImage(
+                    url = person.profileUrl,
+                    label = person.name,
+                    contentScale = ContentScale.Crop,
+                    describe = false,
+                    sizeHint = ImageSizeHint.Poster,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = person.name,
+            color = scheme.onSurface,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (!person.character.isNullOrBlank()) {
+            Text(
+                text = person.character,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
