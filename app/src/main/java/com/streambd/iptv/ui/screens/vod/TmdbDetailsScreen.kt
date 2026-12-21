@@ -295,7 +295,7 @@ fun TmdbDetailsScreen(
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(if (isCompact) 1.18f else 1.38f)
+                        .height(if (isCompact) 168.dp else 205.dp)
                 )
                 DetailsInfo(
                     modifier = Modifier
@@ -367,6 +367,26 @@ fun TmdbDetailsScreen(
                     )
                 }
             }
+            val castItems = credits?.cast.orEmpty().filter { it.name.isNotBlank() }.take(12)
+            if (castItems.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp)) {
+                    Text(
+                        text = "Cast",
+                        color = scheme.onBackground,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp)
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(castItems, key = { it.id }) { person ->
+                            CastMemberCard(person = person, isTv = isTv)
+                        }
+                    }
+                }
+            }
             if (!m.isMovie && selectedSeasonObj != null) {
                 val episodeItems = seasonDetails?.takeIf { it.season_number == selectedSeasonObj.season_number }?.episodes.orEmpty()
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp)) {
@@ -397,26 +417,6 @@ fun TmdbDetailsScreen(
                 }
             }
 
-            val castItems = credits?.cast.orEmpty().filter { it.name.isNotBlank() }.take(12)
-            if (castItems.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp)) {
-                    Text(
-                        text = "Cast",
-                        color = scheme.onBackground,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp)
-                    )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(castItems, key = { it.id }) { person ->
-                            CastMemberCard(person = person, isTv = isTv)
-                        }
-                    }
-                }
-            }
             if (recommendations.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                     Text("More Like This", color = scheme.onBackground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp))
