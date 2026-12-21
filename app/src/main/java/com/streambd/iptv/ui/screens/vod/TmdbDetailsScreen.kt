@@ -199,7 +199,7 @@ fun TmdbDetailsScreen(
         } else {
             m.backdropUrl
         }
-        raw.ifEmpty { m.posterUrlCompact.ifEmpty { m.posterUrl } }
+        raw
     }
 
     Box(
@@ -314,7 +314,7 @@ fun TmdbDetailsScreen(
                     onOpenEpisode = { expandedEpisode = true }
                 )
             } else {
-                Spacer(modifier = Modifier.statusBarsPadding().height(if (isTv) 78.dp else 68.dp))
+                Spacer(modifier = Modifier.statusBarsPadding().height(if (isTv) 48.dp else 36.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -368,11 +368,12 @@ fun TmdbDetailsScreen(
                     } else {
                         LazyRow(contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(episodeItems, key = { it.id }) { ep ->
-                                FocusSurface(onClick = { localEpisode = ep.episode_number; mainViewModel.setVodSelection(m.id, selectedSeasonObj.season_number, ep.episode_number) }, shape = RoundedCornerShape(14.dp), containerColor = scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.03f else 1f, modifier = Modifier.width(if (isTv) 280.dp else 238.dp)) {
+                                val isSelectedEpisode = ep.episode_number == effectiveEpisode
+                            FocusSurface(onClick = { localEpisode = ep.episode_number; mainViewModel.setVodSelection(m.id, selectedSeasonObj.season_number, ep.episode_number) }, shape = RoundedCornerShape(14.dp), containerColor = if (isSelectedEpisode) scheme.secondaryContainer else scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.03f else 1f, modifier = Modifier.width(if (isTv) 280.dp else 238.dp)) {
                                     Column {
                                         Box(Modifier.fillMaxWidth().height(if (isTv) 132.dp else 112.dp).background(scheme.surfaceContainerHighest)) {
                                             if (ep.stillUrl.isNotBlank()) RemoteImage(url = ep.stillUrl, label = ep.name ?: "Episode", contentScale = ContentScale.Crop, describe = false, sizeHint = ImageSizeHint.Backdrop, modifier = Modifier.fillMaxSize())
-                                            Text("E" + ep.episode_number, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xCC000000)).padding(5.dp))
+                                            Text(if (isSelectedEpisode) "NOW SELECTED · E${ep.episode_number}" else "E${ep.episode_number}", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xCC000000)).padding(horizontal = 7.dp, vertical = 5.dp))
                                         }
                                         Column(Modifier.padding(12.dp)) {
                                             Text(ep.name?.takeIf { it.isNotBlank() } ?: ("Episode " + ep.episode_number), color = scheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
