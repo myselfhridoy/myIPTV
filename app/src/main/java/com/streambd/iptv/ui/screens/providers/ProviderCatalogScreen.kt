@@ -96,17 +96,26 @@ fun ProviderHubSection(
     val context = LocalContext.current
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = "Unlimited Entertainment",
-            color = PlayzTextPrimary,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp)
-        )
+        Column(modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 12.dp)) {
+            Text(
+                text = "STREAMING SERVICES",
+                color = PlayzPrimary,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.6.sp
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "Watch on your favourite apps",
+                color = PlayzTextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
 
         LazyRow(
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(13.dp)
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             lazyItems(ProviderCatalogManager.PROVIDERS, key = { it.id }) { provider ->
                 ProviderTile(
@@ -144,15 +153,15 @@ private fun ProviderTile(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(88.dp)
+            .width(82.dp)
             .clickable(onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.TopCenter) {
             // Circular badge: bundled logo (circle-cropped) or gradient fallback
             Box(
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
+                    .size(width = 76.dp, height = 66.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.linearGradient(
                             listOf(Color(provider.gradStart), Color(provider.gradEnd))
