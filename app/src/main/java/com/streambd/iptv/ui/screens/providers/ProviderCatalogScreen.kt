@@ -204,15 +204,17 @@ private fun ProviderTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = if (provider.comingSoon) "COMING SOON" else "EXPLORE CATALOG",
-            color = if (provider.comingSoon) PlayzTextSecondary else PlayzPrimary,
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.7.sp,
-            maxLines = 1
-        )
+        if (provider.comingSoon) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "COMING SOON",
+                color = PlayzTextSecondary,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.7.sp,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -300,57 +302,6 @@ fun ProviderCatalogScreen(
                 }
             }
         )
-
-        if (activeRow == null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(p.gradStart).copy(alpha = 0.34f), Color(p.gradEnd).copy(alpha = 0.16f))
-                        )
-                    )
-                    .border(1.dp, PlayzCardStroke, RoundedCornerShape(22.dp))
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "EXPLORE COLLECTION",
-                        color = PlayzPrimary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.4.sp
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        text = p.name,
-                        color = PlayzTextPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "${rows.size} curated collections  ·  Movies & Series",
-                        color = PlayzTextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(PlayzPrimary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("▶", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
 
         when {
             activeRow != null -> ProviderSeeAllGrid(
