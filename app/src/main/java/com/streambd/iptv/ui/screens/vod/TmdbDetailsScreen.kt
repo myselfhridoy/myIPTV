@@ -491,6 +491,32 @@ private fun DetailsInfo(
     val showSelectors = !media.isMovie && validSeasons.isNotEmpty()
 
     Column(modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(bottom = 10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFFE50914))
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = if (media.isMovie) "MOVIE" else "SERIES",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+            Text(
+                text = "STREAMPLAY ORIGINAL DISCOVERY",
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp
+            )
+        }
         Text(
             text = media.displayTitle,
             color = scheme.onBackground,
