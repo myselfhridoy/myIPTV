@@ -410,44 +410,44 @@ private fun StreamSourceCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
-                modifier = Modifier
-                    .width(if (isTv) 76.dp else 62.dp)
-                    .height(if (isTv) 62.dp else 54.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isPremiumQuality) scheme.primaryContainer else scheme.surfaceContainerHighest),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                modifier = Modifier.weight(1f)
             ) {
-                Text(
-                    text = quality,
-                    color = if (isPremiumQuality) scheme.onPrimaryContainer else scheme.onSurface,
-                    style = if (isTv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!stream.type.isNullOrBlank()) {
-                    Text(
-                        text = stream.type.uppercase(),
-                        color = if (isPremiumQuality) scheme.onPrimaryContainer.copy(alpha = 0.78f) else scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(if (isTv) 18.dp else 13.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = provider,
                     color = scheme.onSurface,
                     style = if (isTv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(Modifier.height(5.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Box(
+                        modifier = Modifier.clip(RoundedCornerShape(5.dp))
+                            .background(scheme.surfaceContainerHighest)
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = quality,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                    if (!stream.type.isNullOrBlank()) {
+                        Text(
+                            text = stream.type.uppercase(),
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
+
+            Spacer(Modifier.width(10.dp))
 
             Icon(
                 imageVector = Icons.Default.PlayArrow,
