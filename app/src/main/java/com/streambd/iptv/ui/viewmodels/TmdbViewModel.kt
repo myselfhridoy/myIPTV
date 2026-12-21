@@ -75,6 +75,52 @@ class TmdbViewModel : ViewModel() {
     val selectedMovieDetails: StateFlow<com.streambd.iptv.data.models.TmdbMovieDetails?> =
         _selectedMovieDetails.asStateFlow()
 
+    private val _selectedSeasonDetails =
+        MutableStateFlow<com.streambd.iptv.data.models.TmdbSeasonDetails?>(null)
+    val selectedSeasonDetails: StateFlow<com.streambd.iptv.data.models.TmdbSeasonDetails?> =
+        _selectedSeasonDetails.asStateFlow()
+
+    private val _recommendations = MutableStateFlow<List<TmdbMedia>>(emptyList())
+    val recommendations: StateFlow<List<TmdbMedia>> = _recommendations.asStateFlow()
+
+    private var seasonDetailsJob: Job? = null
+    private var recommendationsJob: Job? = null
+
+    fun fetchSeasonDetails(tvId: Int, seasonNumber: Int) {
+        seasonDetailsJob?.cancel()
+        seasonDetailsJob = viewModelScope.launch {
+            try {
+                _selectedSeasonDetails.value = tmdbApiService.getTvSeasonDetails(
+                    tvId, seasonNumber, apiKey
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _selectedSeasonDetails.value = null
+            }
+        }
+    }
+
+    fun fetchRecommendations(mediaId: Int, isMovie: Boolean) {
+        recommendationsJob?.cancel()
+        recommendationsJob = viewModelScope.launch {
+            try {
+                val response = if (isMovie) {
+                    tmdbApiService.getMovieRecommendations(mediaId, apiKey)
+                } else {
+                    tmdbApiService.getTvRecommendations(mediaId, apiKey)
+                }
+                _recommendations.value = response.results
+                    .filter { it.poster_path != null && it.adult != true }
+                    .map { it.copy(media_type = if (isMovie) "movie" else "tv") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _recommendations.value = emptyList()
+            }
+        }
+    }
+
     // ── Provider catalog rows (Netflix Top 10 + catalog addons) ──
     private val _catalogRows = MutableStateFlow<List<com.streambd.iptv.data.catalog.CatalogManager.CatalogRow>>(emptyList())
     val catalogRows: StateFlow<List<com.streambd.iptv.data.catalog.CatalogManager.CatalogRow>> = _catalogRows.asStateFlow()
