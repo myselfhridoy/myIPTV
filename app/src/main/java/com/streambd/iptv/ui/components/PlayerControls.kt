@@ -515,17 +515,18 @@ fun FullscreenChannelDrawer(
         rememberedFocusKey?.let { key -> entries.indexOfFirst { it.key == key } } ?: -1
     }
     val focusIndex = rememberedIndex.takeIf { it in entries.indices } ?: currentIndex
+    val focusEntryKey = entries.getOrNull(focusIndex)?.key
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = (focusIndex - 2).coerceAtLeast(0)
     )
     val selectedFocusRequester = remember { FocusRequester() }
 
     // awaitFocus() retries every frame: the drawer slides in, and on low-end
-    // boxes the row is often attached 200-400 ms later. The previous fixed
-    // delay(100) + runCatching silently lost the focus in that window, which
-    // left the whole list dead to the D-pad.
-    LaunchedEffect(entries.size, isTv, focusIndex) {
+    // boxes the row is often attached 200-400 ms later. Re-key this effect by
+    // channel identity as well as index so a reordered list restores focus.
+    LaunchedEffect(entries.size, isTv, focusEntryKey) {
         if (isTv && entries.isNotEmpty()) {
+            listState.scrollToItem((focusIndex - 2).coerceAtLeast(0))
             selectedFocusRequester.awaitFocus()
         }
     }
