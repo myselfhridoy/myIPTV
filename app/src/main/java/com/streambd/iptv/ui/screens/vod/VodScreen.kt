@@ -403,7 +403,7 @@ fun VodScreen(
                                     onMenuClick = onMenuClick,
                                     onSearch = { searchOpen = true }
                                 )
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(18.dp))
                             }
                         }
 
@@ -511,7 +511,7 @@ private fun PlayzVodHeroSlider(
     onMenuClick: (() -> Unit)? = null,
     onSearch: () -> Unit = {}
 ) {
-    val heroHeight = if (isMobilePortrait) 390.dp else 430.dp
+    val heroHeight = if (isMobilePortrait) 350.dp else 390.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
@@ -787,7 +787,7 @@ private fun LazyMediaSection(
             onAction = onViewAll
         )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = d.screenPaddingH, vertical = 4.dp),
+            contentPadding = PaddingValues(start = d.screenPaddingH, end = d.screenPaddingH, top = 8.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(spacing)
         ) {
             itemsIndexed(
