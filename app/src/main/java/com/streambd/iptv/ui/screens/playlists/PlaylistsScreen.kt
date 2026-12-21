@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
@@ -281,7 +281,7 @@ fun PlaylistsScreen(
                     horizontalArrangement = Arrangement.spacedBy(if (isTv) 12.dp else 0.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    itemsIndexed(
+                    gridItemsIndexed(
                         items = playlists,
                         key = { index, playlist -> "library_${playlist.id}_$index" }
                     ) { index, playlist ->
