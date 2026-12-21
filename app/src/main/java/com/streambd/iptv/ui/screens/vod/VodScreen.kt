@@ -496,6 +496,39 @@ fun VodScreen(
                         VodHomeUnavailable(hasError = homeLoadError, onRetry = { viewModel.refreshHome() })
                     }
 
+                    // TV gets the same content filters as mobile, but with large D-pad targets.
+                    if (filterGroups.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .focusGroup()
+                                .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            filterGroups.forEach { group ->
+                                val selected = selectedFilter == group
+                                FocusSurface(
+                                    onClick = { selectedFilter = group },
+                                    shape = RoundedCornerShape(22.dp),
+                                    containerColor = if (selected) PlayzPrimary else PlayzCardBg,
+                                    focusedContainerColor = if (selected) PlayzPrimary else PlayzTabActiveGlow,
+                                    restingBorderColor = if (selected) PlayzPrimary else PlayzCardStroke,
+                                    ringColor = Color.White,
+                                    focusScale = 1.04f
+                                ) { _ ->
+                                    Text(
+                                        text = group,
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 11.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     if (heroItems.isNotEmpty()) {
                         Row(
                             modifier = Modifier
