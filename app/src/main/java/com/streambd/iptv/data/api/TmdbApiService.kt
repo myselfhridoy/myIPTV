@@ -2,6 +2,7 @@ package com.streambd.iptv.data.api
 
 import com.streambd.iptv.data.models.TmdbMedia
 import com.streambd.iptv.data.models.TmdbResponse
+import com.streambd.iptv.data.models.TmdbCredits
 import retrofit2.http.GET
 import retrofit2.http.Query
 
@@ -69,6 +70,21 @@ interface TmdbApiService {
         @Query("language") language: String = "en-US",
         @Query("page") page: Int = 1
     ): TmdbResponse<TmdbMedia>
+
+
+    @GET("movie/{movie_id}/credits")
+    suspend fun getMovieCredits(
+        @retrofit2.http.Path("movie_id") movieId: Int,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String = "en-US"
+    ): TmdbCredits
+
+    @GET("tv/{tv_id}/credits")
+    suspend fun getTvCredits(
+        @retrofit2.http.Path("tv_id") tvId: Int,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String = "en-US"
+    ): TmdbCredits
 
     @GET("discover/movie")
     suspend fun discoverMovies(
