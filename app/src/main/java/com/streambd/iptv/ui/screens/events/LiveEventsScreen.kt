@@ -78,6 +78,7 @@ import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzSurface
 import com.streambd.iptv.ui.theme.PlayzTabActiveGlow
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.theme.PlayzToolbar
 import com.streambd.iptv.ui.viewmodels.LiveEventsViewModel
 import com.streambd.iptv.ui.viewmodels.MainViewModel
@@ -277,36 +278,6 @@ fun LiveEventsScreen(
                         modifier = Modifier.size(22.dp)
                     )
                 }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF111722))
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .background(PlayzLiveRed, CircleShape)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "MATCH CENTER",
-                    color = PlayzTextPrimary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.25.sp
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "${events.size} EVENTS",
-                    color = PlayzTextSecondary,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
-                )
             }
 
             Row(
