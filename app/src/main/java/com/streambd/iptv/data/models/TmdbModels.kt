@@ -105,3 +105,28 @@ data class TmdbSeason(
     val season_number: Int,
     val episode_count: Int
 )
+
+
+@Immutable
+@Serializable
+data class TmdbSeasonDetails(
+    val id: Int,
+    val name: String? = null,
+    val season_number: Int,
+    val episodes: List<TmdbEpisode> = emptyList()
+)
+
+@Immutable
+@Serializable
+data class TmdbEpisode(
+    val id: Int,
+    val name: String? = null,
+    val overview: String? = null,
+    val still_path: String? = null,
+    val episode_number: Int,
+    val runtime: Int? = null,
+    val air_date: String? = null
+) {
+    val stillUrl: String
+        get() = still_path?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty()
+}
