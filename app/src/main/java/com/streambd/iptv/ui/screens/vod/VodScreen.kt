@@ -144,7 +144,6 @@ fun VodScreen(
 
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedFilter by rememberSaveable { mutableStateOf("All") }
     var viewAllRowKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val firstCardRequester = remember { FocusRequester() }
@@ -180,22 +179,6 @@ fun VodScreen(
             add(MediaRow("bangla_movies", "Bengali Movies", "Bengali", banglaMovies.take(tvRowCap)))
             add(MediaRow("bangla_tv", "Bengali TV Shows", "Bengali", banglaTv.take(tvRowCap)))
         }.filter { it.list.isNotEmpty() }
-    }
-
-    val filterGroups = remember(allMediaRows) {
-        val groups = allMediaRows.map { it.group }.distinct()
-        if (groups.size > 1) listOf("All") + groups else emptyList()
-    }
-
-    // A refresh can remove the selected group. Do not leave the user on a
-    // hidden, empty filter after the last chip for that group disappears.
-    LaunchedEffect(filterGroups, selectedFilter) {
-        if (selectedFilter != "All" && selectedFilter !in filterGroups) selectedFilter = "All"
-    }
-
-    val visibleRows = remember(allMediaRows, selectedFilter) {
-        if (selectedFilter == "All") allMediaRows
-        else allMediaRows.filter { it.group == selectedFilter }
     }
 
     val heroItems = remember(allMediaRows) {
@@ -396,7 +379,7 @@ fun VodScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 10.dp, bottom = d.bottomBarClearance)
                     ) {
-                        if (heroItems.isEmpty() || selectedFilter != "All") {
+                        if (heroItems.isEmpty()) {
                             item(key = "vod_compact_toolbar") {
                                 VodHomeToolbar(isTv = false, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
                             }
@@ -411,25 +394,7 @@ fun VodScreen(
                                 VodHomeUnavailable(hasError = homeLoadError, onRetry = { viewModel.refreshHome() })
                             }
                         }
-                        if (filterGroups.isNotEmpty()) {
-                            item(key = "playz_vod_filters") {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    items(filterGroups, key = { it }) { group ->
-                                        CategoryChip(
-                                            label = group,
-                                            selected = selectedFilter == group,
-                                            onClick = { selectedFilter = group }
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.height(10.dp))
-                            }
-                        }
-
-                        if (heroItems.isNotEmpty() && selectedFilter == "All") {
+                        if (heroItems.isNotEmpty()) {
                             item(key = "playz_vod_hero") {
                                 PlayzVodHeroSlider(
                                     items = heroItems,
@@ -448,7 +413,7 @@ fun VodScreen(
                             Spacer(Modifier.height(8.dp))
                         }
 
-                        items(items = visibleRows, key = { it.key }) { row ->
+                        items(items = allMediaRows, key = { it.key }) { row ->
                             LazyMediaSection(
                                 title = row.title,
                                 mediaList = row.list,
@@ -490,39 +455,6 @@ fun VodScreen(
                     }
                     if (!isHomeLoading && allMediaRows.isEmpty()) {
                         VodHomeUnavailable(hasError = homeLoadError, onRetry = { viewModel.refreshHome() })
-                    }
-
-                    // TV gets the same content filters as mobile, but with large D-pad targets.
-                    if (filterGroups.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .focusGroup()
-                                .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            filterGroups.forEach { group ->
-                                val selected = selectedFilter == group
-                                FocusSurface(
-                                    onClick = { selectedFilter = group },
-                                    shape = RoundedCornerShape(22.dp),
-                                    containerColor = if (selected) PlayzPrimary else PlayzCardBg,
-                                    focusedContainerColor = if (selected) PlayzPrimary else PlayzTabActiveGlow,
-                                    restingBorderColor = if (selected) PlayzPrimary else PlayzCardStroke,
-                                    ringColor = Color.White,
-                                    focusScale = 1.04f
-                                ) { _ ->
-                                    Text(
-                                        text = group,
-                                        color = Color.White,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 11.dp)
-                                    )
-                                }
-                            }
-                        }
                     }
 
                     if (heroItems.isNotEmpty()) {
