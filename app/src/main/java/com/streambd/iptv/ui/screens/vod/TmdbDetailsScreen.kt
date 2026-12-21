@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -302,6 +303,7 @@ fun TmdbDetailsScreen(
                         .padding(horizontal = 20.dp)
                         .offset(y = (-18).dp),
                     media = m,
+                    posterUrl = m.posterUrlCompact.ifEmpty { m.posterUrl },
                     genres = genres,
                     tagline = tagline,
                     runtime = runtime,
@@ -346,6 +348,7 @@ fun TmdbDetailsScreen(
                     DetailsInfo(
                         modifier = Modifier.weight(1f),
                         media = m,
+                        posterUrl = m.posterUrlCompact.ifEmpty { m.posterUrl },
                         genres = genres,
                         tagline = tagline,
                         runtime = runtime,
@@ -558,6 +561,7 @@ fun TmdbDetailsScreen(
 private fun DetailsInfo(
     modifier: Modifier,
     media: TmdbMedia,
+    posterUrl: String,
     genres: List<TmdbGenre>?,
     tagline: String?,
     runtime: Int?,
@@ -578,155 +582,134 @@ private fun DetailsInfo(
     val showSelectors = !media.isMovie && validSeasons.isNotEmpty()
 
     Column(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .padding(bottom = 10.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(Color(0xFFE50914))
-                .padding(horizontal = 9.dp, vertical = 5.dp)
-        ) {
-            Text(
-                text = if (media.isMovie) "FILM" else "SERIES",
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.8.sp
-            )
-        }
-        Text(
-            text = media.displayTitle,
-            color = scheme.onBackground,
-            style = when {
-                isCompact -> MaterialTheme.typography.headlineSmall
-                wide -> MaterialTheme.typography.headlineLarge
-                else -> MaterialTheme.typography.headlineMedium
-            },
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() }
-        )
-
-        if (!tagline.isNullOrBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "“$tagline”",
-                color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                fontStyle = FontStyle.Italic
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons)
-
-        if (!genres.isNullOrEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+        if (!wide) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                genres.forEach { genre ->
-                    M3TonalLabel(
-                        text = genre.name,
-                        containerColor = scheme.surfaceContainerHigh,
-                        contentColor = scheme.onSurfaceVariant
-                    )
+                Box(
+                    modifier = Modifier
+                        .width(if (isCompact) 104.dp else 124.dp)
+                        .aspectRatio(2f / 3f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(scheme.surfaceContainerHigh)
+                ) {
+                    if (posterUrl.isNotBlank()) {
+                        RemoteImage(
+                            url = posterUrl,
+                            label = media.displayTitle,
+                            contentScale = ContentScale.Crop,
+                            describe = false,
+                            sizeHint = ImageSizeHint.Poster,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
-            }
-        }
-
-        Spacer(Modifier.height(22.dp))
-
-        if (wide) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                AppButton(
-                    text = "Play Now",
-                    onClick = onPlay,
-                    icon = Icons.Default.PlayArrow,
-                    focusRequester = watchButtonFocusRequester,
-                    modifier = playButtonModifier.focusProperties { up = backButtonFocusRequester }
-                )
-                if (showSelectors) {
-                    SelectField(
-                        label = "Season",
-                        value = "Season ${effectiveSeason ?: 1}",
-                        onClick = onOpenSeason,
-                        modifier = Modifier.width(168.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    TypeBadge(media = media)
+                    Text(
+                        text = media.displayTitle,
+                        color = scheme.onBackground,
+                        style = if (isCompact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() }
                     )
-                    SelectField(
-                        label = "Episode",
-                        value = "Episode $effectiveEpisode",
-                        onClick = onOpenEpisode,
-                        modifier = Modifier.width(168.dp)
-                    )
+                    if (!tagline.isNullOrBlank()) {
+                        Spacer(Modifier.height(5.dp))
+                        Text("“$tagline”", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.height(9.dp))
+                    MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons)
+                    if (!genres.isNullOrEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            genres.take(4).forEach { genre ->
+                                M3TonalLabel(text = genre.name, containerColor = scheme.surfaceContainerHigh, contentColor = scheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
             }
         } else {
-            AppButton(
-                text = "Play Now",
-                onClick = onPlay,
-                icon = Icons.Default.PlayArrow,
-                focusRequester = watchButtonFocusRequester,
-                modifier = playButtonModifier
-                    .fillMaxWidth()
-                    .focusProperties { up = backButtonFocusRequester }
+            TypeBadge(media = media)
+            Text(
+                text = media.displayTitle,
+                color = scheme.onBackground,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }
             )
-            if (showSelectors) {
+            if (!tagline.isNullOrBlank()) {
+                Spacer(Modifier.height(5.dp))
+                Text("“$tagline”", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
+            }
+            Spacer(Modifier.height(12.dp))
+            MetaRow(media = media, runtime = runtime, totalSeasons = totalSeasons)
+            if (!genres.isNullOrEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SelectField(
-                        label = "Season",
-                        value = "Season ${effectiveSeason ?: 1}",
-                        onClick = onOpenSeason,
-                        modifier = Modifier.weight(1f)
-                    )
-                    SelectField(
-                        label = "Episode",
-                        value = "Episode $effectiveEpisode",
-                        onClick = onOpenEpisode,
-                        modifier = Modifier.weight(1f)
-                    )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    genres.forEach { genre ->
+                        M3TonalLabel(text = genre.name, containerColor = scheme.surfaceContainerHigh, contentColor = scheme.onSurfaceVariant)
+                    }
                 }
             }
         }
 
-        if (!media.overview.isNullOrEmpty()) {
-            Spacer(Modifier.height(22.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(scheme.surfaceContainerLow)
-                    .padding(18.dp)
-            ) {
-                Text(
-                    text = if (media.isMovie) "About this movie" else "About this series",
-                    color = scheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = media.overview.orEmpty(),
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+        Spacer(Modifier.height(if (wide) 22.dp else 16.dp))
+        AppButton(
+            text = "Play Now",
+            onClick = onPlay,
+            icon = Icons.Default.PlayArrow,
+            focusRequester = watchButtonFocusRequester,
+            modifier = (if (wide) Modifier else Modifier.fillMaxWidth())
+                .then(playButtonModifier)
+                .focusProperties { up = backButtonFocusRequester }
+        )
+        if (showSelectors && !wide) {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SelectField(label = "Season", value = "Season ${effectiveSeason ?: 1}", onClick = onOpenSeason, modifier = Modifier.weight(1f))
+                SelectField(label = "Episode", value = "Episode $effectiveEpisode", onClick = onOpenEpisode, modifier = Modifier.weight(1f))
+            }
+        } else if (showSelectors) {
+            Spacer(Modifier.height(12.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SelectField(label = "Season", value = "Season ${effectiveSeason ?: 1}", onClick = onOpenSeason, modifier = Modifier.width(168.dp))
+                SelectField(label = "Episode", value = "Episode $effectiveEpisode", onClick = onOpenEpisode, modifier = Modifier.width(168.dp))
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        if (!media.overview.isNullOrBlank()) {
+            Spacer(Modifier.height(18.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(scheme.surfaceContainerLow)
+                    .padding(if (isCompact) 16.dp else 20.dp)
+            ) {
+                Text(if (media.isMovie) "About this movie" else "About this series", color = scheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Spacer(Modifier.height(8.dp))
+                Text(media.overview.orEmpty(), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
     }
 }
 
+@Composable
+private fun TypeBadge(media: TmdbMedia) {
+    Box(
+        modifier = Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(6.dp))
+            .background(Color(0xFFE50914)).padding(horizontal = 9.dp, vertical = 5.dp)
+    ) {
+        Text(if (media.isMovie) "FILM" else "SERIES", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+    }
+}
 
 @Composable
 private fun CastMemberCard(person: TmdbCastMember, isTv: Boolean) {
@@ -738,8 +721,8 @@ private fun CastMemberCard(person: TmdbCastMember, isTv: Boolean) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(3f / 4f)
-                .clip(RoundedCornerShape(12.dp))
+                .aspectRatio(1f)
+                .clip(CircleShape)
                 .background(scheme.surfaceContainerHigh)
         ) {
             if (person.profileUrl.isNotBlank()) {
