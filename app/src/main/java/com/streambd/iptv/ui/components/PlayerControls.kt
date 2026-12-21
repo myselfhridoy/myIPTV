@@ -498,10 +498,10 @@ fun FullscreenChannelDrawer(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     // Hoisted by the caller: the drawer is removed from composition when it
-    // closes (AnimatedVisibility), so a `rememberSaveable` inside it would be
-    // forgotten and every reopen would jump back to the playing channel.
-    rememberedFocusIndex: Int = -1,
-    onFocusIndexChanged: (Int) -> Unit = {}
+    // closes (AnimatedVisibility), so its last focused channel must be saved outside.
+    // A stable entry key also survives insertions, removals and playlist reordering.
+    rememberedFocusKey: String? = null,
+    onFocusKeyChanged: (String) -> Unit = {}
 ) {
     val isTv = LocalDeviceProfile.current.isTv
     val drawerWidth = if (isTv) 360.dp else 308.dp
@@ -510,10 +510,11 @@ fun FullscreenChannelDrawer(
     val currentIndex = remember(entries, currentKey) {
         entries.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
     }
-    // Where the D-pad was when this drawer was last closed. Reopening a
-    // 400-channel list must not throw the user back to the top.
-    val lastFocusedIndex = rememberedFocusIndex
-    val focusIndex = if (lastFocusedIndex in entries.indices) lastFocusedIndex else currentIndex
+    // Restore the same channel, not merely the same row number, after list updates.
+    val rememberedIndex = remember(entries, rememberedFocusKey) {
+        rememberedFocusKey?.let { key -> entries.indexOfFirst { it.key == key } } ?: -1
+    }
+    val focusIndex = rememberedIndex.takeIf { it in entries.indices } ?: currentIndex
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = (focusIndex - 2).coerceAtLeast(0)
     )
@@ -613,7 +614,7 @@ fun FullscreenChannelDrawer(
                         onClick = { onSelect(entry) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onFocusChanged { if (it.isFocused) onFocusIndexChanged(index) },
+                            .onFocusChanged { if (it.isFocused) onFocusKeyChanged(entry.key) },
                         shape = RoundedCornerShape(10.dp),
                         containerColor = if (isCurrent) PlayzTabActiveGlow else PlayzCardBg,
                         focusedContainerColor = PlayerButtonFocused,
