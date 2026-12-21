@@ -215,14 +215,15 @@ fun PosterCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val posterShape = RoundedCornerShape(10.dp)
+    val posterShape = RoundedCornerShape(14.dp)
 
     Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
         FocusSurface(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f),
+                .aspectRatio(2f / 3f)
+                .border(1.dp, PlayzCardStroke.copy(alpha = 0.75f), posterShape),
             shape = posterShape,
             containerColor = PlayzCardBg,
             focusedContainerColor = PlayzTabActiveGlow,
