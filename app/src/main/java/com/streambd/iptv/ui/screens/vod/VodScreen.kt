@@ -570,6 +570,21 @@ private fun PlayzVodHeroSlider(
                     .fillMaxSize()
                     .drawBehind { drawRect(bottomVignette) }
             )
+            // Keep status icons legible over bright artwork without moving the hero below the system bar.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .drawBehind {
+                        drawRect(
+                            Brush.verticalGradient(
+                                0f to Color(0x99070A10),
+                                0.72f to Color.Transparent
+                            )
+                        )
+                    }
+            )
             Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
