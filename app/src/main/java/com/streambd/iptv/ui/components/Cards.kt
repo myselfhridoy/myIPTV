@@ -117,7 +117,7 @@ fun ChannelCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null
 ) {
-    val cardShape = RoundedCornerShape(8.dp)
+    val cardShape = RoundedCornerShape(14.dp)
 
     FocusSurface(
         onClick = onClick,
@@ -137,7 +137,7 @@ fun ChannelCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 5.dp, vertical = 6.dp),
+                    .padding(horizontal = 7.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
