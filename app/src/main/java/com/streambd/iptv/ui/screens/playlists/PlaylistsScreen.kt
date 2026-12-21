@@ -125,6 +125,53 @@ fun PlaylistsScreen(
                 onBack = { navController.popBackStack() }
             )
 
+            // StreamPlay library overview — presentation only; playlist state remains unchanged.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "YOUR LIBRARY",
+                            color = PlayzPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp
+                        )
+                        Text(
+                            text = "Playlist collection",
+                            color = PlayzTextPrimary,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = PlayzTabActiveGlow,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, PlayzCardStroke)
+                    ) {
+                        Text(
+                            text = "${playlists.size} PLAYLIST${if (playlists.size == 1) "" else "S"}",
+                            color = PlayzTextPrimary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = "Manage your live TV sources in one place.",
+                    color = PlayzTextSecondary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
             if (playlists.isEmpty()) {
                 EmptyState(
                     title = "No playlists added yet",
@@ -313,7 +360,7 @@ fun PlaylistCard(
 /**
  * Exact PlayZ TV `"Edit Playlist Details"` Dialog (Screenshot 19):
  *  • `#17212B` box, outlined fields with trailing Paste clipboard buttons
- *  • Bottom clean Royal Blue text actions: `DELETE` on left, `CANCEL` & `UPDATE`/`SAVE` on right
+ *  • Bottom clean StreamPlay Red text actions: `DELETE` on left, `CANCEL` & `UPDATE`/`SAVE` on right
  */
 @Composable
 fun PlaylistDialog(
