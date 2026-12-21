@@ -389,7 +389,95 @@ fun LiveTvScreen(
             )
         }
 
-        // 2. Main Body: Either 3-Column Categories Grid (Screenshot 5) OR 4-Column Channels Grid (Screenshots 7-10)
+        // Cinematic Live TV overview: shown on the category landing page only.
+        if (selectedCategoryName == null && !searchOpen) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isTv) 28.dp else 14.dp, vertical = if (isTv) 18.dp else 12.dp)
+            ) {
+                androidx.compose.material3.Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(if (isTv) 24.dp else 18.dp),
+                    color = PlayzSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, PlayzCardStroke)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = if (isTv) 26.dp else 17.dp, vertical = if (isTv) 24.dp else 17.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "LIVE • NOW STREAMING",
+                                color = PlayzPrimary,
+                                fontSize = if (isTv) 12.sp else 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.6.sp
+                            )
+                            Text(
+                                text = "Explore Live TV",
+                                color = Color.White,
+                                fontSize = if (isTv) 27.sp else 21.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                            Text(
+                                text = "Your channels, organized by category.",
+                                color = PlayzTextSecondary,
+                                fontSize = if (isTv) 14.sp else 12.sp,
+                                modifier = Modifier.padding(top = 3.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = categories.size.toString(),
+                                color = Color.White,
+                                fontSize = if (isTv) 30.sp else 24.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = "CATEGORIES",
+                                color = PlayzTextSecondary,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.padding(top = 16.dp, start = 3.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "BROWSE CHANNELS",
+                            color = Color.White,
+                            fontSize = if (isTv) 16.sp else 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp
+                        )
+                        Text(
+                            text = "Choose a category to get started",
+                            color = PlayzTextSecondary,
+                            fontSize = if (isTv) 12.sp else 10.sp
+                        )
+                    }
+                    Text(
+                        text = if (isLoading) "UPDATING" else "ALL SOURCES",
+                        color = PlayzPrimary,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+            }
+        }
+
+        // 2. Main Body: category and channel browsing grids.
         when {
             // Global search results across all channels
             searchOpen && selectedCategoryName == null && searchQuery.isNotBlank() -> {
