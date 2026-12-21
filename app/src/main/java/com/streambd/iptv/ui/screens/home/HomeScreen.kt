@@ -317,7 +317,7 @@ private fun HeroBillboard(
     LaunchedEffect(items.size, reduceMotion) {
         if (items.size < 2 || reduceMotion) return@LaunchedEffect
         while (true) {
-            delay(8_000)
+            delay(4_000)
             heroIndex = (heroIndex + 1) % items.size
         }
     }
@@ -344,7 +344,7 @@ private fun HeroBillboard(
     LaunchedEffect(media?.id) { titleShown = true }
     val titleProgress by animateFloatAsState(
         targetValue = if (titleShown) 1f else 0f,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
         label = "heroTitle"
     )
 
@@ -372,7 +372,7 @@ private fun HeroBillboard(
         ) {
             Crossfade(
                 targetState = media,
-                animationSpec = tween(durationMillis = 900),
+                animationSpec = tween(durationMillis = 400),
                 label = "heroCrossfade",
                 modifier = Modifier.fillMaxSize()
             ) { current ->
