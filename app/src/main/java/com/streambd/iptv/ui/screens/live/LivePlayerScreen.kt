@@ -166,8 +166,8 @@ fun LivePlayerScreen(
     var showTrackSelector by remember { mutableStateOf(false) }
     var showSourceSelector by remember { mutableStateOf(false) }
     var showChannelDrawer by remember { mutableStateOf(false) }
-    // Focus memory for the channel drawer (survives close → open).
-    var drawerFocusIndex by rememberSaveable { mutableIntStateOf(- 1) }
+    // Stable-key focus memory survives drawer close/reopen and playlist reordering.
+    var drawerFocusKey by rememberSaveable { mutableStateOf<String?>(null) }
     var gestureHudKind by remember { mutableStateOf<PlayerGestureKind?>(null) }
     var lastGestureKind by remember { mutableStateOf(PlayerGestureKind.Brightness) }
     var gestureHudLevel by remember { mutableStateOf(0.5f) }
@@ -916,8 +916,8 @@ fun LivePlayerScreen(
                         heading = drawerHeading,
                         entries = drawerEntries,
                         currentKey = drawerCurrentKey,
-                        rememberedFocusIndex = drawerFocusIndex,
-                        onFocusIndexChanged = { drawerFocusIndex = it },
+                        rememberedFocusKey = drawerFocusKey,
+                        onFocusKeyChanged = { drawerFocusKey = it },
                         onSelect = { entry ->
                             onSelectDrawerEntry(entry)
                             showChannelDrawer = false
