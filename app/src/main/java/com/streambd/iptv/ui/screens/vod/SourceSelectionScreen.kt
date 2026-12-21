@@ -174,7 +174,7 @@ fun SourceSelectionScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (m.isMovie) "MOVIE • READY TO WATCH" else "SERIES • SELECT SOURCE",
-                    color = PlayzPrimary,
+                    color = scheme.primary,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold
                 )
