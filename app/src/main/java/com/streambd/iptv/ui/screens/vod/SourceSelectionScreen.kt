@@ -133,14 +133,23 @@ fun SourceSelectionScreen(
         )
     }
 
+    val isTv = LocalDeviceProfile.current.isTv
+    val heroHeight = if (isTv) 190.dp else 142.dp
+    val sourceCountLabel = when {
+        isResolving && streams.isEmpty() -> "SEARCHING FOR STREAMS"
+        isResolving -> "${streams.size} SOURCES FOUND · SEARCHING MORE"
+        streams.isEmpty() -> "NO SOURCES FOUND"
+        else -> "${streams.size} SOURCES READY"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(scheme.background)
     ) {
         AppTopBar(
-            title = "Select Source",
-            subtitle = m.displayTitle,
+            title = "Choose Playback",
+            subtitle = "SELECT A STREAM SOURCE",
             onBack = { navController.popBackStack() },
             actions = {
                 M3TonalIconButton(
@@ -151,38 +160,51 @@ fun SourceSelectionScreen(
             }
         )
 
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .padding(horizontal = if (isTv) 28.dp else 16.dp, vertical = 12.dp)
+                .height(heroHeight)
+                .clip(RoundedCornerShape(if (isTv) 24.dp else 20.dp))
                 .background(scheme.surfaceContainerLow)
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
         ) {
             RemoteImage(
-                url = m.backdropUrlCompact.ifEmpty { m.posterUrlCompact.ifEmpty { m.posterUrl } },
+                url = m.backdropUrl.ifEmpty { m.backdropUrlCompact.ifEmpty { m.posterUrl } },
                 label = m.displayTitle,
                 contentScale = ContentScale.Crop,
                 describe = false,
-                sizeHint = ImageSizeHint.Poster,
-                modifier = Modifier
-                    .size(width = 76.dp, height = 104.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                sizeHint = ImageSizeHint.Backdrop,
+                modifier = Modifier.fillMaxSize()
             )
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            0f to Color(0xF5000000),
+                            0.62f to Color(0xA8000000),
+                            1f to Color(0x18000000)
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxWidth(0.78f)
+                    .padding(horizontal = if (isTv) 26.dp else 18.dp, vertical = 14.dp)
+            ) {
                 Text(
-                    text = if (m.isMovie) "MOVIE • READY TO WATCH" else "SERIES • SELECT SOURCE",
-                    color = scheme.primary,
+                    text = if (m.isMovie) "MOVIE · STREAM SELECTION" else "SERIES · STREAM SELECTION",
+                    color = Color(0xFFFF6B78),
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.3.sp
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(7.dp))
                 Text(
                     text = m.displayTitle,
-                    color = scheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    style = if (isTv) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -191,15 +213,40 @@ fun SourceSelectionScreen(
                     Spacer(Modifier.height(5.dp))
                     Text(
                         text = "Season $selectedSeason  ·  Episode $selectedEpisode",
-                        color = scheme.onSurfaceVariant,
+                        color = Color.White.copy(alpha = 0.82f),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                Spacer(Modifier.height(5.dp))
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (isTv) 30.dp else 18.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Choose a source to start playback",
+                    text = "AVAILABLE SOURCES",
+                    color = scheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.1.sp
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = sourceCountLabel,
                     color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (isResolving) {
+                CircularProgressIndicator(
+                    color = scheme.primary,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
@@ -209,7 +256,7 @@ fun SourceSelectionScreen(
 
             streams.isEmpty() && !isResolving -> EmptyState(
                 title = "No streams found",
-                message = "Try a different title or check addons",
+                message = "Try refreshing or check your installed addons.",
                 icon = Icons.Default.Source,
                 actionLabel = "Refresh",
                 onAction = refresh
