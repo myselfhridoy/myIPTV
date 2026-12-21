@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -105,6 +107,7 @@ fun PlaylistsScreen(
     navController: NavController
 ) {
     val playlists by playlistViewModel.playlists.collectAsState()
+    val isTv = rememberIsTv()
     var showDialog by remember { mutableStateOf(false) }
     var playlistToEdit by remember { mutableStateOf<Playlist?>(null) }
     var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
@@ -121,93 +124,172 @@ fun PlaylistsScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             AppTopBar(
-                title = "Playlists",
+                title = "Your Library",
                 onBack = { navController.popBackStack() }
             )
 
-            // StreamPlay library overview — presentation only; playlist state remains unchanged.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = if (isTv) 30.dp else 16.dp, vertical = 14.dp)
             ) {
-                Row(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = PlayzSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, PlayzCardStroke)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = if (isTv) 22.dp else 18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(if (isTv) 58.dp else 48.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = PlayzPrimary.copy(alpha = 0.16f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlaylistPlay,
+                                    contentDescription = null,
+                                    tint = PlayzPrimary,
+                                    modifier = Modifier.size(if (isTv) 34.dp else 28.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "STREAMPLAY LIBRARY",
+                                color = PlayzPrimary,
+                                fontSize = if (isTv) 12.sp else 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.8.sp
+                            )
+                            Text(
+                                text = "Your channels, all in one place",
+                                color = PlayzTextPrimary,
+                                fontSize = if (isTv) 22.sp else 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Manage M3U sources and local playlist files.",
+                                color = PlayzTextSecondary,
+                                fontSize = if (isTv) 13.sp else 11.sp,
+                                maxLines = 2
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = PlayzTabActiveGlow,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, PlayzCardStroke)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = playlists.size.toString(),
+                                    color = PlayzTextPrimary,
+                                    fontSize = if (isTv) 22.sp else 18.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = "SOURCES",
+                                    color = PlayzTextSecondary,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 18.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "YOUR LIBRARY",
-                            color = PlayzPrimary,
-                            fontSize = 11.sp,
+                            text = "PLAYLIST SOURCES",
+                            color = PlayzTextPrimary,
+                            fontSize = if (isTv) 16.sp else 13.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.5.sp
+                            letterSpacing = 1.sp
                         )
                         Text(
-                            text = "Playlist collection",
-                            color = PlayzTextPrimary,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold
+                            text = if (playlists.isEmpty()) "Add your first source to get started"
+                            else "Select a source to browse its channels",
+                            color = PlayzTextSecondary,
+                            fontSize = if (isTv) 12.sp else 10.sp
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = PlayzTabActiveGlow,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, PlayzCardStroke)
-                    ) {
-                        Text(
-                            text = "${playlists.size} PLAYLIST${if (playlists.size == 1) "" else "S"}",
-                            color = PlayzTextPrimary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
+                    FocusSurface(
+                        onClick = openAddDialog,
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = PlayzPrimary,
+                        focusedContainerColor = Color(0xFFFF315E),
+                        ringColor = Color.White,
+                        focusScale = 1.04f
+                    ) { _ ->
+                        Row(
+                            modifier = Modifier.padding(horizontal = if (isTv) 20.dp else 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = "ADD SOURCE",
+                                color = Color.White,
+                                fontSize = if (isTv) 12.sp else 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.7.sp
+                            )
+                        }
                     }
                 }
-                Text(
-                    text = "Manage your live TV sources in one place.",
-                    color = PlayzTextSecondary,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
             }
 
             if (playlists.isEmpty()) {
                 EmptyState(
-                    title = "No playlists added yet",
-                    message = "Tap + to add an M3U playlist URL or local file.",
+                    title = "Your library is waiting",
+                    message = "Add an M3U playlist URL or choose a local playlist file to bring your channels into StreamPlay.",
                     icon = Icons.Filled.PlaylistPlay,
-                    actionLabel = "Add playlist",
+                    actionLabel = "Add first source",
                     onAction = openAddDialog
                 )
             } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 12.dp,
-                        bottom = 96.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = if (isTv) androidx.compose.foundation.lazy.grid.GridCells.Fixed(2)
+                    else androidx.compose.foundation.lazy.grid.GridCells.Fixed(1),
                     modifier = Modifier
                         .fillMaxSize()
-                        .navigationBarsPadding()
+                        .padding(horizontal = if (isTv) 22.dp else 8.dp)
+                        .navigationBarsPadding(),
+                    contentPadding = PaddingValues(
+                        start = 4.dp,
+                        end = 4.dp,
+                        top = 8.dp,
+                        bottom = 28.dp
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(if (isTv) 12.dp else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     itemsIndexed(
                         items = playlists,
-                        key = { index, playlist -> "pl_${index}_${playlist.id}" }
+                        key = { index, playlist -> "library_${playlist.id}_$index" }
                     ) { index, playlist ->
                         PlaylistCard(
                             playlist = playlist,
                             modifier = if (index == 0) Modifier.initialFocus() else Modifier,
                             onClick = {
                                 val target = playlist.url ?: playlist.filePath ?: ""
-                                // Uri.encode is the exact inverse of the Uri.decode that
-                                // androidx.navigation applies to matched {title}/{url}
-                                // path arguments. URLEncoder.encode would turn a literal
-                                // space into '+' (which Uri.decode does NOT convert back),
-                                // and an unencoded title containing '/' or spaces broke
-                                // the route match entirely.
                                 navController.navigate(
                                     "playlist_channels/${Uri.encode(playlist.title)}/${Uri.encode(target)}"
                                 )
@@ -221,28 +303,6 @@ fun PlaylistsScreen(
                     }
                 }
             }
-        }
-
-        // Exact PlayZ TV Royal Blue Circular `+` FAB (Screenshot 18, TV D-pad focusable!)
-        FocusSurface(
-            onClick = openAddDialog,
-            shape = CircleShape,
-            containerColor = PlayzPrimary,
-            focusedContainerColor = Color(0xFF5673FF),
-            ringColor = Color.White,
-            focusScale = 1.08f,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 20.dp, bottom = 22.dp)
-                .size(56.dp)
-        ) { _ ->
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "Add playlist",
-                tint = Color.White,
-                modifier = Modifier.size(26.dp)
-            )
         }
     }
 
@@ -297,48 +357,77 @@ fun PlaylistCard(
     playlist: Playlist,
     onClick: () -> Unit,
     onEdit: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onDelete: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val source = playlist.url ?: playlist.filePath.orEmpty()
+    val localSource = source.startsWith("content://") || source.startsWith("file://")
+    val sourceDetail = if (localSource) "LOCAL PLAYLIST FILE"
+    else Uri.parse(source).host?.removePrefix("www.") ?: playlist.type.uppercase()
+
     FocusSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         containerColor = PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
         restingBorderColor = PlayzCardStroke,
         ringColor = PlayzPrimary,
-        focusScale = 1f,
+        focusScale = 1.015f,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Filled.PlaylistPlay,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(26.dp)
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = playlist.title,
-                color = PlayzTextPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(12.dp))
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = PlayzPrimary.copy(alpha = 0.15f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (localSource) Icons.Filled.InsertDriveFile else Icons.Filled.PlaylistPlay,
+                        contentDescription = null,
+                        tint = PlayzPrimary,
+                        modifier = Modifier.size(27.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(13.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = playlist.title,
+                    color = PlayzTextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = sourceDetail,
+                    color = PlayzTextSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+                Text(
+                    text = "Tap to browse channels",
+                    color = PlayzTextSecondary.copy(alpha = 0.78f),
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(top = 5.dp)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             FocusSurface(
                 onClick = onEdit,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(38.dp),
                 shape = CircleShape,
                 containerColor = Color.Transparent,
                 focusedContainerColor = PlayzPrimary,
@@ -346,12 +435,19 @@ fun PlaylistCard(
                 showRing = false,
                 focusScale = 1f
             ) { _ ->
-                Icon(
-                    imageVector = Icons.Filled.Edit,
-                    contentDescription = "Edit ${playlist.title}",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
+                Icon(Icons.Filled.Edit, contentDescription = "Edit ${playlist.title}", tint = Color.White, modifier = Modifier.size(19.dp))
+            }
+            FocusSurface(
+                onClick = onDelete,
+                modifier = Modifier.size(38.dp),
+                shape = CircleShape,
+                containerColor = Color.Transparent,
+                focusedContainerColor = PlayzLiveRed,
+                ringColor = Color.White,
+                showRing = false,
+                focusScale = 1f
+            ) { _ ->
+                Icon(Icons.Filled.Delete, contentDescription = "Delete ${playlist.title}", tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
     }
