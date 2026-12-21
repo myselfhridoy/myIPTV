@@ -85,11 +85,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Exact PlayZ TV Live Events Screen (Screenshots 1, 2, 3):
- *  • Flat `#1E2638` top toolbar (`StreamBD` + Refresh + Search — clean, no side menu button)
- *  • Horizontal circular sport category avatars with `#3A5BFE` active ring & red count badges
- *  • Outlined status chips (`✓ All (N)`, red-icon `((•)) Live (N)`, `🕒 Today's (N)`, `🕒 Upcoming`)
- *  • Bordered PlayZ Match Cards + Screenshot 3 `"Multiple links available"` clean text picker dialog
+ * StreamPlay 6.0 Live Events experience.
+ * Keeps match filtering, live timers, refresh, stream selection and TV focus behaviour intact.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -220,13 +217,21 @@ fun LiveEventsScreen(
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Live Events",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    Text(
+                        text = "STREAMPLAY",
+                        color = PlayzPrimary,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.6.sp
+                    )
+                    Text(
+                        text = "Live Events",
+                        color = Color.White,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
 
                 FocusSurface(
                     onClick = { eventsViewModel.fetchEvents() },
