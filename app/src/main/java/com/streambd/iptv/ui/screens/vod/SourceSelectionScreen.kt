@@ -396,11 +396,9 @@ private fun StreamSourceCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val isTv = LocalDeviceProfile.current.isTv
-
-    val isHighRes = stream.quality.contains("4K", ignoreCase = true) ||
-        stream.quality.contains("2160", ignoreCase = true) ||
-        stream.quality.contains("1080", ignoreCase = true) ||
-        stream.quality.contains("FHD", ignoreCase = true)
+    val quality = stream.quality.ifBlank { "AUTO" }
+    val provider = stream.provider.ifBlank { "Unknown source" }
+    val isPremiumQuality = qualityRank(quality) >= 80
 
     FocusSurface(
         onClick = onClick,
@@ -408,75 +406,70 @@ private fun StreamSourceCard(
         shape = shape,
         containerColor = scheme.surfaceContainerLow,
         focusedContainerColor = scheme.surfaceContainerHigh,
-        focusScale = if (isTv) 1.02f else 1f,
+        focusScale = if (isTv) 1.025f else 1f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (isTv) 20.dp else 14.dp, vertical = if (isTv) 16.dp else 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (isHighRes) scheme.primaryContainer else scheme.secondaryContainer),
-                contentAlignment = Alignment.Center
+                    .width(if (isTv) 76.dp else 62.dp)
+                    .height(if (isTv) 62.dp else 54.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isPremiumQuality) scheme.primaryContainer else scheme.surfaceContainerHighest),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Source,
-                    contentDescription = null,
-                    tint = if (isHighRes) scheme.onPrimaryContainer else scheme.onSecondaryContainer,
-                    modifier = Modifier.size(21.dp)
+                Text(
+                    text = quality,
+                    color = if (isPremiumQuality) scheme.onPrimaryContainer else scheme.onSurface,
+                    style = if (isTv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (!stream.type.isNullOrBlank()) {
+                    Text(
+                        text = stream.type.uppercase(),
+                        color = if (isPremiumQuality) scheme.onPrimaryContainer.copy(alpha = 0.78f) else scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(Modifier.width(if (isTv) 18.dp else 13.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stream.provider.ifBlank { "Unknown Provider" },
+                    text = provider,
                     color = scheme.onSurface,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = if (isTv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(5.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    M3TonalLabel(
-                        text = stream.quality,
-                        containerColor = if (isHighRes) scheme.tertiaryContainer else scheme.surfaceContainerHighest,
-                        contentColor = if (isHighRes) scheme.onTertiaryContainer else scheme.onSurfaceVariant
-                    )
-                    if (!stream.type.isNullOrEmpty()) {
-                        Text(
-                            text = stream.type.uppercase(),
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(scheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play",
-                    tint = scheme.primary,
-                    modifier = Modifier.size(22.dp)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (isPremiumQuality) "High definition stream" else "Available stream",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1
                 )
             }
+
+            Icon(
+                imageVector = Icons.Default.PlayArrow,
+                contentDescription = "Play source",
+                tint = scheme.primary,
+                modifier = Modifier.size(if (isTv) 30.dp else 26.dp)
+            )
         }
     }
 }
