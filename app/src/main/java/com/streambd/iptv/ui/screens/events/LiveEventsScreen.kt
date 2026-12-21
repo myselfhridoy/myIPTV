@@ -309,6 +309,36 @@ fun LiveEventsScreen(
                 )
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF111722))
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(PlayzLiveRed, CircleShape)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "MATCH CENTER",
+                    color = PlayzTextPrimary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.25.sp
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "${events.size} EVENTS",
+                    color = PlayzTextSecondary,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+
             AnimatedVisibility(visible = searchOpen) {
                 Box(
                     modifier = Modifier
