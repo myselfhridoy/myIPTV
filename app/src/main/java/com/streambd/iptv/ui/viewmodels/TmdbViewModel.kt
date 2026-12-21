@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.streambd.iptv.data.api.RetrofitClient
 import com.streambd.iptv.data.models.TmdbMedia
+import com.streambd.iptv.data.models.TmdbCredits
 import android.content.Context
 import com.streambd.iptv.utils.AnalyticsLogger
 import kotlinx.coroutines.CancellationException
@@ -83,8 +84,12 @@ class TmdbViewModel : ViewModel() {
     private val _recommendations = MutableStateFlow<List<TmdbMedia>>(emptyList())
     val recommendations: StateFlow<List<TmdbMedia>> = _recommendations.asStateFlow()
 
+    private val _selectedCredits = MutableStateFlow<TmdbCredits?>(null)
+    val selectedCredits: StateFlow<TmdbCredits?> = _selectedCredits.asStateFlow()
+
     private var seasonDetailsJob: Job? = null
     private var recommendationsJob: Job? = null
+    private var creditsJob: Job? = null
 
     fun fetchSeasonDetails(tvId: Int, seasonNumber: Int) {
         seasonDetailsJob?.cancel()
@@ -122,6 +127,28 @@ class TmdbViewModel : ViewModel() {
                 throw e
             } catch (_: Exception) {
                 _recommendations.value = emptyList()
+            }
+        }
+    }
+
+
+    fun fetchCredits(mediaId: Int, isMovie: Boolean) {
+        creditsJob?.cancel()
+        _selectedCredits.value = null
+        creditsJob = viewModelScope.launch {
+            try {
+                val result = if (isMovie) {
+                    tmdbApiService.getMovieCredits(mediaId, apiKey)
+                } else {
+                    tmdbApiService.getTvCredits(mediaId, apiKey)
+                }
+                if (_selectedMedia.value?.id == mediaId && _selectedMedia.value?.isMovie == isMovie) {
+                    _selectedCredits.value = result
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _selectedCredits.value = null
             }
         }
     }
@@ -396,21 +423,25 @@ class TmdbViewModel : ViewModel() {
     fun selectMedia(media: TmdbMedia) {
         seasonDetailsJob?.cancel()
         recommendationsJob?.cancel()
+        creditsJob?.cancel()
         _selectedMedia.value = media
         _selectedTvDetails.value = null
         _selectedMovieDetails.value = null
         _selectedSeasonDetails.value = null
         _recommendations.value = emptyList()
+        _selectedCredits.value = null
     }
 
     fun clearSelectedMedia() {
         seasonDetailsJob?.cancel()
         recommendationsJob?.cancel()
+        creditsJob?.cancel()
         _selectedMedia.value = null
         _selectedTvDetails.value = null
         _selectedMovieDetails.value = null
         _selectedSeasonDetails.value = null
         _recommendations.value = emptyList()
+        _selectedCredits.value = null
     }
 
     fun fetchTvDetails(tvId: Int) {
