@@ -697,13 +697,13 @@ private fun PlayzCategoryCard(
             ) {
                 if (hasLogo) {
                     RemoteImage(
-                        imageUrl = category.logo.orEmpty(),
-                        contentDescription = category.name,
+                        url = category.logo,
+                        label = category.name,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(7.dp),
                         contentScale = ContentScale.Fit,
-                        sizeHint = ImageSizeHint.LOGO
+                        sizeHint = ImageSizeHint.Logo
                     )
                 } else {
                     Icon(
