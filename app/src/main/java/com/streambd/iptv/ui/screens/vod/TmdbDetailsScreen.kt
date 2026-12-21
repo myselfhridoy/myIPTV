@@ -276,7 +276,7 @@ fun TmdbDetailsScreen(
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(backdropAspect * 0.78f)
+                        .aspectRatio(if (isCompact) 1.18f else 1.38f)
                 )
                 DetailsInfo(
                     modifier = Modifier
