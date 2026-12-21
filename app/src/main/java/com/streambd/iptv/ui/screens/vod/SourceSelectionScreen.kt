@@ -139,10 +139,10 @@ fun SourceSelectionScreen(
     val isTv = LocalDeviceProfile.current.isTv
     val heroHeight = if (isTv) 190.dp else 142.dp
     val sourceCountLabel = when {
-        isResolving && streams.isEmpty() -> "SEARCHING FOR STREAMS"
-        isResolving -> "${streams.size} SOURCES FOUND · SEARCHING MORE"
-        streams.isEmpty() -> "NO SOURCES FOUND"
-        else -> "${streams.size} SOURCES READY"
+        isResolving && streams.isEmpty() -> "Searching for streams…"
+        isResolving -> "${streams.size} found · searching for more"
+        streams.isEmpty() -> "No sources found"
+        else -> "${streams.size} available"
     }
 
     Column(
@@ -172,7 +172,7 @@ fun SourceSelectionScreen(
                 .background(scheme.surfaceContainerLow)
         ) {
             RemoteImage(
-                url = m.backdropUrl.ifEmpty { m.backdropUrlCompact.ifEmpty { m.posterUrl } },
+                url = m.backdropUrl.ifEmpty { m.backdropUrlCompact },
                 label = m.displayTitle,
                 contentScale = ContentScale.Crop,
                 describe = false,
@@ -196,14 +196,6 @@ fun SourceSelectionScreen(
                     .fillMaxWidth(0.78f)
                     .padding(horizontal = if (isTv) 26.dp else 18.dp, vertical = 14.dp)
             ) {
-                Text(
-                    text = if (m.isMovie) "MOVIE · STREAM SELECTION" else "SERIES · STREAM SELECTION",
-                    color = Color(0xFFFF6B78),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.3.sp
-                )
-                Spacer(Modifier.height(7.dp))
                 Text(
                     text = m.displayTitle,
                     color = Color.White,
@@ -231,7 +223,7 @@ fun SourceSelectionScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "AVAILABLE SOURCES",
+                    text = "Choose a stream",
                     color = scheme.onSurface,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
@@ -454,13 +446,6 @@ private fun StreamSourceCard(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = if (isPremiumQuality) "High definition stream" else "Available stream",
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1
                 )
             }
 
