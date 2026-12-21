@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streambd.iptv.BuildConfig
+import com.streambd.iptv.ui.adaptive.LocalDeviceProfile
 import com.streambd.iptv.ui.components.FocusSurface
 import com.streambd.iptv.ui.components.PremiumButton
 import com.streambd.iptv.ui.components.PremiumDialogScaffold
@@ -103,6 +104,8 @@ fun SettingsScreen(
     onOpenAdmin: () -> Unit
 ) {
     val d = AppTheme.dimens
+    val isTv = LocalDeviceProfile.current.isTv
+    val horizontalPadding = if (isTv) 28.dp else 14.dp
     var tapCount by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
     var showAdminPinDialog by remember { mutableStateOf(false) }
@@ -143,25 +146,25 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = 12.dp,
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = if (isTv) 20.dp else 12.dp,
                 bottom = d.bottomBarClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp)
         ) {
             item(key = "settings_intro") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(if (isTv) 22.dp else 16.dp))
                         .background(Color(0xFF171D29))
-                        .padding(horizontal = 16.dp, vertical = 15.dp)
+                        .padding(horizontal = if (isTv) 24.dp else 16.dp, vertical = if (isTv) 22.dp else 15.dp)
                 ) {
                     Text(
                         text = "YOUR STREAMPLAY",
                         color = PlayzPrimary,
-                        fontSize = 9.sp,
+                        fontSize = if (isTv) 11.sp else 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.5.sp
                     )
@@ -169,14 +172,14 @@ fun SettingsScreen(
                     Text(
                         text = "Make the experience yours.",
                         color = PlayzTextPrimary,
-                        fontSize = 16.sp,
+                        fontSize = if (isTv) 22.sp else 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = "Manage playback, playlists and app preferences.",
                         color = PlayzTextSecondary,
-                        fontSize = 12.sp
+                        fontSize = if (isTv) 15.sp else 12.sp
                     )
                 }
             }
