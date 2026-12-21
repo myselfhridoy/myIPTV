@@ -181,9 +181,11 @@ fun VodScreen(
         }.filter { it.list.isNotEmpty() }
     }
 
+    // A landscape hero must use landscape artwork. Do not enlarge portrait posters
+    // into a soft, badly cropped full-width banner.
     val heroItems = remember(allMediaRows) {
         allMediaRows.firstOrNull()?.list
-            ?.filter { !it.poster_path.isNullOrBlank() || !it.backdrop_path.isNullOrBlank() }
+            ?.filter { !it.backdrop_path.isNullOrBlank() }
             ?.take(6)
             ?: emptyList()
     }
@@ -510,7 +512,7 @@ private fun PlayzVodHeroSlider(
     onMenuClick: (() -> Unit)? = null,
     onSearch: () -> Unit = {}
 ) {
-    val heroHeight = if (isMobilePortrait) 350.dp else 390.dp
+    val heroHeight = if (isMobilePortrait) 390.dp else 420.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
@@ -546,7 +548,7 @@ private fun PlayzVodHeroSlider(
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 val media = items[page]
-                val imageUrl = media.backdropUrl.ifEmpty { media.posterUrl }
+                val imageUrl = media.backdropUrl.ifEmpty { media.backdropUrlCompact }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -558,7 +560,7 @@ private fun PlayzVodHeroSlider(
                         contentScale = ContentScale.Crop,
                         describe = false,
                         sizeHint = ImageSizeHint.Backdrop,
-                        allowRgb565 = true,
+                        allowRgb565 = false,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -603,7 +605,7 @@ private fun PlayzVodHeroSlider(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text("STREAMPLAY", color = PlayzPrimary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.2.sp)
-                    Text("Discover", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Movies & Series", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 }
                 Icon(
                     imageVector = Icons.Filled.Search,
@@ -657,7 +659,7 @@ private fun PlayzVodHeroSlider(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Explore", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("More Info", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             }
@@ -717,7 +719,7 @@ private fun TvHeroCard(
     ) { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
             RemoteImage(
-                url = media.backdropUrlCompact.ifEmpty { media.backdropUrl.ifEmpty { media.posterUrl } },
+                url = media.backdropUrl.ifEmpty { media.backdropUrlCompact },
                 label = media.displayTitle,
                 contentScale = ContentScale.Crop,
                 describe = false,
