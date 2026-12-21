@@ -88,11 +88,8 @@ private val SettingCardBorder = Color(0xFF263349)
 private val SettingCardShape = RoundedCornerShape(14.dp)
 
 /**
- * Exact PlayZ TV Settings Tab (`fragment_settings.xml` — Screenshots 12 & 13):
- *  • Flat `#1E2638` top toolbar (`Settings`)
- *  • Uppercase section eyebrows (`GENERAL`, `COMMUNITY`, `APP`)
- *  • Rounded `#121A27` bordered pill cards with icons, chevrons & `#3A5BFE` switches (TV D-pad ready)
- *  • Highlighted teal-blue `Update App` card with version badge + standalone red `Exit Application` card
+ * StreamPlay 6.0 Settings screen.
+ * Keeps all settings actions, admin access, update flow and TV D-pad focus behaviour intact.
  */
 @Composable
 fun SettingsScreen(
@@ -117,7 +114,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(PlayzAppGlassBrush)
     ) {
-        // PlayZ Flat `#1E2638` Top Toolbar
+        // StreamPlay cinematic settings toolbar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -126,13 +123,21 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Settings",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                Text(
+                    text = "STREAMPLAY",
+                    color = PlayzPrimary,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.6.sp
+                )
+                Text(
+                    text = "Settings",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         LazyColumn(
@@ -233,7 +238,7 @@ fun SettingsScreen(
                 )
             }
 
-            // PlayZ Update App Card: normal dark card normally; highlighted teal-blue + "New" ONLY when update exists!
+            // Update card highlights only when an update is available.
             item(key = "set_update") {
                 val cardBg = if (hasUpdateAvailable) Color(0xFF0E2B3A) else PlayzCardBg
                 val cardBorder = if (hasUpdateAvailable) Color(0xFF28859A) else SettingCardBorder
@@ -306,7 +311,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Signature PlayZ Standalone Red Exit Card (Screenshot 13)
+            // StreamPlay standalone exit action
             item(key = "set_exit") {
                 Spacer(Modifier.height(4.dp))
                 FocusSurface(
