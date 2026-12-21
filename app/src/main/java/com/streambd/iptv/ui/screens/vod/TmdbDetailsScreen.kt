@@ -371,7 +371,7 @@ fun TmdbDetailsScreen(
             if (castItems.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp)) {
                     Text(
-                        text = "Cast",
+                        text = "Top Cast",
                         color = scheme.onBackground,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
