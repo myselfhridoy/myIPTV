@@ -171,8 +171,8 @@ fun TmdbDetailsScreen(
     }
 
     val bg = scheme.background
-    // Portrait details use a tall, cinematic artwork stage; landscape keeps a wide backdrop.
-    val backdropAspect = if (isPortrait) 0.82f else 16f / 10f
+    // Keep the portrait artwork cinematic but compact enough to reveal the title and actions without excessive scrolling.
+    val backdropAspect = if (isPortrait) 1.22f else 16f / 10f
 
     val onPlay: () -> Unit = {
         if (!m.isMovie && effectiveSeason != null) {
@@ -283,7 +283,7 @@ fun TmdbDetailsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .offset(y = (-8).dp),
+                        .offset(y = (-18).dp),
                     media = m,
                     genres = genres,
                     tagline = tagline,
