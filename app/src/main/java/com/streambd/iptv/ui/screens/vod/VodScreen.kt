@@ -388,17 +388,6 @@ fun VodScreen(
 
             !isTV -> {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    Column {
-                        VodHomeToolbar(isTv = false, onMenuClick = onMenuClick, onSearch = { searchOpen = true })
-                        Text(
-                            text = "MOVIES  •  SERIES  •  ENTERTAINMENT",
-                            modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 8.dp),
-                            color = Color(0xFFFFB4C2),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.3.sp
-                        )
-                    }
                     if (isHomeLoading && allMediaRows.isNotEmpty()) {
                         LinearProgressIndicator(color = PlayzPrimary, modifier = Modifier.fillMaxWidth().height(3.dp))
                     }
@@ -440,7 +429,9 @@ fun VodScreen(
                                 PlayzVodHeroSlider(
                                     items = heroItems,
                                     isMobilePortrait = isMobilePortrait,
-                                    onItemClick = handleItemClick
+                                    onItemClick = handleItemClick,
+                                    onMenuClick = onMenuClick,
+                                    onSearch = { searchOpen = true }
                                 )
                                 Spacer(Modifier.height(14.dp))
                             }
@@ -579,9 +570,11 @@ fun VodScreen(
 private fun PlayzVodHeroSlider(
     items: List<TmdbMedia>,
     isMobilePortrait: Boolean,
-    onItemClick: (TmdbMedia) -> Unit
+    onItemClick: (TmdbMedia) -> Unit,
+    onMenuClick: (() -> Unit)? = null,
+    onSearch: () -> Unit = {}
 ) {
-    val heroHeight = if (isMobilePortrait) 226.dp else 260.dp
+    val heroHeight = if (isMobilePortrait) 390.dp else 430.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
@@ -604,17 +597,13 @@ private fun PlayzVodHeroSlider(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(heroHeight)
-                .clip(RoundedCornerShape(18.dp))
-                .border(1.dp, PlayzPrimary.copy(alpha = 0.42f), RoundedCornerShape(18.dp))
         ) {
             HorizontalPager(
                 state = pagerState,
