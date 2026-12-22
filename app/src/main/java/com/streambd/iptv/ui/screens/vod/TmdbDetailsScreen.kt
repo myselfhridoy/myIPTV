@@ -106,6 +106,10 @@ fun TmdbDetailsScreen(
     val watchButtonFocusRequester = remember { FocusRequester() }
 
     val mediaId = media?.id
+    // A newly selected recommendation must start at the top of its own details page.
+    // Reusing one ScrollState across media changes left the previous title's scroll
+    // offset in place, making "More Like This" appear above the new title.
+    val detailsScrollState = remember(mediaId) { ScrollState(0) }
 
     val savedSelection = remember(mediaId) {
         mediaId?.let { mainViewModel.getVodSelectionFor(it) }
@@ -288,7 +292,7 @@ fun TmdbDetailsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(detailsScrollState)
                 .navigationBarsPadding()
         ) {
             if (isPortrait) {
