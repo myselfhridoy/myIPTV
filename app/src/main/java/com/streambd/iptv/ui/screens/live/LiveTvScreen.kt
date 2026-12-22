@@ -561,6 +561,7 @@ fun LiveTvScreen(
                             ) { idx, category ->
                                 PlayzCategoryCard(
                                     category = category,
+                                    compact = isPhonePortrait,
                                     // key = "data arrived": the first card is
                                     // only composed once the categories exist,
                                     // and the key makes initialFocus fire then.
@@ -662,7 +663,8 @@ fun LiveTvScreen(
 private fun PlayzCategoryCard(
     category: LiveCategory,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val hasLogo = !category.logo.isNullOrBlank()
     val fallbackPalette = listOf(
@@ -673,72 +675,116 @@ private fun PlayzCategoryCard(
 
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (compact) Modifier.height(126.dp) else Modifier),
         shape = RoundedCornerShape(16.dp),
         containerColor = PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
         restingBorderColor = PlayzCardStroke,
         ringColor = PlayzPrimary,
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = if (compact) Alignment.Center else Alignment.CenterStart,
         propagateMinConstraints = true
     ) { _ ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(badgeBg.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center
+        if (compact) {
+            // Three-column phone grids are too narrow for a horizontal logo + title row.
+            // Stack the artwork and label so category names keep their natural word shape.
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                if (hasLogo) {
-                    RemoteImage(
-                        url = category.logo,
-                        label = category.name,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(7.dp),
-                        contentScale = ContentScale.Fit,
-                        sizeHint = ImageSizeHint.Logo
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.Tv,
-                        contentDescription = null,
-                        tint = badgeBg,
-                        modifier = Modifier.size(27.dp)
-                    )
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(badgeBg.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (hasLogo) {
+                        RemoteImage(
+                            url = category.logo,
+                            label = category.name,
+                            modifier = Modifier.fillMaxSize().padding(5.dp),
+                            contentScale = ContentScale.Fit,
+                            sizeHint = ImageSizeHint.Logo
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Tv,
+                            contentDescription = null,
+                            tint = badgeBg,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+                Spacer(Modifier.height(7.dp))
                 Text(
                     text = category.name,
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "WATCH CHANNELS",
-                    color = PlayzTextSecondary,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    modifier = Modifier.padding(top = 4.dp)
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
-            Text(
-                text = "›",
-                color = PlayzPrimary,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Light
-            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(badgeBg.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (hasLogo) {
+                        RemoteImage(
+                            url = category.logo,
+                            label = category.name,
+                            modifier = Modifier.fillMaxSize().padding(7.dp),
+                            contentScale = ContentScale.Fit,
+                            sizeHint = ImageSizeHint.Logo
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Tv,
+                            contentDescription = null,
+                            tint = badgeBg,
+                            modifier = Modifier.size(27.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = category.name,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "WATCH CHANNELS",
+                        color = PlayzTextSecondary,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                Text(
+                    text = "›",
+                    color = PlayzPrimary,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Light
+                )
+            }
         }
     }
 }
