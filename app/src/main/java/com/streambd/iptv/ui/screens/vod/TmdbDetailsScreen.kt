@@ -371,6 +371,16 @@ fun TmdbDetailsScreen(
                     )
                 }
             }
+            // Keep the synopsis as a full-width section below the hero/actions.
+            // It should not compete with the poster/title column on portrait screens.
+            if (!m.overview.isNullOrBlank()) {
+                OverviewSection(
+                    overview = m.overview.orEmpty(),
+                    isMovie = m.isMovie,
+                    isTv = isTv
+                )
+            }
+
             val castItems = credits?.cast.orEmpty().filter { it.name.isNotBlank() }.take(12)
             if (castItems.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp)) {
@@ -426,7 +436,7 @@ fun TmdbDetailsScreen(
                     Text("More Like This", color = scheme.onBackground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp))
                     LazyRow(contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(recommendations.filterNot { it.id == m.id }, key = { it.media_type + "_" + it.id }) { item ->
-                            FocusSurface(onClick = { tmdbViewModel.selectMedia(item); navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true } }, shape = RoundedCornerShape(12.dp), containerColor = scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.04f else 1f, modifier = Modifier.width(if (isTv) 148.dp else 116.dp)) {
+                            FocusSurface(onClick = { tmdbViewModel.selectMedia(item); navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true } }, shape = RoundedCornerShape(12.dp), containerColor = scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.04f else 1f, modifier = Modifier.width(if (isTv) 156.dp else 132.dp)) {
                                 Column {
                                     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(scheme.surfaceContainerHighest)) { RemoteImage(url = item.posterUrlCompact.ifEmpty { item.posterUrl }, label = item.displayTitle, contentScale = ContentScale.Crop, describe = false, sizeHint = ImageSizeHint.Poster, modifier = Modifier.fillMaxSize()) }
                                     Text(item.displayTitle, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(9.dp))
@@ -594,7 +604,7 @@ private fun DetailsInfo(
             ) {
                 Box(
                     modifier = Modifier
-                        .width(if (isCompact) 104.dp else 124.dp)
+                        .width(if (isCompact) 112.dp else 128.dp)
                         .aspectRatio(2f / 3f)
                         .clip(RoundedCornerShape(14.dp))
                         .background(scheme.surfaceContainerHigh)
@@ -688,20 +698,44 @@ private fun DetailsInfo(
             }
         }
 
-        if (!media.overview.isNullOrBlank()) {
-            Spacer(Modifier.height(18.dp))
-            Column(
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(scheme.surfaceContainerLow)
-                    .padding(if (isCompact) 16.dp else 20.dp)
-            ) {
-                Text(if (media.isMovie) "About this movie" else "About this series", color = scheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                Spacer(Modifier.height(8.dp))
-                Text(media.overview.orEmpty(), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun OverviewSection(
+    overview: String,
+    isMovie: Boolean,
+    isTv: Boolean
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = if (isTv) 48.dp else 20.dp,
+                end = if (isTv) 48.dp else 20.dp,
+                top = 12.dp,
+                bottom = 18.dp
+            )
+            .clip(RoundedCornerShape(20.dp))
+            .background(scheme.surfaceContainerLow)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
+    ) {
+        Text(
+            text = if (isMovie) "Overview" else "Series Overview",
+            color = scheme.onSurface,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = overview,
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge,
+            lineHeight = 25.sp
+        )
     }
 }
 
@@ -719,7 +753,7 @@ private fun TypeBadge(media: TmdbMedia) {
 private fun CastMemberCard(person: TmdbCastMember, isTv: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier.width(if (isTv) 112.dp else 92.dp),
+        modifier = Modifier.width(if (isTv) 120.dp else 104.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
