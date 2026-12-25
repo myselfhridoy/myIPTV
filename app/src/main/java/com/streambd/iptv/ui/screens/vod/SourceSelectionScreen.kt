@@ -353,7 +353,7 @@ private fun StreamList(
             streams.forEachIndexed { index, stream ->
                 StreamSourceCard(
                     stream = stream,
-                    shape = expressiveGroupShape(index, streams.size),
+                    shape = RoundedCornerShape(16.dp),
                     focusRequester = if (index == 0) firstFocusRequester else null,
                     onClick = { onClick(stream) }
                 )
@@ -398,7 +398,8 @@ private fun StreamSourceCard(
         shape = shape,
         containerColor = scheme.surfaceContainerLow,
         focusedContainerColor = scheme.surfaceContainerHigh,
-        focusScale = if (isTv) 1.025f else 1f,
+        restingBorderColor = scheme.outlineVariant.copy(alpha = 0.48f),
+        focusScale = if (isTv) 1.018f else 1f,
         focusRequester = focusRequester,
         contentAlignment = Alignment.CenterStart,
         propagateMinConstraints = true
@@ -406,12 +407,25 @@ private fun StreamSourceCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (isTv) 20.dp else 14.dp, vertical = if (isTv) 16.dp else 13.dp),
+                .padding(horizontal = if (isTv) 20.dp else 14.dp, vertical = if (isTv) 15.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
+            Box(
+                modifier = Modifier
+                    .size(if (isTv) 48.dp else 42.dp)
+                    .clip(CircleShape)
+                    .background(scheme.primary.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
             ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(if (isTv) 27.dp else 24.dp)
+                )
+            }
+            Spacer(Modifier.width(13.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = provider,
                     color = scheme.onSurface,
@@ -420,25 +434,29 @@ private fun StreamSourceCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(5.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     Box(
-                        modifier = Modifier.clip(RoundedCornerShape(5.dp))
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
                             .background(scheme.surfaceContainerHighest)
-                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = quality,
                             color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
                     }
                     if (!stream.type.isNullOrBlank()) {
                         Text(
                             text = stream.type.uppercase(),
-                            color = scheme.onSurfaceVariant,
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.82f),
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -446,15 +464,14 @@ private fun StreamSourceCard(
                     }
                 }
             }
-
-            Spacer(Modifier.width(10.dp))
-
+            Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Default.PlayArrow,
                 contentDescription = "Play source",
                 tint = scheme.primary,
-                modifier = Modifier.size(if (isTv) 30.dp else 26.dp)
+                modifier = Modifier.size(if (isTv) 28.dp else 24.dp)
             )
         }
     }
+}
 }
