@@ -390,7 +390,6 @@ private fun StreamSourceCard(
     val isTv = LocalDeviceProfile.current.isTv
     val quality = stream.quality.ifBlank { "AUTO" }
     val provider = stream.provider.ifBlank { "Unknown source" }
-    val isPremiumQuality = qualityRank(quality) >= 80
 
     FocusSurface(
         onClick = onClick,
@@ -473,5 +472,4 @@ private fun StreamSourceCard(
             )
         }
     }
-}
 }
