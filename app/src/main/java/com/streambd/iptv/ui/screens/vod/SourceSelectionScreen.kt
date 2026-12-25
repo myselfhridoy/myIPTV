@@ -118,9 +118,11 @@ fun SourceSelectionScreen(
     val streams = remember(streamsRaw) {
         streamsRaw
             .distinctBy { "${it.provider}|${it.quality}|${it.type.orEmpty()}|${it.url}" }
+            // Provider is the primary choice; quality only orders alternatives
+            // offered by the same provider.
             .sortedWith(
-                compareByDescending<StreamSource> { qualityRank(it.quality) }
-                    .thenBy { it.provider.lowercase() }
+                compareBy<StreamSource> { it.provider.lowercase() }
+                    .thenByDescending { qualityRank(it.quality) }
             )
     }
 
