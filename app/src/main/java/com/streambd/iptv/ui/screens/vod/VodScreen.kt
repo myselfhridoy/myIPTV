@@ -512,7 +512,7 @@ private fun PlayzVodHeroSlider(
     onMenuClick: (() -> Unit)? = null,
     onSearch: () -> Unit = {}
 ) {
-    val heroHeight = if (isMobilePortrait) 390.dp else 420.dp
+    val heroHeight = if (isMobilePortrait) 448.dp else 460.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
@@ -571,6 +571,20 @@ private fun PlayzVodHeroSlider(
                     .fillMaxSize()
                     .drawBehind { drawRect(bottomVignette) }
             )
+            // Add a restrained side scrim so the title remains legible over bright backdrops.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        drawRect(
+                            Brush.horizontalGradient(
+                                0f to Color(0x55070A10),
+                                0.58f to Color.Transparent,
+                                1f to Color.Transparent
+                            )
+                        )
+                    }
+            )
             // Keep status icons legible over bright artwork without moving the hero below the system bar.
             Box(
                 modifier = Modifier
@@ -620,14 +634,14 @@ private fun PlayzVodHeroSlider(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(16.dp),
+                     .padding(horizontal = 22.dp, vertical = 24.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = activeMedia.displayTitle,
                         color = Color.White,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -653,13 +667,13 @@ private fun PlayzVodHeroSlider(
                         .clip(RoundedCornerShape(24.dp))
                         .background(PlayzPrimary)
                         .clickable { onItemClick(activeMedia) }
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("More Info", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("More Info", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
             }
