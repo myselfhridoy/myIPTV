@@ -512,188 +512,198 @@ private fun PlayzVodHeroSlider(
     onMenuClick: (() -> Unit)? = null,
     onSearch: () -> Unit = {}
 ) {
-    val heroHeight = if (isMobilePortrait) 448.dp else 460.dp
+    val heroHeight = if (isMobilePortrait) 430.dp else 470.dp
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     LaunchedEffect(items.size) {
         if (items.size <= 1) return@LaunchedEffect
         while (true) {
-            delay(5000)
-            val next = (pagerState.currentPage + 1) % items.size
-            pagerState.animateScrollToPage(next)
+            delay(6500)
+            pagerState.animateScrollToPage((pagerState.currentPage + 1) % items.size)
         }
     }
 
-    val bottomVignette = remember {
+    val bottomScrim = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
-                0.20f to Color.Transparent,
-                0.70f to Color(0xBB0E1524),
-                1f to Color(0xEE0E1524)
+                0f to Color.Transparent,
+                0.34f to Color(0x18070A10),
+                0.62f to Color(0xA8070A10),
+                1f to Color(0xF5070A10)
             )
         )
     }
+    val topScrim = remember {
+        Brush.verticalGradient(
+            0f to Color(0xB8070A10),
+            0.72f to Color.Transparent
+        )
+    }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(heroHeight)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(heroHeight)
-        ) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize()
-            ) { page ->
-                val media = items[page]
-                val imageUrl = media.backdropUrl.ifEmpty { media.backdropUrlCompact }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable { onItemClick(media) }
-                ) {
-                    RemoteImage(
-                        url = imageUrl,
-                        label = media.displayTitle,
-                        contentScale = ContentScale.Crop,
-                        describe = false,
-                        sizeHint = ImageSizeHint.Backdrop,
-                        allowRgb565 = false,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            val media = items[page]
+            RemoteImage(
+                url = media.backdropUrl.ifEmpty { media.backdropUrlCompact },
+                label = media.displayTitle,
+                contentScale = ContentScale.Crop,
+                describe = false,
+                sizeHint = ImageSizeHint.Backdrop,
+                allowRgb565 = false,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable { onItemClick(media) }
+            )
+        }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawBehind { drawRect(bottomVignette) }
-            )
-            // Add a restrained side scrim so the title remains legible over bright backdrops.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawBehind {
-                        drawRect(
-                            Brush.horizontalGradient(
-                                0f to Color(0x55070A10),
-                                0.58f to Color.Transparent,
-                                1f to Color.Transparent
-                            )
-                        )
-                    }
-            )
-            // Keep status icons legible over bright artwork without moving the hero below the system bar.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(150.dp)
-                    .drawBehind {
-                        drawRect(
-                            Brush.verticalGradient(
-                                0f to Color(0x99070A10),
-                                0.72f to Color.Transparent
-                            )
-                        )
-                    }
-            )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (onMenuClick != null) {
-                    Icon(
-                        imageVector = Icons.Filled.Menu,
-                        contentDescription = "Open menu",
-                        tint = Color.White,
-                        modifier = Modifier.size(25.dp).clickable(onClick = onMenuClick)
-                    )
-                    Spacer(Modifier.width(12.dp))
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(bottomScrim) })
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(160.dp)
+                .drawBehind { drawRect(topScrim) }
+        )
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 18.dp, end = 18.dp, top = 9.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onMenuClick != null) {
+                FocusSurface(
+                    onClick = onMenuClick,
+                    modifier = Modifier.size(42.dp),
+                    shape = CircleShape,
+                    containerColor = Color(0x55000000),
+                    focusedContainerColor = PlayzPrimary,
+                    ringColor = Color.White,
+                    focusScale = 1f
+                ) {
+                    Icon(Icons.Filled.Menu, contentDescription = "Open menu", tint = Color.White)
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("STREAMPLAY", color = PlayzPrimary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.2.sp)
-                    Text("Movies & Series", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                }
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = "Search movies",
-                    tint = Color.White,
-                    modifier = Modifier.size(25.dp).clickable(onClick = onSearch)
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "STREAMPLAY",
+                    color = PlayzPrimary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 2.1.sp
+                )
+                Text(
+                    "Discover",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
             }
-
-            val activeMedia = items.getOrNull(pagerState.currentPage) ?: items.first()
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                     .padding(horizontal = 22.dp, vertical = 24.dp),
-                verticalAlignment = Alignment.Bottom
+            FocusSurface(
+                onClick = onSearch,
+                modifier = Modifier.size(42.dp),
+                shape = CircleShape,
+                containerColor = Color(0x55000000),
+                focusedContainerColor = PlayzPrimary,
+                ringColor = Color.White,
+                focusScale = 1f
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = activeMedia.displayTitle,
-                        color = Color.White,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val meta = listOfNotNull(
-                        if (activeMedia.isMovie) "Movie" else "Series",
-                        activeMedia.displayDate.take(4).takeIf { it.length == 4 },
-                        activeMedia.ratingText()?.let { "★ $it" }
-                    ).joinToString("  ·  ")
-                    if (meta.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = meta,
-                            color = PlayzTextSecondary,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
-                        )
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(PlayzPrimary)
-                        .clickable { onItemClick(activeMedia) }
-                         .padding(horizontal = 20.dp, vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(7.dp))
-                        Text("More Info", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
-                }
+                Icon(Icons.Filled.Search, contentDescription = "Search movies", tint = Color.White)
             }
         }
 
-        if (items.size > 1) {
-            Spacer(Modifier.height(8.dp))
+        val activeMedia = items.getOrNull(pagerState.currentPage) ?: items.first()
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 22.dp, end = 22.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(PlayzPrimary)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        if (activeMedia.isMovie) "MOVIE" else "SERIES",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp
+                    )
+                }
+                val year = activeMedia.displayDate.take(4).takeIf { it.length == 4 }
+                if (year != null) {
+                    Spacer(Modifier.width(9.dp))
+                    Text(year, color = Color.White.copy(alpha = 0.86f), style = MaterialTheme.typography.labelLarge)
+                }
+                activeMedia.ratingText()?.let {
+                    Spacer(Modifier.width(9.dp))
+                    Text("★ $it", color = Color(0xFFFFD27A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(Modifier.height(9.dp))
+            Text(
+                text = activeMedia.displayTitle,
+                color = Color.White,
+                style = if (isMobilePortrait) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(15.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                repeat(items.size) { idx ->
-                    val isCurrent = idx == pagerState.currentPage
-                    Box(
-                        modifier = Modifier
-                            .width(if (isCurrent) 20.dp else 7.dp)
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(100.dp))
-                            .background(if (isCurrent) PlayzPrimary else PlayzCardStroke)
-                    )
+                FocusSurface(
+                    onClick = { onItemClick(activeMedia) },
+                    modifier = Modifier.height(46.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    containerColor = Color.White,
+                    focusedContainerColor = Color(0xFFEDEDED),
+                    ringColor = PlayzPrimary,
+                    focusScale = 1.02f
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 17.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF111318), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("View Details", color = Color(0xFF111318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                if (items.size > 1) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(items.size) { index ->
+                            Box(
+                                Modifier
+                                    .width(if (index == pagerState.currentPage) 21.dp else 6.dp)
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (index == pagerState.currentPage) PlayzPrimary else Color.White.copy(alpha = 0.55f))
+                            )
+                        }
+                    }
                 }
             }
         }
