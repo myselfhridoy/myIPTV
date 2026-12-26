@@ -803,16 +803,57 @@ private fun LazyMediaSection(
     onClick: (TmdbMedia) -> Unit
 ) {
     val d = AppTheme.dimens
-    val spacing = if (isMobilePortrait) 8.dp else 12.dp
+    val spacing = if (isMobilePortrait) 10.dp else 13.dp
 
     Column {
-        SectionHeader(
-            title = title,
-            actionLabel = "View All",
-            onAction = onViewAll
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = d.screenPaddingH, end = d.screenPaddingH, top = 4.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = PlayzTextPrimary,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${mediaList.size} titles",
+                    color = PlayzTextSecondary,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            FocusSurface(
+                onClick = onViewAll,
+                modifier = Modifier.height(34.dp),
+                shape = RoundedCornerShape(9.dp),
+                containerColor = Color(0x1FFFFFFF),
+                focusedContainerColor = PlayzPrimary,
+                restingBorderColor = PlayzCardStroke,
+                ringColor = PlayzPrimary,
+                focusScale = 1f
+            ) {
+                Text(
+                    "See all",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+            }
+        }
+
         LazyRow(
-            contentPadding = PaddingValues(start = d.screenPaddingH, end = d.screenPaddingH, top = 8.dp, bottom = 6.dp),
+            contentPadding = PaddingValues(
+                start = d.screenPaddingH,
+                end = d.screenPaddingH,
+                top = 9.dp,
+                bottom = 8.dp
+            ),
             horizontalArrangement = Arrangement.spacedBy(spacing)
         ) {
             itemsIndexed(
