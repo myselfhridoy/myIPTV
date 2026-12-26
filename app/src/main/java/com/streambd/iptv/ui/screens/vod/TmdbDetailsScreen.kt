@@ -507,12 +507,67 @@ fun TmdbDetailsScreen(
             if (recommendations.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                     Text("More Like This", color = scheme.onBackground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp))
-                    LazyRow(contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                         items(recommendations.filterNot { it.id == m.id }, key = { it.media_type + "_" + it.id }) { item ->
-                            FocusSurface(onClick = { tmdbViewModel.selectMedia(item); navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true } }, shape = RoundedCornerShape(12.dp), containerColor = scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.04f else 1f, modifier = Modifier.width(if (isTv) 156.dp else 132.dp)) {
+                            FocusSurface(
+                                onClick = {
+                                    tmdbViewModel.selectMedia(item)
+                                    navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true }
+                                },
+                                shape = RoundedCornerShape(13.dp),
+                                containerColor = scheme.surfaceContainerLow,
+                                focusedContainerColor = scheme.surfaceContainerHigh,
+                                focusScale = if (isTv) 1.04f else 1f,
+                                modifier = Modifier.width(if (isTv) 166.dp else 142.dp)
+                            ) {
                                 Column {
-                                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(scheme.surfaceContainerHighest)) { RemoteImage(url = item.posterUrlCompact.ifEmpty { item.posterUrl }, label = item.displayTitle, contentScale = ContentScale.Crop, describe = false, sizeHint = ImageSizeHint.Poster, modifier = Modifier.fillMaxSize()) }
-                                    Text(item.displayTitle, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(9.dp))
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(2f / 3f)
+                                            .background(scheme.surfaceContainerHighest)
+                                    ) {
+                                        RemoteImage(
+                                            url = item.posterUrlCompact.ifEmpty { item.posterUrl },
+                                            label = item.displayTitle,
+                                            contentScale = ContentScale.Crop,
+                                            describe = false,
+                                            sizeHint = ImageSizeHint.Poster,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        val rating = item.vote_average?.takeIf { it > 0 }
+                                        if (rating != null) {
+                                            Text(
+                                                "★ " + String.format(Locale.US, "%.1f", rating),
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomStart)
+                                                    .padding(7.dp)
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .background(Color(0xCC000000))
+                                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                    Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+                                        Text(
+                                            item.displayTitle,
+                                            color = scheme.onSurface,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val year = item.displayDate.takeIf { it.length >= 4 }?.take(4)
+                                        if (year != null) {
+                                            Text(year, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
                                 }
                             }
                         }
