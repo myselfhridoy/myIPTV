@@ -826,14 +826,14 @@ private fun TypeBadge(media: TmdbMedia) {
 private fun CastMemberCard(person: TmdbCastMember, isTv: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier.width(if (isTv) 120.dp else 104.dp),
+        modifier = Modifier.width(if (isTv) 132.dp else 112.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(CircleShape)
+                .aspectRatio(3f / 4f)
+                .clip(RoundedCornerShape(12.dp))
                 .background(scheme.surfaceContainerHigh)
         ) {
             if (person.profileUrl.isNotBlank()) {
@@ -847,11 +847,11 @@ private fun CastMemberCard(person: TmdbCastMember, isTv: Boolean) {
                 )
             }
         }
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = person.name,
             color = scheme.onSurface,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -867,7 +867,6 @@ private fun CastMemberCard(person: TmdbCastMember, isTv: Boolean) {
         }
     }
 }
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MetaRow(media: TmdbMedia, runtime: Int?, totalSeasons: Int?) {
