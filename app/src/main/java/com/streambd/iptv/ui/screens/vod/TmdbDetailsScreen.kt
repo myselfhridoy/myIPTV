@@ -408,21 +408,98 @@ fun TmdbDetailsScreen(
                     if (episodeItems.isEmpty()) {
                         Text("Episode information is not available right now.", color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp))
                     } else {
-                        LazyRow(contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(episodeItems, key = { it.id }) { ep ->
-                                val isSelectedEpisode = ep.episode_number == effectiveEpisode
-                            FocusSurface(onClick = { localEpisode = ep.episode_number; mainViewModel.setVodSelection(m.id, selectedSeasonObj.season_number, ep.episode_number) }, shape = RoundedCornerShape(14.dp), containerColor = if (isSelectedEpisode) scheme.secondaryContainer else scheme.surfaceContainerLow, focusedContainerColor = scheme.surfaceContainerHigh, focusScale = if (isTv) 1.03f else 1f, modifier = Modifier.width(if (isTv) 280.dp else 238.dp)) {
-                                    Column {
-                                        Box(Modifier.fillMaxWidth().height(if (isTv) 132.dp else 112.dp).background(scheme.surfaceContainerHighest)) {
-                                            if (ep.stillUrl.isNotBlank()) RemoteImage(url = ep.stillUrl, label = ep.name ?: "Episode", contentScale = ContentScale.Crop, describe = false, sizeHint = ImageSizeHint.Backdrop, modifier = Modifier.fillMaxSize())
-                                            Text(if (isSelectedEpisode) "NOW SELECTED · E${ep.episode_number}" else "E${ep.episode_number}", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xCC000000)).padding(horizontal = 7.dp, vertical = 5.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = if (isTv) 48.dp else 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        episodeItems.forEach { ep ->
+                            val isSelectedEpisode = ep.episode_number == effectiveEpisode
+                            FocusSurface(
+                                onClick = {
+                                    localEpisode = ep.episode_number
+                                    mainViewModel.setVodSelection(m.id, selectedSeasonObj.season_number, ep.episode_number)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                containerColor = if (isSelectedEpisode) scheme.secondaryContainer else scheme.surfaceContainerLow,
+                                focusedContainerColor = scheme.surfaceContainerHigh,
+                                restingBorderColor = if (isSelectedEpisode) scheme.primary.copy(alpha = 0.75f) else Color.Transparent,
+                                focusScale = if (isTv) 1.015f else 1f,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .width(if (isTv) 150.dp else 112.dp)
+                                            .height(if (isTv) 88.dp else 68.dp)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(scheme.surfaceContainerHighest)
+                                    ) {
+                                        if (ep.stillUrl.isNotBlank()) {
+                                            RemoteImage(
+                                                url = ep.stillUrl,
+                                                label = ep.name ?: "Episode",
+                                                contentScale = ContentScale.Crop,
+                                                describe = false,
+                                                sizeHint = ImageSizeHint.Backdrop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
                                         }
-                                        Column(Modifier.padding(12.dp)) {
-                                            Text(ep.name?.takeIf { it.isNotBlank() } ?: ("Episode " + ep.episode_number), color = scheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            val meta = listOfNotNull(ep.runtime?.takeIf { it > 0 }?.let { it.toString() + " min" }, ep.air_date?.takeIf { it.length >= 4 }?.take(4)).joinToString(" · ")
-                                            if (meta.isNotBlank()) Text(meta, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                                            if (!ep.overview.isNullOrBlank()) Text(ep.overview, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+                                        Text(
+                                            "E${ep.episode_number}",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .padding(6.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(Color(0xCC000000))
+                                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(start = 12.dp, end = 5.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            ep.name?.takeIf { it.isNotBlank() } ?: ("Episode " + ep.episode_number),
+                                            color = scheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val meta = listOfNotNull(
+                                            ep.runtime?.takeIf { it > 0 }?.let { "${it} min" },
+                                            ep.air_date?.takeIf { it.length >= 4 }?.take(4)
+                                        ).joinToString(" · ")
+                                        if (meta.isNotBlank()) {
+                                            Text(meta, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                                         }
+                                        if (!ep.overview.isNullOrBlank()) {
+                                            Text(
+                                                ep.overview,
+                                                color = scheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    if (isSelectedEpisode) {
+                                        Text("✓", color = scheme.primary, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 5.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
                                     }
                                 }
                             }
