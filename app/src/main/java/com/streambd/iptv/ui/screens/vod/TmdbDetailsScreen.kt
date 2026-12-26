@@ -39,6 +39,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -837,6 +838,9 @@ private fun OverviewSection(
     isTv: Boolean
 ) {
     val scheme = MaterialTheme.colorScheme
+    var expanded by rememberSaveable(overview) { mutableStateOf(false) }
+    val canExpand = overview.length > 260
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -862,8 +866,29 @@ private fun OverviewSection(
             text = overview,
             color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge,
-            lineHeight = 25.sp
+            lineHeight = 25.sp,
+            maxLines = if (canExpand && !expanded) 4 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis
         )
+        if (canExpand) {
+            Spacer(Modifier.height(8.dp))
+            FocusSurface(
+                onClick = { expanded = !expanded },
+                modifier = Modifier,
+                shape = RoundedCornerShape(8.dp),
+                containerColor = Color.Transparent,
+                focusedContainerColor = scheme.surfaceContainerHigh,
+                focusScale = 1f
+            ) {
+                Text(
+                    text = if (expanded) "Show less" else "Read more",
+                    color = scheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+        }
     }
 }
 
