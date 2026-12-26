@@ -503,7 +503,6 @@ fun TmdbDetailsScreen(
                     }
                 }
             }
-            }
 
             if (recommendations.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
