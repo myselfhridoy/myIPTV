@@ -385,13 +385,25 @@ fun TmdbDetailsScreen(
             val castItems = credits?.cast.orEmpty().filter { it.name.isNotBlank() }.take(12)
             if (castItems.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp)) {
-                    Text(
-                        text = "Top Cast",
-                        color = scheme.onBackground,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Top Cast",
+                            color = scheme.onBackground,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = castItems.size.toString(),
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -405,7 +417,25 @@ fun TmdbDetailsScreen(
             if (!m.isMovie && selectedSeasonObj != null) {
                 val episodeItems = seasonDetails?.takeIf { it.season_number == selectedSeasonObj.season_number }?.episodes.orEmpty()
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp)) {
-                    Text("Season " + selectedSeasonObj.season_number + " · Episodes", color = scheme.onBackground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Season " + selectedSeasonObj.season_number,
+                            color = scheme.onBackground,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (episodeItems.isEmpty()) "Episodes" else episodeItems.size.toString() + " episodes",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                     if (episodeItems.isEmpty()) {
                         Text("Episode information is not available right now.", color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp))
                     } else {
@@ -507,12 +537,31 @@ fun TmdbDetailsScreen(
 
             if (recommendations.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-                    Text("More Like This", color = scheme.onBackground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp))
+                    val relatedItems = recommendations.filterNot { it.id == m.id }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = if (isTv) 48.dp else 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "More Like This",
+                            color = scheme.onBackground,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = relatedItems.size.toString(),
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = if (isTv) 48.dp else 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        items(recommendations.filterNot { it.id == m.id }, key = { it.media_type + "_" + it.id }) { item ->
+                        items(relatedItems, key = { it.media_type + "_" + it.id }) { item ->
                             FocusSurface(
                                 onClick = {
                                     tmdbViewModel.selectMedia(item)
@@ -538,6 +587,18 @@ fun TmdbDetailsScreen(
                                             describe = false,
                                             sizeHint = ImageSizeHint.Poster,
                                             modifier = Modifier.fillMaxSize()
+                                        )
+                                        Text(
+                                            text = if (item.media_type == "tv") "SERIES" else "MOVIE",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(7.dp)
+                                                .clip(RoundedCornerShape(5.dp))
+                                                .background(Color(0xCC000000))
+                                                .padding(horizontal = 7.dp, vertical = 4.dp)
                                         )
                                         val rating = item.vote_average?.takeIf { it > 0 }
                                         if (rating != null) {
