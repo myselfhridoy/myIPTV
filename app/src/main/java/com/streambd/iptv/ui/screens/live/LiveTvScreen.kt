@@ -561,6 +561,7 @@ fun LiveTvScreen(
                             ) { idx, category ->
                                 PlayzCategoryCard(
                                     category = category,
+                                    channelCount = allChannelsMap[category.name]?.size,
                                     compact = isPhonePortrait,
                                     // key = "data arrived": the first card is
                                     // only composed once the categories exist,
@@ -662,6 +663,7 @@ fun LiveTvScreen(
 @Composable
 private fun PlayzCategoryCard(
     category: LiveCategory,
+    channelCount: Int?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false
@@ -729,6 +731,16 @@ private fun PlayzCategoryCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (channelCount != null) {
+                    Text(
+                        text = "$channelCount CHANNELS",
+                        color = PlayzTextSecondary,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.5.sp,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
             }
         } else {
             Row(
@@ -770,11 +782,11 @@ private fun PlayzCategoryCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "WATCH CHANNELS",
+                        text = channelCount?.let { "$it CHANNELS" } ?: "CHANNELS",
                         color = PlayzTextSecondary,
-                        fontSize = 8.sp,
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
+                        letterSpacing = 0.7.sp,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
