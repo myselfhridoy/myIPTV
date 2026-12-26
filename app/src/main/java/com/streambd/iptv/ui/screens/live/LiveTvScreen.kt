@@ -115,8 +115,8 @@ fun LiveTvScreen(
     // Hoisted above `when (selectedCategoryName)` so returning from any category preserves exact scroll position!
     val categoryGridState = rememberLazyGridState()
 
-    val categoryColumns = if (isPhonePortrait) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 132.dp)
-    val channelColumns = if (isPhonePortrait) GridCells.Fixed(4) else GridCells.Adaptive(minSize = d.channelCardWidth)
+    val categoryColumns = if (isPhonePortrait) GridCells.Fixed(2) else GridCells.Adaptive(minSize = 176.dp)
+    val channelColumns = if (isPhonePortrait) GridCells.Fixed(3) else GridCells.Adaptive(minSize = d.channelCardWidth)
 
     // Fetch channels immediately when user taps a category
     LaunchedEffect(categories, selectedCategoryName, isLoading) {
@@ -396,7 +396,7 @@ fun LiveTvScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = if (isTv) 28.dp else 14.dp, vertical = if (isTv) 18.dp else 12.dp)
+                    .padding(horizontal = if (isTv) 28.dp else 14.dp, vertical = if (isTv) 18.dp else 8.dp)
             ) {
                 androidx.compose.material3.Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -677,7 +677,7 @@ private fun PlayzCategoryCard(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .then(if (compact) Modifier.height(126.dp) else Modifier),
+            .then(if (compact) Modifier.height(142.dp) else Modifier),
         shape = RoundedCornerShape(16.dp),
         containerColor = PlayzCardBg,
         focusedContainerColor = PlayzTabActiveGlow,
@@ -696,7 +696,7 @@ private fun PlayzCategoryCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(52.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .background(badgeBg.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center
