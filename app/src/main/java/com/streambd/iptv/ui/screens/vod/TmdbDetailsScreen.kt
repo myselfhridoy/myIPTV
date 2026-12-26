@@ -495,10 +495,6 @@ fun TmdbDetailsScreen(
                                     }
                                     if (isSelectedEpisode) {
                                         Text("✓", color = scheme.primary, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 5.dp))
-                                    }
-                                }
-                            }
-                        }
                     }
                                     }
                                 }
