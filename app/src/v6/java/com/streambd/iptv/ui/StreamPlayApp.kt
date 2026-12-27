@@ -44,6 +44,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.streambd.iptv.data.Channel
+import com.streambd.iptv.data.fetchChannels
+import com.streambd.iptv.data.fetchPlaylist
+import com.streambd.iptv.data.mergeChannels
+import com.streambd.iptv.data.savePlaylistUrl
+import com.streambd.iptv.data.savedPlaylistUrl
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,22 +78,43 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 private sealed interface Screen {
     data object Tabs : Screen
     data class Detail(val title: String) : Screen
-    data class Player(val title: String) : Screen
+    data class Player(val channel: Channel) : Screen
 }
 
 @Composable
 fun StreamPlayApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
     var screen by remember { mutableStateOf<Screen>(Screen.Tabs) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var liveState by remember { mutableStateOf<LiveState>(LiveState.Loading) }
+    var playlistUrl by remember { mutableStateOf(savedPlaylistUrl(context)) }
+    var playlistCount by remember { mutableStateOf(0) }
+
+    fun loadLive() {
+        liveState = LiveState.Loading
+        scope.launch {
+            try {
+                val catalogue = fetchChannels()
+                val playlist = if (playlistUrl.isBlank()) emptyList()
+                    else runCatching { fetchPlaylist(playlistUrl) }.getOrDefault(emptyList())
+                playlistCount = playlist.size
+                liveState = LiveState.Content(mergeChannels(catalogue, playlist))
+            } catch (e: Exception) {
+                liveState = LiveState.Error(e.message ?: "Network error")
+            }
+        }
+    }
+    LaunchedEffect(Unit) { loadLive() }
 
     when (val current = screen) {
         is Screen.Detail -> DetailScreen(
             title = current.title,
-            onPlay = { screen = Screen.Player(current.title) },
+            onPlay = { screen = Screen.Tabs; tab = Tab.LiveTv },
             onBack = { screen = Screen.Tabs }
         )
-        is Screen.Player -> PlayerScreen(
-            title = current.title,
+        is Screen.Player -> LivePlayerScreen(
+            channel = current.channel,
             onBack = { screen = Screen.Tabs }
         )
         Screen.Tabs -> Scaffold(
@@ -115,10 +146,16 @@ fun StreamPlayApp() {
             ) {
                 when (tab) {
                     Tab.Home -> HomeScreen(onOpenDetail = { screen = Screen.Detail(it) })
-                    Tab.LiveTv -> LiveTvScreen(onPlay = { screen = Screen.Player(it) })
+                    Tab.LiveTv -> LiveTvScreen(state = liveState, onRetry = { loadLive() }, onPlay = { screen = Screen.Player(it) }, onAddPlaylist = { tab = Tab.MyStuff })
                     Tab.Movies -> MoviesScreen(onOpenDetail = { screen = Screen.Detail(it) })
                     Tab.Search -> SearchScreen()
-                    Tab.MyStuff -> MyStuffScreen()
+                    Tab.MyStuff -> MyStuffScreen(
+                        playlistUrl = playlistUrl,
+                        playlistCount = playlistCount,
+                        onSavePlaylist = { url ->
+                            playlistUrl = url; savePlaylistUrl(context, url); loadLive()
+                        }
+                    )
                 }
             }
         }
@@ -254,43 +291,6 @@ private fun HeroBanner(onPlay: () -> Unit) {
 }
 
 @Composable
-private fun LiveTvScreen(onPlay: (String) -> Unit) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader("Live TV")
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(
-                listOf(
-                    "News 24", "Sports One", "Music Box",
-                    "Cinema BD", "Kids World", "Docu Plus"
-                )
-            ) { name ->
-                Box(
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(StreamPlayColors.Surface)
-                        .clickable { onPlay(name) }
-                        .padding(8.dp)
-                ) {
-                    LiveBadge(modifier = Modifier.align(Alignment.TopStart))
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = StreamPlayColors.OnSurface,
-                        modifier = Modifier.align(Alignment.BottomStart)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun MoviesScreen(onOpenDetail: (String) -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader("Movies / Series")
@@ -333,28 +333,45 @@ private fun SearchScreen() {
 }
 
 @Composable
-private fun MyStuffScreen() {
+private fun MyStuffScreen(playlistUrl: String, playlistCount: Int, onSavePlaylist: (String) -> Unit) {
+    var url by remember(playlistUrl) { mutableStateOf(playlistUrl) }
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ScreenHeader("My Stuff")
-        listOf("Watchlist", "History", "Downloads", "Settings").forEach { item ->
+        Text("আমার M3U Playlist", style = MaterialTheme.typography.titleMedium,
+            color = StreamPlayColors.OnSurface)
+        Text(
+            if (playlistUrl.isBlank()) "নিজের playlist URL যোগ করলে Live TV channel গুলো চলবে।"
+            else "Playlist থেকে $playlistCount টা channel পাওয়া গেছে।",
+            style = MaterialTheme.typography.bodyMedium,
+            color = StreamPlayColors.OnSurfaceVariant
+        )
+        OutlinedTextField(
+            value = url, onValueChange = { url = it }, singleLine = true,
+            placeholder = { Text("https://example.com/playlist.m3u") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { onSavePlaylist(url.trim()) }, shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = StreamPlayColors.Primary)) {
+                Text("Save playlist", color = Color.White)
+            }
+            if (playlistUrl.isNotBlank()) Button(
+                onClick = { url = ""; onSavePlaylist("") }, shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = StreamPlayColors.SurfaceVariant)) {
+                Text("Remove", color = StreamPlayColors.OnSurface)
+            }
+        }
+        listOf("Watchlist", "History", "Settings").forEach { item ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(StreamPlayColors.Surface)
-                    .padding(16.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(StreamPlayColors.Surface).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = item,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = StreamPlayColors.OnSurface
-                )
+                Text(item, style = MaterialTheme.typography.titleMedium,
+                    color = StreamPlayColors.OnSurface)
             }
         }
     }
@@ -410,7 +427,7 @@ private fun DetailScreen(title: String, onPlay: () -> Unit, onBack: () -> Unit) 
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Text("Play")
+                    Text("Watch Live TV")
                 }
                 Text(
                     text = "Synopsis, seasons/episodes and More Like This land with real data.",
@@ -419,54 +436,6 @@ private fun DetailScreen(title: String, onPlay: () -> Unit, onBack: () -> Unit) 
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun PlayerScreen(title: String, onBack: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-    ) {
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(StreamPlayColors.Primary),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = "Play",
-                    tint = Color.White,
-                    modifier = Modifier.size(40.dp)
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White
-            )
-            Text(
-                text = "Player placeholder - Media3 wiring is a later sprint.",
-                style = MaterialTheme.typography.labelSmall,
-                color = StreamPlayColors.OnSurfaceVariant
-            )
-        }
-        Text(
-            text = "‹ Back",
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .clickable { onBack() }
-                .padding(16.dp)
-        )
     }
 }
 
