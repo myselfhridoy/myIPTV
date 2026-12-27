@@ -5,6 +5,14 @@ plugins {
 
 android {
     namespace = "com.streambd.iptv"
+    sourceSets {
+        getByName("main") {
+            java.setSrcDirs(listOf("src/v6/java"))
+            res.setSrcDirs(listOf("src/v6/res"))
+            manifest.srcFile("src/v6/AndroidManifest.xml")
+            assets.setSrcDirs(emptyList<String>())
+        }
+    }
     compileSdk = 36
 
     defaultConfig {
