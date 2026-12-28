@@ -26,6 +26,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +52,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.streambd.iptv.data.Channel
+import com.streambd.iptv.data.ChannelSource
 import com.streambd.iptv.ui.theme.StreamPlayColors
 
 sealed interface LiveState {
@@ -64,12 +66,13 @@ sealed interface LiveState {
 fun LiveTvScreen(
     state: LiveState,
     onRetry: () -> Unit,
-    onPlay: (Channel) -> Unit,
+    onPlay: (Channel, Int) -> Unit,
     onAddPlaylist: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var group by remember { mutableStateOf<String?>(null) }
     var noStream by remember { mutableStateOf<Channel?>(null) }
+    var picking by remember { mutableStateOf<Channel?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         Text("Live TV", style = MaterialTheme.typography.headlineSmall,
@@ -143,7 +146,11 @@ fun LiveTvScreen(
                 ) {
                     items(filtered, key = { it.id + it.name }) { ch ->
                         ChannelCard(ch) {
-                            if (ch.streamUrl != null) onPlay(ch) else noStream = ch
+                            when {
+                                ch.sources.isEmpty() -> noStream = ch
+                                ch.sources.size == 1 -> onPlay(ch, 0)
+                                else -> picking = ch
+                            }
                         }
                     }
                 }
@@ -161,6 +168,69 @@ fun LiveTvScreen(
             dismissButton = { TextButton(onClick = { noStream = null }) { Text("বন্ধ") } }
         )
     }
+    picking?.let { ch ->
+        SourcePickerSheet(
+            channel = ch,
+            selectedIndex = -1,
+            onDismiss = { picking = null },
+            onPick = { index -> picking = null; onPlay(ch, index) }
+        )
+    }
+}
+
+/** Bottom sheet listing every source of a multi-source channel. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SourcePickerSheet(
+    channel: Channel,
+    selectedIndex: Int,
+    onDismiss: () -> Unit,
+    onPick: (Int) -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = StreamPlayColors.Surface
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(channel.name, style = MaterialTheme.typography.titleMedium,
+                color = StreamPlayColors.OnSurface)
+            Text("${channel.sources.size} sources", style = MaterialTheme.typography.labelSmall,
+                color = StreamPlayColors.OnSurfaceVariant)
+            channel.sources.forEachIndexed { index, source ->
+                SourceRow(source, index, selected = index == selectedIndex) { onPick(index) }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun SourceRow(source: ChannelSource, index: Int, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) StreamPlayColors.Primary else StreamPlayColors.SurfaceVariant
+            )
+            .clickable { onClick() }.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column {
+            Text("Source ${index + 1}", style = MaterialTheme.typography.bodyMedium,
+                color = Color.White)
+            Text(
+                if (source.entryName.equals(source.playlistName, true)) source.playlistName
+                else "${source.playlistName} • ${source.entryName}",
+                style = MaterialTheme.typography.labelSmall,
+                color = StreamPlayColors.OnSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (selected) Text("▶", color = Color.White)
+    }
 }
 
 @Composable
@@ -176,10 +246,17 @@ private fun ChannelCard(channel: Channel, onClick: () -> Unit) {
                 model = channel.logo, contentDescription = channel.name,
                 contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(6.dp)
             ) else Text(channel.name.take(2), color = StreamPlayColors.Primary)
-            if (channel.streamUrl != null) Box(
+            if (channel.sources.isNotEmpty()) Box(
                 Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(6.dp))
                     .background(StreamPlayColors.Live).padding(horizontal = 6.dp, vertical = 2.dp)
             ) { Text("LIVE", style = MaterialTheme.typography.labelSmall, color = Color.White) }
+            if (channel.sources.size > 1) Box(
+                Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(6.dp))
+                    .background(StreamPlayColors.Primary).padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text("${channel.sources.size} sources",
+                    style = MaterialTheme.typography.labelSmall, color = Color.White)
+            }
         }
         Spacer(Modifier.height(6.dp))
         Text(channel.name, style = MaterialTheme.typography.bodyMedium,
@@ -190,13 +267,18 @@ private fun ChannelCard(channel: Channel, onClick: () -> Unit) {
 }
 
 @Composable
-fun LivePlayerScreen(channel: Channel, onBack: () -> Unit) {
+fun LivePlayerScreen(channel: Channel, initialSourceIndex: Int = 0, onBack: () -> Unit) {
     val context = LocalContext.current
+    var sourceIndex by remember(channel.id) {
+        mutableStateOf(initialSourceIndex.coerceIn(0, (channel.sources.size - 1).coerceAtLeast(0)))
+    }
+    var pickingSource by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var retryKey by remember { mutableStateOf(0) }
-    val player = remember(channel.streamUrl, retryKey) {
+    val source = channel.sources.getOrNull(sourceIndex)
+    val player = remember(source?.streamUrl, retryKey) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(channel.streamUrl ?: ""))
+            setMediaItem(MediaItem.fromUri(source?.streamUrl ?: ""))
             playWhenReady = true
             prepare()
         }
@@ -214,11 +296,32 @@ fun LivePlayerScreen(channel: Channel, onBack: () -> Unit) {
             update = { it.player = player },
             modifier = Modifier.fillMaxSize()
         )
-        Row(Modifier.align(Alignment.TopStart).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("‹ Back", color = Color.White,
-                modifier = Modifier.clickable { onBack() }.padding(8.dp))
-            Text(channel.name, style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("‹ Back", color = Color.White,
+                    modifier = Modifier.clickable { onBack() }.padding(8.dp))
+                Column {
+                    Text(channel.name, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    if (source != null) Text(
+                        "Source ${sourceIndex + 1} • ${source.playlistName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = StreamPlayColors.OnSurfaceVariant
+                    )
+                }
+            }
+            if (channel.sources.size > 1) Box(
+                Modifier.clip(RoundedCornerShape(24.dp))
+                    .background(StreamPlayColors.Primary)
+                    .clickable { pickingSource = true }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text("Sources (${channel.sources.size})",
+                    style = MaterialTheme.typography.labelSmall, color = Color.White)
+            }
         }
         error?.let { msg ->
             Column(Modifier.align(Alignment.Center).padding(24.dp),
@@ -227,11 +330,30 @@ fun LivePlayerScreen(channel: Channel, onBack: () -> Unit) {
                 Text("Stream চলছে না", style = MaterialTheme.typography.titleMedium, color = Color.White)
                 Text(msg, style = MaterialTheme.typography.bodyMedium,
                     color = StreamPlayColors.OnSurfaceVariant)
-                Button(onClick = { error = null; retryKey++ }, shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = StreamPlayColors.Primary)) {
-                    Text("আবার চেষ্টা", color = Color.White)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = { error = null; retryKey++ }, shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = StreamPlayColors.Primary)) {
+                        Text("আবার চেষ্টা", color = Color.White)
+                    }
+                    if (channel.sources.size > 1) Button(
+                        onClick = { pickingSource = true }, shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = StreamPlayColors.SurfaceVariant)) {
+                        Text("অন্য source", color = Color.White)
+                    }
                 }
             }
         }
+    }
+    if (pickingSource) {
+        SourcePickerSheet(
+            channel = channel,
+            selectedIndex = sourceIndex,
+            onDismiss = { pickingSource = false },
+            onPick = { index ->
+                pickingSource = false
+                error = null
+                sourceIndex = index
+            }
+        )
     }
 }

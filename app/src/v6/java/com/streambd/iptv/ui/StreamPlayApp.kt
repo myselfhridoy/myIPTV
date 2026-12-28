@@ -48,11 +48,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.streambd.iptv.data.Channel
+import com.streambd.iptv.data.PlaylistRef
 import com.streambd.iptv.data.fetchChannels
-import com.streambd.iptv.data.fetchPlaylist
+import com.streambd.iptv.data.fetchPlaylists
 import com.streambd.iptv.data.mergeChannels
-import com.streambd.iptv.data.savePlaylistUrl
-import com.streambd.iptv.data.savedPlaylistUrl
+import com.streambd.iptv.data.savePlaylists
+import com.streambd.iptv.data.savedPlaylists
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +79,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 private sealed interface Screen {
     data object Tabs : Screen
     data class Detail(val title: String) : Screen
-    data class Player(val channel: Channel) : Screen
+    data class Player(val channel: Channel, val sourceIndex: Int) : Screen
 }
 
 @Composable
@@ -88,18 +89,19 @@ fun StreamPlayApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var liveState by remember { mutableStateOf<LiveState>(LiveState.Loading) }
-    var playlistUrl by remember { mutableStateOf(savedPlaylistUrl(context)) }
-    var playlistCount by remember { mutableStateOf(0) }
+    var playlists by remember { mutableStateOf(savedPlaylists(context)) }
+    var playlistCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
     fun loadLive() {
         liveState = LiveState.Loading
         scope.launch {
             try {
                 val catalogue = fetchChannels()
-                val playlist = if (playlistUrl.isBlank()) emptyList()
-                    else runCatching { fetchPlaylist(playlistUrl) }.getOrDefault(emptyList())
-                playlistCount = playlist.size
-                liveState = LiveState.Content(mergeChannels(catalogue, playlist))
+                val fetched = fetchPlaylists(playlists)
+                playlistCounts = fetched.mapValues { it.value.size }
+                // Keep playlist order so Source 1/2... numbering is stable.
+                val ordered = playlists.map { fetched[it.url].orEmpty() }
+                liveState = LiveState.Content(mergeChannels(catalogue, ordered))
             } catch (e: Exception) {
                 liveState = LiveState.Error(e.message ?: "Network error")
             }
@@ -115,6 +117,7 @@ fun StreamPlayApp() {
         )
         is Screen.Player -> LivePlayerScreen(
             channel = current.channel,
+            initialSourceIndex = current.sourceIndex,
             onBack = { screen = Screen.Tabs }
         )
         Screen.Tabs -> Scaffold(
@@ -146,14 +149,14 @@ fun StreamPlayApp() {
             ) {
                 when (tab) {
                     Tab.Home -> HomeScreen(onOpenDetail = { screen = Screen.Detail(it) })
-                    Tab.LiveTv -> LiveTvScreen(state = liveState, onRetry = { loadLive() }, onPlay = { screen = Screen.Player(it) }, onAddPlaylist = { tab = Tab.MyStuff })
+                    Tab.LiveTv -> LiveTvScreen(state = liveState, onRetry = { loadLive() }, onPlay = { channel, sourceIndex -> screen = Screen.Player(channel, sourceIndex) }, onAddPlaylist = { tab = Tab.MyStuff })
                     Tab.Movies -> MoviesScreen(onOpenDetail = { screen = Screen.Detail(it) })
                     Tab.Search -> SearchScreen()
                     Tab.MyStuff -> MyStuffScreen(
-                        playlistUrl = playlistUrl,
-                        playlistCount = playlistCount,
-                        onSavePlaylist = { url ->
-                            playlistUrl = url; savePlaylistUrl(context, url); loadLive()
+                        playlists = playlists,
+                        playlistCounts = playlistCounts,
+                        onPlaylistsChanged = { updated ->
+                            playlists = updated; savePlaylists(context, updated); loadLive()
                         }
                     )
                 }
@@ -333,38 +336,80 @@ private fun SearchScreen() {
 }
 
 @Composable
-private fun MyStuffScreen(playlistUrl: String, playlistCount: Int, onSavePlaylist: (String) -> Unit) {
-    var url by remember(playlistUrl) { mutableStateOf(playlistUrl) }
-    Column(
+private fun MyStuffScreen(
+    playlists: List<PlaylistRef>,
+    playlistCounts: Map<String, Int>,
+    onPlaylistsChanged: (List<PlaylistRef>) -> Unit
+) {
+    var url by remember { mutableStateOf("") }
+    LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ScreenHeader("My Stuff")
-        Text("আমার M3U Playlist", style = MaterialTheme.typography.titleMedium,
-            color = StreamPlayColors.OnSurface)
-        Text(
-            if (playlistUrl.isBlank()) "নিজের playlist URL যোগ করলে Live TV channel গুলো চলবে।"
-            else "Playlist থেকে $playlistCount টা channel পাওয়া গেছে।",
-            style = MaterialTheme.typography.bodyMedium,
-            color = StreamPlayColors.OnSurfaceVariant
-        )
-        OutlinedTextField(
-            value = url, onValueChange = { url = it }, singleLine = true,
-            placeholder = { Text("https://example.com/playlist.m3u") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { onSavePlaylist(url.trim()) }, shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = StreamPlayColors.Primary)) {
-                Text("Save playlist", color = Color.White)
-            }
-            if (playlistUrl.isNotBlank()) Button(
-                onClick = { url = ""; onSavePlaylist("") }, shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = StreamPlayColors.SurfaceVariant)) {
-                Text("Remove", color = StreamPlayColors.OnSurface)
+        item { ScreenHeader("My Stuff") }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("আমার M3U Playlists", style = MaterialTheme.typography.titleMedium,
+                    color = StreamPlayColors.OnSurface)
+                Text(
+                    "একাধিক playlist যোগ করা যাবে। একই channel একাধিক playlist-এ থাকলে " +
+                        "এক কার্ডেই সব source জমা হবে।",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = StreamPlayColors.OnSurfaceVariant
+                )
             }
         }
-        listOf("Watchlist", "History", "Settings").forEach { item ->
+        items(playlists, key = { it.url }) { ref ->
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(StreamPlayColors.Surface).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(ref.name, style = MaterialTheme.typography.titleMedium,
+                        color = StreamPlayColors.OnSurface)
+                    Text(
+                        playlistCounts[ref.url]?.let { "$it টা channel" } ?: "লোড হচ্ছে…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = StreamPlayColors.OnSurfaceVariant
+                    )
+                    Text(ref.url, style = MaterialTheme.typography.labelSmall,
+                        color = StreamPlayColors.OnSurfaceVariant, maxLines = 1)
+                }
+                Button(
+                    onClick = { onPlaylistsChanged(playlists - ref) },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StreamPlayColors.SurfaceVariant)
+                ) {
+                    Text("Remove", color = StreamPlayColors.OnSurface)
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = url, onValueChange = { url = it }, singleLine = true,
+                    placeholder = { Text("https://example.com/playlist.m3u") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        val trimmed = url.trim()
+                        if (trimmed.isNotEmpty() && playlists.none { it.url == trimmed }) {
+                            onPlaylistsChanged(playlists + PlaylistRef(trimmed))
+                        }
+                        url = ""
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = StreamPlayColors.Primary)
+                ) {
+                    Text("Add playlist", color = Color.White)
+                }
+            }
+        }
+        items(listOf("Watchlist", "History", "Settings")) { item ->
             Row(
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                     .background(StreamPlayColors.Surface).padding(16.dp),
