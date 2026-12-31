@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streambd.iptv.ui.theme.AppTheme
+import com.streambd.iptv.ui.theme.PlayzLiveRed
 import com.streambd.iptv.ui.theme.PlayzPrimary
 import com.streambd.iptv.ui.theme.PlayzTextPrimary
 import com.streambd.iptv.ui.theme.PlayzTextSecondary
@@ -53,7 +56,7 @@ fun SectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = d.screenPaddingH, vertical = 6.dp),
+            .padding(horizontal = d.screenPaddingH, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -77,7 +80,7 @@ fun SectionHeader(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .clickable(onClick = onAction)
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
     }
@@ -104,7 +107,7 @@ fun AppTopBar(
             .background(PlayzToolbar)
             .statusBarsPadding()
             .heightIn(min = d.topBarHeight)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         when {
@@ -127,7 +130,7 @@ fun AppTopBar(
                         modifier = Modifier.size(22.dp)
                     )
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
             }
         }
 
@@ -153,12 +156,117 @@ fun AppTopBar(
         }
 
         if (actions != null) {
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 content = actions
             )
+        }
+    }
+}
+
+/**
+ * Two-line screen header (Netflix / Google TV style): red title, plain
+ * grey subtitle under it, search (and optional refresh / back) on the
+ * right. No toolbar bar — it sits on the screen background, below the
+ * status bar. Shared by Movies, Live TV, Search and More so each screen
+ * keeps its own title/subtitle but the same plain structure.
+ */
+@Composable
+fun ScreenHeader(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    onSearch: (() -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null
+) {
+    val d = AppTheme.dimens
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = d.screenPaddingH, end = 8.dp, top = 14.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            FocusSurface(
+                onClick = onBack,
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                containerColor = Color.Transparent,
+                focusedContainerColor = PlayzPrimary,
+                ringColor = Color.White,
+                showRing = false,
+                focusScale = 1f
+            ) { _ ->
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = PlayzLiveRed,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    color = PlayzTextSecondary,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (onRefresh != null) {
+            FocusSurface(
+                onClick = onRefresh,
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                containerColor = Color.Transparent,
+                focusedContainerColor = PlayzPrimary,
+                ringColor = Color.White,
+                showRing = false,
+                focusScale = 1f
+            ) { _ ->
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = "Refresh",
+                    tint = Color.White,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+        }
+        if (onSearch != null) {
+            FocusSurface(
+                onClick = onSearch,
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                containerColor = Color.Transparent,
+                focusedContainerColor = PlayzPrimary,
+                ringColor = Color.White,
+                showRing = false,
+                focusScale = 1f
+            ) { _ ->
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = "Search",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }

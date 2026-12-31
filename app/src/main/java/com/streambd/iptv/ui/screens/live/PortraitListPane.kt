@@ -117,7 +117,7 @@ fun PortraitListPane(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(PlayzToolbar.copy(alpha = 0.55f))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onRefresh != null) {
@@ -169,7 +169,7 @@ fun PortraitListPane(
                                         tint = Color.White,
                                         modifier = Modifier.size(14.dp)
                                     )
-                                    Spacer(Modifier.width(5.dp))
+                                    Spacer(Modifier.width(4.dp))
                                 }
                                 Text(
                                     text = label,
@@ -191,7 +191,7 @@ fun PortraitListPane(
                             .clickable(onClick = onOpenSources)
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Dns,
@@ -217,7 +217,7 @@ fun PortraitListPane(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
@@ -241,7 +241,7 @@ fun PortraitListPane(
                     }
 
                     Column(
-                        modifier = Modifier.padding(horizontal = 6.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
@@ -379,8 +379,8 @@ fun PortraitListPane(
                 columns = cols,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 gridItemsIndexed(
                     items = entries,

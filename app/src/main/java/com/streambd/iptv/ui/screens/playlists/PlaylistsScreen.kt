@@ -41,7 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,7 +104,7 @@ fun PlaylistsScreen(
     playlistViewModel: PlaylistViewModel,
     navController: NavController
 ) {
-    val playlists by playlistViewModel.playlists.collectAsState()
+    val playlists by playlistViewModel.playlists.collectAsStateWithLifecycle()
     var showDialog by remember { mutableStateOf(false) }
     var playlistToEdit by remember { mutableStateOf<Playlist?>(null) }
     var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
@@ -141,7 +141,7 @@ fun PlaylistsScreen(
                         top = 12.dp,
                         bottom = 96.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .navigationBarsPadding()
@@ -187,7 +187,7 @@ fun PlaylistsScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 20.dp, bottom = 22.dp)
+                .padding(end = 20.dp, bottom = 24.dp)
                 .size(56.dp)
         ) { _ ->
             Icon(
@@ -268,7 +268,7 @@ fun PlaylistCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -382,7 +382,7 @@ fun PlaylistDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
                     text = if (playlist == null) "Add New Playlist" else "Edit Playlist Details",
@@ -476,7 +476,7 @@ fun PlaylistDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
+                        .padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (onDelete != null) {
@@ -531,7 +531,7 @@ private fun LocalFileRow(
             .clip(RoundedCornerShape(10.dp))
             .background(PlayzCardBg)
             .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
-            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -540,7 +540,7 @@ private fun LocalFileRow(
             tint = PlayzPrimary,
             modifier = Modifier.size(22.dp)
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,

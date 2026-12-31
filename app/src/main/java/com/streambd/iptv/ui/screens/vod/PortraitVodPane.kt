@@ -94,7 +94,7 @@ fun PortraitSourcePane(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(PlayzToolbar.copy(alpha = 0.65f))
-                    .padding(vertical = 9.dp),
+                    .padding(vertical = 8.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -141,11 +141,11 @@ fun PortraitSourcePane(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(PlayzCardBg)
                 .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -170,14 +170,14 @@ fun PortraitSourcePane(
             }
 
             if (onOpenTracks != null) {
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(PlayzToolbar)
                         .border(1.dp, PlayzCardStroke, RoundedCornerShape(8.dp))
                         .clickable(onClick = onOpenTracks)
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -200,7 +200,7 @@ fun PortraitSourcePane(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -222,7 +222,7 @@ fun PortraitSourcePane(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             itemsIndexed(
                 items = streams,
@@ -264,7 +264,7 @@ private fun PlayzVodSourceRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -345,7 +345,7 @@ fun PortraitStreamInfoPane(
             .background(PlayzAppGlassBrush)
             .navigationBarsPadding()
             .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(
             modifier = Modifier
@@ -353,7 +353,7 @@ fun PortraitStreamInfoPane(
                 .clip(RoundedCornerShape(10.dp))
                 .background(PlayzCardBg)
                 .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
-                .padding(14.dp)
+                .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -375,15 +375,15 @@ fun PortraitStreamInfoPane(
                     }
                 }
                 if (onOpenTracks != null) {
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(PlayzPrimary)
                             .clickable(onClick = onOpenTracks)
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Tune,
@@ -408,7 +408,7 @@ fun PortraitStreamInfoPane(
                 .clip(RoundedCornerShape(10.dp))
                 .background(PlayzCardBg)
                 .border(1.dp, PlayzCardStroke, RoundedCornerShape(10.dp))
-                .padding(14.dp)
+                .padding(16.dp)
         ) {
             Text(
                 text = "Stream URL",
@@ -416,7 +416,7 @@ fun PortraitStreamInfoPane(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = stream.url,
                 color = PlayzTextPrimary,

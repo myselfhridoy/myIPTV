@@ -11,6 +11,53 @@ import java.io.IOException
 
 class LiveRepository {
 
+    private companion object {
+        // Hard cap on playlist payloads. A multi-hundred-MB (or hostile)
+        // playlist read fully into memory OOM-crashes 1-2GB TV boxes.
+        const val MAX_PLAYLIST_BYTES = 32L * 1024 * 1024
+        const val MAX_JSON_DEPTH = 32
+    }
+
+    /** Reads a response body as text, refusing payloads over the cap. */
+    private fun readBodyCapped(body: okhttp3.ResponseBody?): String {
+        if (body == null) throw IOException("Playlist response had no body")
+        val declared = body.contentLength()
+        if (declared > MAX_PLAYLIST_BYTES) {
+            throw IOException("Playlist too large (${declared / (1024 * 1024)}MB, limit ${MAX_PLAYLIST_BYTES / (1024 * 1024)}MB)")
+        }
+        val charset = body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+        val source = body.source()
+        // request() buffers up to the cap + 1 byte; more means oversized
+        // (covers chunked responses with no Content-Length too).
+        source.request(MAX_PLAYLIST_BYTES + 1)
+        if (source.buffer.size > MAX_PLAYLIST_BYTES) {
+            throw IOException("Playlist too large (limit ${MAX_PLAYLIST_BYTES / (1024 * 1024)}MB)")
+        }
+        return source.buffer.readString(charset)
+    }
+
+    /** Reads a local playlist file as text with the same cap. */
+    private fun readLocalCapped(context: android.content.Context, uri: android.net.Uri): String {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Cannot open playlist file")
+        input.use { stream ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = stream.read(buf)
+                if (n < 0) break
+                total += n
+                if (total > MAX_PLAYLIST_BYTES) {
+                    throw IOException("Playlist file too large (limit ${MAX_PLAYLIST_BYTES / (1024 * 1024)}MB)")
+                }
+                out.write(buf, 0, n)
+            }
+            return out.toString(Charsets.UTF_8.name())
+        }
+    }
+
+
     /** Legacy callers still receive an empty list on failure. UI callers can
      * opt in to exceptions so an error is not confused with a valid empty list. */
     suspend fun getLiveCategories(
@@ -91,9 +138,9 @@ class LiveRepository {
                 val request = requestBuilder.build()
                 val body = client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("Playlist request failed (HTTP ${response.code})")
-                    response.body?.string() ?: throw IOException("Playlist response had no body")
+                    readBodyCapped(response.body)
                 }
-                
+
                 var rootElement: Any? = null
                 if (body.trim().startsWith("[")) {
                     rootElement = org.json.JSONArray(body)
@@ -118,10 +165,7 @@ class LiveRepository {
             var m3uContent: String
             if (spec.isLocal) {
                 // Local playlist chosen with the system file picker (content:// or file://)
-                m3uContent = context.contentResolver
-                    .openInputStream(android.net.Uri.parse(categoryUrl))
-                    ?.bufferedReader()?.use { it.readText() }
-                    ?: throw IOException("Cannot open playlist file")
+                m3uContent = readLocalCapped(context, android.net.Uri.parse(categoryUrl))
             } else {
                 val client = com.streambd.iptv.utils.UnsafeOkHttpClient.getUnsafeOkHttpClient()
                 val reqBuilder = okhttp3.Request.Builder().url(categoryUrl)
@@ -129,7 +173,7 @@ class LiveRepository {
                 spec.headers.forEach { (name, value) -> reqBuilder.header(name, value) }
                 m3uContent = client.newCall(reqBuilder.build()).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("Playlist request failed (HTTP ${response.code})")
-                    response.body?.string() ?: throw IOException("Playlist response had no body")
+                    readBodyCapped(response.body)
                 }
             }
             
@@ -150,15 +194,9 @@ class LiveRepository {
             
             // Parse using the provided M3UParser
             val channels = M3UParser.parsePlaylist(m3uContent)
-            android.util.Log.d("LiveRepository", "Parsed ${channels.size} channels from $categoryUrl")
-            if (channels.isNotEmpty()) {
-                val first = channels.first()
-                android.util.Log.d("LiveRepository",
-                    "First channel: name=${first.name} url=${first.url.take(80)} " +
-                    "drm=${first.drm} origin=${first.origin} referer=${first.httpReferer} " +
-                    "headers=${first.httpHeaders?.keys}"
-                )
-            }
+            // Count only: playlist/channel URLs can carry tokens and must
+            // not land in logcat (release builds included).
+            android.util.Log.d("LiveRepository", "Parsed ${channels.size} channels")
             channels
         } catch (e: CancellationException) {
             throw e
@@ -181,11 +219,15 @@ class LiveRepository {
         categoryField: String,
         prefix: String,
         suffix: String,
-        channelList: MutableList<Channel>
+        channelList: MutableList<Channel>,
+        depth: Int = 0
     ) {
+        // Deeply nested JSON would otherwise StackOverflow (an Error, not
+        // caught by catch (Exception)) and crash the app.
+        if (depth > MAX_JSON_DEPTH) return
         if (element is org.json.JSONArray) {
             for (i in 0 until element.length()) {
-                extractChannelsRecursively(element.opt(i), currentCategory, streamField, titleField, logoField, categoryField, prefix, suffix, channelList)
+                extractChannelsRecursively(element.opt(i), currentCategory, streamField, titleField, logoField, categoryField, prefix, suffix, channelList, depth + 1)
             }
         } else if (element is org.json.JSONObject) {
             val hasDirectStream = element.has(streamField) || element.has("url") || element.has("stream_url") || element.has("link")
@@ -237,7 +279,7 @@ class LiveRepository {
                 val keys = element.keys()
                 while (keys.hasNext()) {
                     val key = keys.next()
-                    extractChannelsRecursively(element.opt(key), nextCategory, streamField, titleField, logoField, categoryField, prefix, suffix, channelList)
+                    extractChannelsRecursively(element.opt(key), nextCategory, streamField, titleField, logoField, categoryField, prefix, suffix, channelList, depth + 1)
                 }
             }
         }

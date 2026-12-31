@@ -89,7 +89,7 @@ fun GroupChipsRow(
                 focusScale = 1f
             ) { _ ->
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -98,7 +98,7 @@ fun GroupChipsRow(
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(Modifier.width(5.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = "Choose",
                         color = PlayzTextPrimary,
@@ -129,7 +129,7 @@ fun GroupChipsRow(
                     fontSize = 13.5.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
         }
@@ -188,7 +188,7 @@ fun GroupPickerDialog(
                     placeholder = "Search",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
                 )
 
                 LazyColumn(
@@ -196,7 +196,7 @@ fun GroupPickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = rememberDialogListMaxHeight(460.dp))
-                        .padding(bottom = 10.dp)
+                        .padding(bottom = 12.dp)
                 ) {
                     itemsIndexed(
                         items = filtered,
@@ -222,7 +222,7 @@ fun GroupPickerDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                    .padding(horizontal = 20.dp, vertical = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -231,7 +231,7 @@ fun GroupPickerDialog(
                                     tint = Color.White,
                                     modifier = Modifier.size(22.dp)
                                 )
-                                Spacer(Modifier.width(18.dp))
+                                Spacer(Modifier.width(20.dp))
                                 Text(
                                     text = group,
                                     color = when {

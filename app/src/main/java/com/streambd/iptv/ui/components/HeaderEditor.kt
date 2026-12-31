@@ -88,7 +88,7 @@ fun HeaderEditor(
 
     val stacked = rememberIsCompactLayout()
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         entries.forEachIndexed { index, entry ->
 
             // ── name: picked from the list, or typed (Custom) ──
@@ -156,7 +156,7 @@ fun HeaderEditor(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         nameField(Modifier.weight(1f))

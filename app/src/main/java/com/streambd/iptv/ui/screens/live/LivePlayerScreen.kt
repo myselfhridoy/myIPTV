@@ -1,6 +1,7 @@
 package com.streambd.iptv.ui.screens.live
 
 import android.content.Intent
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.pm.ActivityInfo
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -139,9 +140,16 @@ fun LivePlayerScreen(
     onEnterPiP: () -> Unit
 ) {
     val context = LocalContext.current
-    val selectedChannel by viewModel.selectedChannel.collectAsState()
+    val selectedChannel by viewModel.selectedChannel.collectAsStateWithLifecycle()
 
     if (selectedChannel == null) {
+        // Process death while backgrounded wipes the in-memory selection.
+        // Return to the previous screen instead of a dead-end message.
+        LaunchedEffect(Unit) {
+            if (!navController.popBackStack()) {
+                navController.navigate("main") { popUpTo(0) }
+            }
+        }
         Box(
             modifier = Modifier.fillMaxSize().background(Color.Black),
             contentAlignment = Alignment.Center
@@ -201,9 +209,9 @@ fun LivePlayerScreen(
     // Keeps loading state continuous across stop() -> resolve -> prepare() -> STATE_READY so Play/Pause never flashes during source changes
     var isSwitchingSource by remember(channelKey) { mutableStateOf(true) }
 
-    val currentMediaSource by playerViewModel.currentMediaSource.collectAsState()
-    val isResolving by playerViewModel.isLoading.collectAsState()
-    val isResolutionFailed by playerViewModel.resolutionFailed.collectAsState()
+    val currentMediaSource by playerViewModel.currentMediaSource.collectAsStateWithLifecycle()
+    val isResolving by playerViewModel.isLoading.collectAsStateWithLifecycle()
+    val isResolutionFailed by playerViewModel.resolutionFailed.collectAsStateWithLifecycle()
     val verificationTarget = remember(channel, currentSourceUrl) {
         WebVerificationSupport.forLive(channel, currentSourceUrl)
     }
@@ -246,7 +254,7 @@ fun LivePlayerScreen(
         }
     }
 
-    val currentPlaylist by viewModel.currentPlaylist.collectAsState()
+    val currentPlaylist by viewModel.currentPlaylist.collectAsStateWithLifecycle()
 
     var scaleMode by remember { mutableStateOf(VideoScaleMode.FILL) }
     var isMuted by remember { mutableStateOf(exoPlayer.volume == 0f) }
@@ -257,7 +265,7 @@ fun LivePlayerScreen(
 
     var showChannelInfoOverlay by remember { mutableStateOf(false) }
     var channelNumberInput by remember { mutableStateOf("") }
-    val isTvModeEnabled by viewModel.isTvModeEnabled.collectAsState()
+    val isTvModeEnabled by viewModel.isTvModeEnabled.collectAsStateWithLifecycle()
     val mainFocusRequester = remember { FocusRequester() }
 
     val isTvDevice = LocalDeviceProfile.current.isTv
@@ -267,7 +275,7 @@ fun LivePlayerScreen(
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val portraitLayout = flexible && !isLandscapeNow && !isInPiP
     val orientationController = rememberPlayerOrientationController()
-    val listContext by viewModel.playerListContext.collectAsState()
+    val listContext by viewModel.playerListContext.collectAsStateWithLifecycle()
     val playlistEntries = remember(currentPlaylist) {
         currentPlaylist.map {
             PlayerListEntry(

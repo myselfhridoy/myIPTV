@@ -75,7 +75,7 @@ fun CategoryTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -98,10 +98,10 @@ fun CategoryTile(
                             contentScale = ContentScale.Fit,
                             describe = false,
                             sizeHint = ImageSizeHint.Icon,
-                            fallbackColor = Color(0xFF121A27),
+                            fallbackColor = Color(0xFF14141B),
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(7.dp)
+                                .padding(8.dp)
                         )
                     } else {
                         Text(

@@ -1,10 +1,11 @@
 package com.streambd.iptv.ui.screens.main
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import com.streambd.iptv.ui.navigation.AppMenuItem
 import com.streambd.iptv.ui.navigation.MainTab
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.screens.events.LiveEventsScreen
+import com.streambd.iptv.ui.screens.home.HomeScreen
 import com.streambd.iptv.ui.screens.live.LiveTvScreen
 import com.streambd.iptv.ui.screens.stream.StreamScreen
 import com.streambd.iptv.ui.screens.vod.VodScreen
@@ -54,7 +56,7 @@ fun MainScreen(
     var showCopyrightDialog by remember { mutableStateOf(false) }
     var showTvModeConfigDialog by remember { mutableStateOf(false) }
 
-    val isTvModeEnabled by mainViewModel.isTvModeEnabled.collectAsState()
+    val isTvModeEnabled by mainViewModel.isTvModeEnabled.collectAsStateWithLifecycle()
     var portraitPlayer by remember { mutableStateOf(PlayerPreferences.isPortraitPlayerEnabled(context)) }
 
     val turnOffTvMode: () -> Unit = {
@@ -232,12 +234,45 @@ private fun MainTabContent(
     when (tab) {
         MainTab.Events -> {
             val eventsViewModel: LiveEventsViewModel = viewModel()
-            LiveEventsScreen(
-                eventsViewModel = eventsViewModel,
-                mainViewModel = mainViewModel,
-                navController = navController,
-                onMenuClick = null
-            )
+            var showAllEvents by rememberSaveable { mutableStateOf(false) }
+            BackHandler(enabled = showAllEvents) { showAllEvents = false }
+            if (showAllEvents) {
+                LiveEventsScreen(
+                    eventsViewModel = eventsViewModel,
+                    mainViewModel = mainViewModel,
+                    navController = navController,
+                    onMenuClick = null
+                )
+            } else {
+                HomeScreen(
+                    mainViewModel = mainViewModel,
+                    tmdbViewModel = tmdbViewModel,
+                    eventsViewModel = eventsViewModel,
+                    onOpenMedia = { media ->
+                        tmdbViewModel.selectMedia(media)
+                        navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true }
+                    },
+                    onOpenChannel = { channel, playlist ->
+                        mainViewModel.setCurrentPlaylist(playlist)
+                        mainViewModel.selectChannel(channel)
+                        navController.navigate(Routes.LIVE_PLAYER) { launchSingleTop = true }
+                    },
+                    onOpenCategory = { category ->
+                        mainViewModel.selectCategory(category)
+                        onSelectTab(MainTab.LiveTv)
+                    },
+                    onOpenEvents = { showAllEvents = true },
+                    onOpenMovies = { onSelectTab(MainTab.Media) },
+                    onOpenLiveTv = { onSelectTab(MainTab.LiveTv) },
+                    onOpenProvider = { provider ->
+                        tmdbViewModel.selectProvider(provider)
+                        navController.navigate(Routes.PROVIDER_CATALOG) { launchSingleTop = true }
+                    },
+                    onOpenSearch = {
+                        navController.navigate(Routes.SEARCH) { launchSingleTop = true }
+                    }
+                )
+            }
         }
         MainTab.LiveTv -> LiveTvScreen(
             viewModel = mainViewModel,
@@ -249,23 +284,34 @@ private fun MainTabContent(
             navController = navController,
             onMenuClick = null
         )
-        MainTab.Stream -> StreamScreen(
-            mainViewModel = mainViewModel,
-            tmdbViewModel = tmdbViewModel,
-            navController = navController,
-            onMenuClick = null
-        )
+        // "More" tab: Network Stream opens from inside it (no Stream tab).
         MainTab.Settings -> {
-            val addonSyncState by mainViewModel.addonSyncState.collectAsState()
-            SettingsScreen(
+            val addonSyncState by mainViewModel.addonSyncState.collectAsStateWithLifecycle()
+            var showNetworkStream by rememberSaveable { mutableStateOf(false) }
+            BackHandler(enabled = showNetworkStream) { showNetworkStream = false }
+            if (showNetworkStream) {
+                StreamScreen(
+                    mainViewModel = mainViewModel,
+                    tmdbViewModel = tmdbViewModel,
+                    navController = navController,
+                    onMenuClick = null
+                )
+            } else SettingsScreen(
                 isTvModeEnabled = isTvModeEnabled,
                 isPortraitPlayerEnabled = isPortraitPlayerEnabled,
                 hasUpdateAvailable = hasUpdateAvailable,
                 addonSyncState = addonSyncState,
                 onSyncAddons = mainViewModel::syncAddons,
-                onOpenNetworkStream = { onSelectTab(MainTab.Stream) },
+                onOpenNetworkStream = { showNetworkStream = true },
                 onMenuItem = onMenuItem,
-                onOpenAdmin = onOpenAdmin
+                onOpenAdmin = onOpenAdmin,
+                onOpenMedia = { media ->
+                    tmdbViewModel.selectMedia(media)
+                    navController.navigate(Routes.TMDB_DETAILS) { launchSingleTop = true }
+                },
+                onOpenSearch = {
+                    navController.navigate(Routes.SEARCH) { launchSingleTop = true }
+                }
             )
         }
     }

@@ -34,7 +34,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +45,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -96,16 +97,16 @@ fun ProviderHubSection(
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
-            text = "Unlimited Entertainment",
+            text = "OTT Platform",
             color = PlayzTextPrimary,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp)
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
         )
 
         LazyRow(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(13.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             lazyItems(ProviderCatalogManager.PROVIDERS, key = { it.id }) { provider ->
                 ProviderTile(
@@ -140,31 +141,51 @@ private fun ProviderTile(
         }.getOrNull()
     }
 
+    var isFocused by remember { mutableStateOf(false) }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(88.dp)
+            .width(96.dp)
+            .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick)
     ) {
-        Box(contentAlignment = Alignment.TopCenter) {
-            // Circular badge: bundled logo (circle-cropped) or gradient fallback
+        // Ring logo: brand-gradient ring around a dark circle, logo inside.
+        // TV remote focus gets a plain white ring so focus is visible.
+        Box(
+            modifier = Modifier
+                .size(84.dp)
+                .then(
+                    if (isFocused) {
+                        Modifier.border(3.dp, Color.White, CircleShape)
+                    } else {
+                        Modifier
+                    }
+                )
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(provider.gradStart), Color(provider.gradEnd))
+                    )
+                )
+                .padding(3.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
+                    .fillMaxSize()
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(provider.gradStart), Color(provider.gradEnd))
-                        )
-                    ),
+                    .background(Color(0xFF101016)),
                 contentAlignment = Alignment.Center
             ) {
                 if (logo != null) {
                     Image(
                         bitmap = logo.asImageBitmap(),
                         contentDescription = provider.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp)
                     )
                 } else {
                     Text(
@@ -175,31 +196,29 @@ private fun ProviderTile(
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 7.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
             }
-
-            // Exclusive / Soon pill overlapping the top of the badge
-            val pillText = if (provider.comingSoon) "Soon" else "Exclusive"
-            val pillBg = if (provider.comingSoon) Color(0xFF9AA4B2) else Color(0xFF3BE0F2)
-            Box(
-                modifier = Modifier
-                    .offset(y = (-9).dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(pillBg)
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = pillText,
-                    color = Color(0xFF0B1220),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+            if (provider.comingSoon) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xFF9AA4B2))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "Soon",
+                        color = Color(0xFF0B1220),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(8.dp))
 
         Text(
             text = provider.name,
@@ -208,7 +227,7 @@ private fun ProviderTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.width(86.dp)
+            modifier = Modifier.width(92.dp)
         )
     }
 }
@@ -243,13 +262,13 @@ fun ProviderCatalogScreen(
     navController: NavController
 ) {
     val context = LocalContext.current
-    val provider = viewModel.selectedProvider.collectAsState().value
-    val rows by viewModel.providerRows.collectAsState()
-    val loading by viewModel.providerLoading.collectAsState()
-    val loadingMore by viewModel.providerLoadingMore.collectAsState()
-    val hasMore by viewModel.providerHasMore.collectAsState()
-    val pageRevision by viewModel.providerPageRevision.collectAsState()
-    val pageError by viewModel.providerPageError.collectAsState()
+    val provider = viewModel.selectedProvider.collectAsStateWithLifecycle().value
+    val rows by viewModel.providerRows.collectAsStateWithLifecycle()
+    val loading by viewModel.providerLoading.collectAsStateWithLifecycle()
+    val loadingMore by viewModel.providerLoadingMore.collectAsStateWithLifecycle()
+    val hasMore by viewModel.providerHasMore.collectAsStateWithLifecycle()
+    val pageRevision by viewModel.providerPageRevision.collectAsStateWithLifecycle()
+    val pageError by viewModel.providerPageError.collectAsStateWithLifecycle()
 
     if (provider == null) {
         LaunchedEffect(Unit) { navController.popBackStack() }
@@ -363,7 +382,7 @@ private fun ProviderShelf(
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             lazyItems(row.items.take(20), key = { media -> "${media.media_type}_${media.id}" }) { media ->
                 PosterCard(
@@ -495,8 +514,8 @@ private fun ProviderGridFooter(
                         .background(PlayzPrimary.copy(alpha = 0.10f))
                         .border(1.dp, PlayzPrimary.copy(alpha = 0.25f), RoundedCornerShape(22.dp))
                         .clickable(onClick = onRetry)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("↻", color = PlayzPrimary, fontSize = 16.sp)
@@ -505,7 +524,7 @@ private fun ProviderGridFooter(
             }
             !hasMore -> {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(

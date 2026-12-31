@@ -17,7 +17,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,7 +107,7 @@ fun MoreDialog(
         onDismiss = onDismiss,
         maxWidth = 360.dp
     ) {
-        Column(modifier = Modifier.padding(bottom = 10.dp)) {
+        Column(modifier = Modifier.padding(bottom = 12.dp)) {
             items.forEach { item ->
                 TvFocusableItem(
                     onClick = { onItemClick(item) },
@@ -119,7 +119,7 @@ fun MoreDialog(
                         tint = Color.White,
                         modifier = Modifier.size(21.dp)
                     )
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(16.dp))
                     Text(
                         text = labelOf(item),
                         color = PlayzTextPrimary,
@@ -139,7 +139,7 @@ fun TvModeConfigDialog(
     onConfirm: () -> Unit
 ) {
     val appContext = LocalContext.current.applicationContext
-    val categories by mainViewModel.liveCategories.collectAsState()
+    val categories by mainViewModel.liveCategories.collectAsStateWithLifecycle()
 
     val playlistVmFactory = remember {
         viewModelFactory {
@@ -149,7 +149,7 @@ fun TvModeConfigDialog(
         }
     }
     val playlistViewModel: PlaylistViewModel = viewModel(factory = playlistVmFactory)
-    val userPlaylists by playlistViewModel.playlists.collectAsState()
+    val userPlaylists by playlistViewModel.playlists.collectAsStateWithLifecycle()
 
     var selectedCategories by remember { mutableStateOf(mainViewModel.tvModePlaylists.value) }
     var includeEvents by remember {
@@ -200,14 +200,14 @@ fun TvModeConfigDialog(
             }
 
             if (userPlaylists.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = "USER PLAYLISTS",
                     color = PlayzTextSecondary,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
                 userPlaylists.forEach { playlist ->
                     val isChecked = selectedCategories.contains(playlist.title)
@@ -245,7 +245,7 @@ private fun CheckRow(
                 uncheckedColor = Color.White.copy(alpha = 0.78f)
             )
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             text = label,
             color = PlayzTextPrimary,

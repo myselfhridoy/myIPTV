@@ -34,7 +34,7 @@ enum class AppButtonStyle { Primary, Secondary, Outline, Text }
 enum class AppButtonSize { Regular, Compact }
 
 /**
- * PlayZ TV Royal Electric Blue & Midnight Outlined Action Button.
+ * Cinema + Glass action button: Netflix-white primary, glass secondary.
  */
 @Composable
 fun AppButton(
@@ -48,22 +48,22 @@ fun AppButton(
     focusRequester: FocusRequester? = null
 ) {
     val d = AppTheme.dimens
-    val btnShape = RoundedCornerShape(10.dp)
+    val btnShape = RoundedCornerShape(8.dp)
 
     val container = when (style) {
-        AppButtonStyle.Primary   -> PlayzPrimary
-        AppButtonStyle.Secondary -> PlayzToolbar
+        AppButtonStyle.Primary   -> Color.White
+        AppButtonStyle.Secondary -> Color(0x33FFFFFF)
         AppButtonStyle.Outline   -> PlayzCardBg
         AppButtonStyle.Text      -> Color.Transparent
     }
     val focusedContainer = when (style) {
-        AppButtonStyle.Primary   -> PlayzPrimaryBright
+        AppButtonStyle.Primary   -> PlayzPrimary
         AppButtonStyle.Secondary -> PlayzPrimary
         AppButtonStyle.Outline   -> PlayzTabActiveGlow
         AppButtonStyle.Text      -> PlayzTabActiveGlow
     }
     val restingContent = when (style) {
-        AppButtonStyle.Primary   -> Color.White
+        AppButtonStyle.Primary   -> Color.Black
         AppButtonStyle.Secondary -> Color.White
         AppButtonStyle.Outline   -> Color.White
         AppButtonStyle.Text      -> PlayzPrimary
@@ -110,8 +110,8 @@ fun AppButton(
                 text = text,
                 color = fg,
                 style = if (size == AppButtonSize.Compact) MaterialTheme.typography.labelLarge
-                else MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                else MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

@@ -5,13 +5,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +41,9 @@ import com.streambd.iptv.ui.components.ErrorState
 import com.streambd.iptv.ui.components.InlineRetryNotice
 import com.streambd.iptv.ui.components.GroupChipsRow
 import com.streambd.iptv.ui.components.GroupPickerDialog
+import com.streambd.iptv.ui.components.ImageSizeHint
+import com.streambd.iptv.ui.components.RemoteImage
+import com.streambd.iptv.ui.theme.PlayzTextSecondary
 import com.streambd.iptv.ui.components.SearchableTopBar
 import com.streambd.iptv.ui.navigation.Routes
 import com.streambd.iptv.ui.theme.AppTheme
@@ -39,10 +53,10 @@ import com.streambd.iptv.ui.viewmodels.MainViewModel
 
 @Composable
 fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavController) {
-    val selectedCategory by viewModel.selectedCategory.collectAsState()
-    val allChannelsMap by viewModel.categoryChannels.collectAsState()
-    val categoryLoading by viewModel.categoryLoading.collectAsState()
-    val categoryErrors by viewModel.categoryErrors.collectAsState()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val allChannelsMap by viewModel.categoryChannels.collectAsStateWithLifecycle()
+    val categoryLoading by viewModel.categoryLoading.collectAsStateWithLifecycle()
+    val categoryErrors by viewModel.categoryErrors.collectAsStateWithLifecycle()
 
     val categoryName = selectedCategory?.name ?: ""
     val allChannels = allChannelsMap[categoryName]
@@ -128,6 +142,65 @@ fun LiveCategoryChannelsScreen(viewModel: MainViewModel, navController: NavContr
         }
         if (hasError && !allChannels.isNullOrEmpty()) {
             InlineRetryNotice("Could not refresh channels. Showing the previous list.", onRetry = retry)
+        }
+
+        // Banner header, same arrangement as Live TV category detail:
+        // provider logo banner, name + real channel count over gradient.
+        if (!isSearchActive && selectedCategory != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(130.dp)
+                    .background(Color(0xFF0E0E13))
+            ) {
+                selectedCategory?.logo?.takeIf { it.isNotBlank() }?.let { logo ->
+                    RemoteImage(
+                        url = logo,
+                        label = categoryName,
+                        contentScale = ContentScale.Fit,
+                        describe = false,
+                        sizeHint = ImageSizeHint.Logo,
+                        fallbackColor = PlayzTextSecondary,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 48.dp, end = 48.dp, top = 14.dp, bottom = 48.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(80.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color(0xF2000000))
+                            )
+                        )
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = categoryName,
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val count = allChannels?.size ?: 0
+                    Text(
+                        text = if (count > 0) "$count channels" else "Live channels",
+                        color = PlayzTextSecondary,
+                        fontSize = 12.5.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
         }
 
         GroupChipsRow(

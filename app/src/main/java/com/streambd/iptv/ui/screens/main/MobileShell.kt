@@ -195,7 +195,7 @@ private fun MobileDrawerSheet(
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
             // PlayZ TV Gradient Brand Card (`bg_gradient_card.xml`)
             Row(
@@ -216,7 +216,7 @@ private fun MobileDrawerSheet(
                             onLogoSecretTap()
                         }
                     }
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -255,9 +255,9 @@ private fun MobileDrawerSheet(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             HorizontalDivider(color = PlayzCardStroke, thickness = 0.8.dp)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             MenuSection.entries.forEach { section ->
                 val sectionItems = grouped[section].orEmpty()
@@ -269,10 +269,10 @@ private fun MobileDrawerSheet(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
-                    modifier = Modifier.padding(start = 6.dp, top = 8.dp, bottom = 6.dp)
+                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     sectionItems.forEach { item ->
                         val isDanger = item.danger
                         val fgColor = if (isDanger) PlayzLiveRed else PlayzTextPrimary

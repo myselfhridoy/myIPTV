@@ -2,29 +2,30 @@ package com.streambd.iptv.ui.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Podcasts
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StayCurrentPortrait
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
- * PlayZ TV 5-tab bottom navigation structure (preserves ordinals 0..3 & analytics keys):
- *  0. Live Events  1. Categories (Live TV)  2. Movies (VOD)  3. Stream  4. Settings
+ * 4-tab bottom navigation (approved Movie App / Google TV design):
+ *  Home / Live TV / Movies / More. Network Stream lives inside More.
+ * Tab 0 keeps the "events" analytics key from the previous design.
+ * The Settings entry keeps its key; only its title/icon became "More".
  */
 enum class MainTab(
     val key: String,
@@ -32,14 +33,14 @@ enum class MainTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    Events("events", "Live Events", Icons.Filled.Podcasts, Icons.Outlined.Podcasts),
-    LiveTv("live_tv", "Categories", Icons.Filled.LiveTv, Icons.Outlined.LiveTv),
+    Events("events", "Home", Icons.Filled.Home, Icons.Outlined.Home),
+    LiveTv("live_tv", "Live TV", Icons.Filled.LiveTv, Icons.Outlined.LiveTv),
     Media("media", "Movies", Icons.Filled.Movie, Icons.Outlined.Movie),
-    Stream("stream", "Stream", Icons.Filled.PlayCircle, Icons.Outlined.PlayCircle),
-    Settings("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings);
+    Settings("settings", "More", Icons.Filled.Menu, Icons.Outlined.MoreVert);
 
     companion object {
-        fun fromIndex(index: Int): MainTab = entries.getOrElse(index) { Events }
+        fun fromIndex(index: Int): MainTab =
+            entries[index.coerceIn(0, entries.lastIndex)]
     }
 }
 

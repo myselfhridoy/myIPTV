@@ -36,14 +36,16 @@ interface TmdbApiService {
     suspend fun getMovieDetails(
         @retrofit2.http.Path("movie_id") movieId: Int,
         @Query("api_key") apiKey: String,
-        @Query("language") language: String = "en-US"
+        @Query("language") language: String = "en-US",
+        @Query("append_to_response") appendToResponse: String = "release_dates"
     ): com.streambd.iptv.data.models.TmdbMovieDetails
 
     @GET("tv/{tv_id}")
     suspend fun getTvDetails(
         @retrofit2.http.Path("tv_id") tvId: Int,
         @Query("api_key") apiKey: String,
-        @Query("language") language: String = "en-US"
+        @Query("language") language: String = "en-US",
+        @Query("append_to_response") appendToResponse: String = "content_ratings"
     ): com.streambd.iptv.data.models.TmdbTvShowDetails
 
     @GET("discover/movie")

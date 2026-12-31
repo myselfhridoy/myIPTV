@@ -175,8 +175,11 @@ object UpdateManager {
                 // Split on "+build" if present (SemVer build metadata is ignored)
                 val coreClean = corePart.substringBefore('+')
 
-                val nums = coreClean.split('.').mapNotNull { it.toIntOrNull() }
-                if (nums.isEmpty()) return null
+                // Positional parse: a non-numeric component (e.g. "5.x.1")
+                // must not shift minor/patch into the wrong slot.
+                val parts = coreClean.split('.')
+                if (parts.isEmpty() || parts.size > 3) return null
+                val nums = parts.map { it.toIntOrNull() ?: return null }
 
                 val major = nums.getOrElse(0) { 0 }
                 val minor = nums.getOrElse(1) { 0 }
@@ -203,9 +206,36 @@ object UpdateManager {
     // Download + install
     // ─────────────────────────────────────────────────────────────────────────
     fun startDownload(context: Context, release: GitHubRelease) {
-        val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+        val apkAssets = release.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        val apkAsset = apkAssets.firstOrNull {
+            it.name.contains("release", ignoreCase = true) &&
+                !it.name.contains("debug", ignoreCase = true)
+        } ?: apkAssets.firstOrNull { !it.name.contains("debug", ignoreCase = true) }
+            ?: apkAssets.firstOrNull()
         if (apkAsset == null) {
             Toast.makeText(context, "No APK found in this release.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        // Without "install unknown apps" permission the install step fails
+        // silently after the download. Ask first, download after.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            Toast.makeText(
+                context,
+                "Allow installing updates, then tap update again.",
+                Toast.LENGTH_LONG
+            ).show()
+            try {
+                context.startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + context.packageName)
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+            }
             return
         }
 

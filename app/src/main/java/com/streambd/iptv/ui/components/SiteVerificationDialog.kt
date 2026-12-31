@@ -106,7 +106,7 @@ fun SiteVerificationDialog(
                     text = "Complete any verification on $currentHost, then choose Retry. " +
                         "On TV, use the remote or a USB mouse if needed.",
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(vertical = 6.dp)
+                    modifier = Modifier.padding(vertical = 8.dp)
                 )
                 loadIssue?.let { issue ->
                     Text(issue, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -214,7 +214,7 @@ fun SiteVerificationDialog(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     TextButton(onClick = {

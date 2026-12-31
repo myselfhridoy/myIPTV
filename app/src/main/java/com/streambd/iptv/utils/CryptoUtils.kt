@@ -6,8 +6,16 @@ import javax.crypto.spec.SecretKeySpec
 
 object CryptoUtils {
 
-    init {
+    // If the native library is missing for this ABI (e.g. x86 TV box /
+    // emulator), loading must not crash the whole app at class-init time.
+    // decryptJson() then falls back to returning its input unchanged.
+    private val nativeAvailable: Boolean = try {
         System.loadLibrary("native-keys")
+        true
+    } catch (_: UnsatisfiedLinkError) {
+        false
+    } catch (_: SecurityException) {
+        false
     }
 
     external fun getNativeAesKey(): String
@@ -17,6 +25,7 @@ object CryptoUtils {
     private const val JSON_ALGORITHM = "AES/CBC/PKCS5Padding"
 
     fun decryptJson(encryptedBase64: String): String {
+        if (!nativeAvailable) return encryptedBase64
         return try {
             val keySpec = SecretKeySpec(getNativeAesKey().toByteArray(Charsets.UTF_8), "AES")
             val ivSpec = IvParameterSpec(getNativeAesIv().toByteArray(Charsets.UTF_8))
