@@ -48,6 +48,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.streambd.iptv.data.Channel
+import com.streambd.iptv.data.MediaItem
+import com.streambd.iptv.data.saveMyList
+import com.streambd.iptv.data.saveTmdbApiKey
+import com.streambd.iptv.data.savedMyList
+import com.streambd.iptv.data.savedTmdbApiKey
 import com.streambd.iptv.data.PlaylistRef
 import com.streambd.iptv.data.fetchChannels
 import com.streambd.iptv.data.fetchPlaylists
@@ -62,11 +67,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.streambd.iptv.ui.theme.StreamPlayColors
 
-// StreamPlay v6 scaffold. Placeholder data only - real playlist/TMDB/Jellyfin
-// data wiring lands in later sprints. No button here claims real playback yet.
+// StreamPlay v6. Live TV (channels.json + user M3U playlists, multi-source)
+// and Movies/Series/Search (TMDB with the user's own API key) are real.
+// Home hero/rails are still placeholder until the Home sprint.
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Filled.Home),
@@ -78,7 +85,8 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 
 private sealed interface Screen {
     data object Tabs : Screen
-    data class Detail(val title: String) : Screen
+    data class PlaceholderDetail(val title: String) : Screen
+    data class MediaDetail(val item: MediaItem) : Screen
     data class Player(val channel: Channel, val sourceIndex: Int) : Screen
 }
 
@@ -91,6 +99,17 @@ fun StreamPlayApp() {
     var liveState by remember { mutableStateOf<LiveState>(LiveState.Loading) }
     var playlists by remember { mutableStateOf(savedPlaylists(context)) }
     var playlistCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var tmdbApiKey by remember { mutableStateOf(savedTmdbApiKey(context)) }
+    var myList by remember { mutableStateOf(savedMyList(context)) }
+
+    fun toggleMyList(item: MediaItem) {
+        myList = if (myList.any { it.key == item.key }) {
+            myList.filterNot { it.key == item.key }
+        } else {
+            myList + item
+        }
+        saveMyList(context, myList)
+    }
 
     fun loadLive() {
         liveState = LiveState.Loading
@@ -110,9 +129,16 @@ fun StreamPlayApp() {
     LaunchedEffect(Unit) { loadLive() }
 
     when (val current = screen) {
-        is Screen.Detail -> DetailScreen(
+        is Screen.PlaceholderDetail -> PlaceholderDetailScreen(
             title = current.title,
             onPlay = { screen = Screen.Tabs; tab = Tab.LiveTv },
+            onBack = { screen = Screen.Tabs }
+        )
+        is Screen.MediaDetail -> MediaDetailScreen(
+            item = current.item,
+            apiKey = tmdbApiKey,
+            inMyList = myList.any { it.key == current.item.key },
+            onToggleMyList = { toggleMyList(it) },
             onBack = { screen = Screen.Tabs }
         )
         is Screen.Player -> LivePlayerScreen(
@@ -148,16 +174,31 @@ fun StreamPlayApp() {
                     .padding(padding)
             ) {
                 when (tab) {
-                    Tab.Home -> HomeScreen(onOpenDetail = { screen = Screen.Detail(it) })
+                    Tab.Home -> HomeScreen(onOpenDetail = { screen = Screen.PlaceholderDetail(it) })
                     Tab.LiveTv -> LiveTvScreen(state = liveState, onRetry = { loadLive() }, onPlay = { channel, sourceIndex -> screen = Screen.Player(channel, sourceIndex) }, onAddPlaylist = { tab = Tab.MyStuff })
-                    Tab.Movies -> MoviesScreen(onOpenDetail = { screen = Screen.Detail(it) })
-                    Tab.Search -> SearchScreen()
+                    Tab.Movies -> MoviesTab(
+                        apiKey = tmdbApiKey,
+                        onOpenDetail = { screen = Screen.MediaDetail(it) },
+                        onGoMyStuff = { tab = Tab.MyStuff }
+                    )
+                    Tab.Search -> SearchTab(
+                        apiKey = tmdbApiKey,
+                        onOpenDetail = { screen = Screen.MediaDetail(it) },
+                        onGoMyStuff = { tab = Tab.MyStuff }
+                    )
                     Tab.MyStuff -> MyStuffScreen(
                         playlists = playlists,
                         playlistCounts = playlistCounts,
                         onPlaylistsChanged = { updated ->
                             playlists = updated; savePlaylists(context, updated); loadLive()
-                        }
+                        },
+                        tmdbApiKey = tmdbApiKey,
+                        onTmdbApiKeyChanged = { key ->
+                            tmdbApiKey = key; saveTmdbApiKey(context, key)
+                        },
+                        myList = myList,
+                        onToggleMyList = { toggleMyList(it) },
+                        onOpenDetail = { screen = Screen.MediaDetail(it) }
                     )
                 }
             }
@@ -294,54 +335,18 @@ private fun HeroBanner(onPlay: () -> Unit) {
 }
 
 @Composable
-private fun MoviesScreen(onOpenDetail: (String) -> Unit) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader("Movies / Series")
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(listOf("Ember", "Low Tide", "Orbit", "Night Harbor", "Deep Field", "River Line")) { title ->
-                PosterCard(title = title, onClick = { onOpenDetail(title) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchScreen() {
-    var query by remember { mutableStateOf("") }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        ScreenHeader("Search")
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text("Search movies, shows, channels") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Text(
-            text = "Recent searches and trending will appear here.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = StreamPlayColors.OnSurfaceVariant
-        )
-    }
-}
-
-@Composable
 private fun MyStuffScreen(
     playlists: List<PlaylistRef>,
     playlistCounts: Map<String, Int>,
-    onPlaylistsChanged: (List<PlaylistRef>) -> Unit
+    onPlaylistsChanged: (List<PlaylistRef>) -> Unit,
+    tmdbApiKey: String,
+    onTmdbApiKeyChanged: (String) -> Unit,
+    myList: List<MediaItem>,
+    onToggleMyList: (MediaItem) -> Unit,
+    onOpenDetail: (MediaItem) -> Unit
 ) {
     var url by remember { mutableStateOf("") }
+    var keyInput by remember(tmdbApiKey) { mutableStateOf(tmdbApiKey) }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -409,21 +414,96 @@ private fun MyStuffScreen(
                 }
             }
         }
-        items(listOf("Watchlist", "History", "Settings")) { item ->
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("TMDB API Key", style = MaterialTheme.typography.titleMedium,
+                    color = StreamPlayColors.OnSurface)
+                Text(
+                    "Movies, Series আর Search-এর জন্য নিজের TMDB API key বসাও। " +
+                        "Key শুধু এই ফোনেই থাকে।",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = StreamPlayColors.OnSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = keyInput, onValueChange = { keyInput = it },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    placeholder = { Text("TMDB API key") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = { onTmdbApiKeyChanged(keyInput.trim()) },
+                        shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = StreamPlayColors.Primary)
+                    ) {
+                        Text("Save key", color = Color.White)
+                    }
+                    if (tmdbApiKey.isNotBlank()) {
+                        Button(
+                            onClick = { keyInput = ""; onTmdbApiKeyChanged("") },
+                            shape = RoundedCornerShape(24.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StreamPlayColors.SurfaceVariant)
+                        ) {
+                            Text("Remove", color = StreamPlayColors.OnSurface)
+                        }
+                    }
+                }
+                if (tmdbApiKey.isNotBlank()) {
+                    Text("Key বসানো আছে ✓", style = MaterialTheme.typography.labelSmall,
+                        color = StreamPlayColors.OnSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Text("My List (${myList.size})", style = MaterialTheme.typography.titleMedium,
+                color = StreamPlayColors.OnSurface)
+        }
+        if (myList.isEmpty()) {
+            item {
+                Text(
+                    "এখনো কিছু যোগ হয়নি। Movies থেকে কোনো title খুলে My List-এ যোগ করো।",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = StreamPlayColors.OnSurfaceVariant
+                )
+            }
+        }
+        items(myList, key = { it.key }) { item ->
             Row(
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(StreamPlayColors.Surface).padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .background(StreamPlayColors.Surface)
+                    .clickable { onOpenDetail(item) }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(item, style = MaterialTheme.typography.titleMedium,
-                    color = StreamPlayColors.OnSurface)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.title, style = MaterialTheme.typography.titleMedium,
+                        color = StreamPlayColors.OnSurface)
+                    Text(
+                        listOf(item.year, item.typeLabel)
+                            .filter { it.isNotBlank() }.joinToString(" • "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = StreamPlayColors.OnSurfaceVariant
+                    )
+                }
+                Button(
+                    onClick = { onToggleMyList(item) },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StreamPlayColors.SurfaceVariant)
+                ) {
+                    Text("Remove", color = StreamPlayColors.OnSurface)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun DetailScreen(title: String, onPlay: () -> Unit, onBack: () -> Unit) {
+private fun PlaceholderDetailScreen(title: String, onPlay: () -> Unit, onBack: () -> Unit) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
             Box(
